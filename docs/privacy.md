@@ -73,6 +73,7 @@ Solo estos. **Cualquier campo nuevo tiene que justificarse aquí antes de añadi
 - **Casilla de aceptación en Stripe Checkout** (comprobado en la documentación de Stripe):
   - Con `consent_collection: { terms_of_service: 'required' }`, Checkout muestra una casilla obligatoria. Su texto se personaliza con `custom_text.terms_of_service_acceptance.message`, que admite enlaces en Markdown.
   - Antes hay que configurar la URL de las condiciones en los datos públicos de la cuenta de Stripe. Si ahí se configura también la URL de la política de privacidad, Checkout la enlaza automáticamente.
+  - **Requiere la cuenta activada.** En un sandbox de una cuenta sin activar, los datos públicos no se pueden editar ("Business details" pide activar la cuenta), así que `consent_collection` no se puede usar. En desarrollo se prueba el pago sin la casilla, y se añade cuando la cuenta esté activada y existan las URLs reales de condiciones y privacidad. Ver `docs/payments.md`.
   - Al completarse el pago, la sesión trae `consent.terms_of_service = 'accepted'`.
   - **Solo hay una casilla.** Los campos personalizados de Checkout son de texto, desplegable o numéricos, no casillas. Por eso la declaración de mayoría de edad tiene que ir en el texto de esa misma casilla (por ejemplo: "Acepto las [condiciones] y declaro ser mayor de 18 años"), o en un formulario propio antes de Checkout.
   - Stripe no permite que el texto personalizado contradiga o haga ambiguo el texto que genera Checkout.

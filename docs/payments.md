@@ -28,6 +28,57 @@ Requisitos funcionales de pago para la primera versión. El modelado de dominio 
 - Del cliente solo se piden nombre y email. Los datos de pago los introduce en Stripe y no pasan por la plataforma.
 - El RGPD se aplica igualmente, porque nombre y email son datos personales. Hace falta: política de privacidad (incluido que Stripe recibe los datos), registro de actividades de tratamiento, medidas de seguridad y atención de los derechos de los clientes. La base legal es la ejecución del contrato; para emails comerciales haría falta consentimiento aparte.
 
+## Setup de Stripe (desarrollo local)
+
+Hecho y probado el 2026-11-12. Se hizo un ciclo completo de prueba sin código: leer el tipo de IVA, crear la sesión de Checkout, pagar con tarjeta de prueba y devolver.
+
+### Cuenta y sandbox
+
+- Cuenta de Stripe sin activar (sin verificar empresa). Todo el desarrollo ocurre en el sandbox **"Tenis sandbox"**.
+- No hay que activar la cuenta ni pulsar "Get live account" hasta que se vaya a cobrar de verdad.
+- Sin activar la cuenta, el sandbox no permite: crear o gestionar más sandboxes ni editar los datos públicos de la empresa (nombre público, URLs de condiciones y de privacidad).
+
+### Variables de entorno (`.env`)
+
+| Variable | Contenido | Origen |
+| --- | --- | --- |
+| `STRIPE_SECRET_KEY` | Clave restringida `rk_test_…` | Dashboard → API keys → clave restringida `court-booking-local` |
+| `STRIPE_TAX_RATE_ID` | Id del tipo de IVA `txr_…` (no es secreto) | Dashboard → Tax rates |
+| `STRIPE_WEBHOOK_SECRET` | Secreto `whsec_…` de la Stripe CLI en esta máquina | `stripe listen --print-secret` |
+
+### Clave restringida `court-booking-local`
+
+Creada con "Custom permissions", sin plantilla. Permisos comprobados como suficientes para el flujo completo, incluido el precio al vuelo con `price_data`:
+
+| Permiso | Nivel |
+| --- | --- |
+| Checkout Sessions | Write |
+| Charges and Refunds | Write (Stripe agrupa cargos y devoluciones en un solo permiso) |
+| PaymentIntents | Read |
+| Tax Rates | Read |
+
+Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una sin afectar a las demás.
+
+### Tipo de IVA
+
+- `display_name: IVA`, `tax_type: vat`, 21 %, `inclusive: true`, país ES. El 21 % es provisional hasta que la gestoría confirme el tipo.
+- El porcentaje y el "incluido" no se pueden cambiar. Para cambiar el tipo, se crea uno nuevo, se archiva el anterior y se actualiza `STRIPE_TAX_RATE_ID`.
+- El campo "Tipo" del formulario del Dashboard rellena el nombre visible (`display_name`), no `tax_type`. `tax_type` se fijó con la CLI: `stripe tax_rates update <txr_id> -d display_name=IVA -d tax_type=vat`.
+
+### Stripe CLI
+
+- Conectada al sandbox con `stripe login`. Lo hace el desarrollador, porque es su sesión. La autorización caduca a los 90 días; se renueva repitiendo `stripe login`.
+- Para comprobar a qué cuenta está conectada: `stripe whoami --format json`.
+- `stripe listen` recibe los eventos del sandbox. Con `--forward-to localhost:3000/<ruta del webhook>` los reenvía al backend.
+- Nunca se usa `--live`.
+
+### Resultados de la prueba
+
+- Una sesión de 15,00 € con el tipo de IVA da `amount_total: 1500` y `amount_tax: 260` (base 12,40 € + IVA 2,60 €). La página de pago muestra el IVA incluido.
+- Tras pagar, la sesión queda `complete` / `paid` con su `payment_intent`. La devolución completa por `payment_intent` queda `succeeded` al instante en el sandbox.
+- Con `curl` desde Git Bash, los caracteres no ASCII (por ejemplo, "·") rompen la petición: Stripe responde con un "Invalid request" genérico. Desde Node no ocurre.
+- Pendiente de comprobar en el código: el parámetro `integration_identifier` de `checkout.sessions.create`.
+
 ## Operaciones
 
 1. **Pagar una reserva.** El usuario paga al reservar una pista. La reserva solo queda confirmada cuando el pago se completa.
