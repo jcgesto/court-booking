@@ -15,6 +15,7 @@ Este fichero contiene solo lo que ningún otro mecanismo puede aplicar. El proye
 - Lint: `pnpm lint` (oxlint). Formato: `pnpm format` (Prettier)
 - Tests unitarios: `pnpm test` (Vitest, `*.spec.ts`). E2E: `pnpm test:e2e` (`test/*.e2e-spec.ts`)
 - Un fichero de test concreto: `pnpm exec vitest run <ruta>`
+- Base de datos local (PostgreSQL en Docker): `docker compose up -d --wait`. Migraciones (Drizzle): `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:check`. Ver `docs/database.md`
 
 Los hooks del proyecto formatean y lintean cada `.ts` editado y ejecutan `pnpm check` antes de dar una tarea por terminada.
 Tras un cambio, ejecuta solo los tests relacionados; pregunta antes de lanzar la suite completa.

@@ -1,6 +1,6 @@
 # Base de datos
 
-Setup de PostgreSQL para desarrollo local. La conexión desde NestJS y el ORM se decidirán más adelante.
+Setup de PostgreSQL para desarrollo local y su conexión desde NestJS con Drizzle.
 
 ## Contenedor
 
@@ -50,8 +50,9 @@ Definido en `compose.yaml`:
 
 ### Conexión desde la aplicación
 
-- Usará las mismas variables del `.env`, con host `localhost` y puerto `5432`. Si algún día la aplicación corriera en Docker Compose, el host sería `postgres`, el nombre del servicio.
-- El formato (`DATABASE_URL` o variables sueltas) se decide con el ORM.
+- Usa las mismas variables `POSTGRES_*` que el contenedor, más `POSTGRES_HOST` y `POSTGRES_PORT`. No hay `DATABASE_URL`: así cada credencial se define una sola vez en el `.env`.
+- `POSTGRES_PORT` también lo usa `compose.yaml` para publicar el puerto.
+- Si algún día la aplicación corriera en Docker Compose, `POSTGRES_HOST` sería `postgres`, el nombre del servicio.
 
 ### Usuarios adicionales
 
@@ -69,8 +70,64 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 - Los usuarios se guardan dentro de PostgreSQL, en el volumen, no en ningún fichero del proyecto.
 - Un usuario que deba existir siempre se crea con un script de inicialización o una migración, para que quede en el código.
 
+## Drizzle
+
+### Por qué Drizzle
+
+- El esquema está en TypeScript y las consultas se parecen al SQL. Devuelve objetos planos con tipos, sin entidades con decoradores, así que el dominio no depende de la base de datos.
+- Tiene integración oficial de Nest (`@nestjs/drizzle`) y lo soporta `@nestjs/outbox`.
+- Descartados: TypeORM, porque sus entidades mezclan dominio y persistencia; MikroORM, porque `@nestjs/outbox` no lo soporta; Prisma era la alternativa razonable.
+- No trae repositorios. Se escriben a mano, uno por agregado y con pocos métodos (los que necesitan los casos de uso que modifican el agregado). Las consultas de solo lectura van aparte, una por caso de uso.
+
+### Versión
+
+- `drizzle-orm` y `drizzle-kit` están **fijados a `1.0.0-rc.5`**, sin `^`. Es la 1.0 en fase candidata, que es la que usa la documentación de Nest y cuya API de relaciones (`defineRelations`) es la que va a quedar. La estable (0.45) usa la API antigua.
+- Al salir la 1.0 estable, actualizar a mano y revisar sus notas de versión.
+
+### Skill de Drizzle para Claude Code
+
+- `drizzle-kit` trae una skill oficial (`drizzle`) con guías de su versión: migraciones, cómo resolver sus dudas (renombrado o columna nueva, pérdida de datos) y sus errores.
+- Está aprobada en `pnpm-workspace.yaml` (`permissions`). pnpm la enlaza en `.claude/skills/drizzle`, que apunta a `node_modules`, así que se actualiza con el paquete. Ese enlace no se versiona: pnpm lo excluye con `.claude/skills/.gitignore`, y se crea al hacer `pnpm install`.
+- La skill presenta `drizzle-kit push` como opción válida, pero en este proyecto **no se usa** (ver "Migraciones"). Manda la decisión de este documento.
+
+### Piezas
+
+| Fichero | Qué hace |
+| --- | --- |
+| `src/database/database.config.ts` | Construye la conexión a partir de las variables `POSTGRES_*`. La usan Nest y `drizzle-kit` |
+| `src/database/database.module.ts` | `DrizzleModule.forRootAsync`: crea el pool de `pg` al arrancar y lo cierra al apagar |
+| `src/database/schema.ts` | Exporta todas las tablas (vacío hasta modelar el dominio) |
+| `src/database/relations.ts` | Relaciones entre tablas (`defineRelations`) |
+| `src/database/database.ts` | Tipo `Database`, que se inyecta con `@InjectDrizzle()` |
+| `drizzle.config.ts` | Configuración de `drizzle-kit`. Carga el `.env` si existe |
+
+`main.ts` activa `enableShutdownHooks()` para que el pool se cierre con SIGTERM o SIGINT.
+
+### Comportamiento comprobado
+
+- **La conexión es perezosa.** La aplicación arranca aunque PostgreSQL esté parado, y falla en la primera consulta. Si interesa detectarlo antes, se puede añadir una comprobación de salud (`@nestjs/terminus`).
+- **Datos personales en los errores de consulta** (comprobado con datos inventados):
+  - El error de Drizzle (`DrizzleQueryError`) tiene en su mensaje el SQL con marcadores (`$1`, `$2`), **sin los valores**. Su `stack` tampoco los incluye, y `params` viene vacío.
+  - **El error original de PostgreSQL (`error.cause`) sí puede incluir los valores**: en el mensaje, si el tipo no es válido (`invalid input syntax for type integer: "<valor>"`), y en `detail`, si se viola una restricción única (`Key (email)=(<valor>) already exists.`).
+  - Volcar el error completo (`console.log(error)`, `util.inspect`, o un logger que serialice `cause`) **muestra esos valores**.
+  - Por eso los errores de base de datos no se registran tal cual. Ver `.claude/rules/personal-data.md`.
+- `drizzle-kit migrate` registra las migraciones aplicadas en la tabla `drizzle.__drizzle_migrations`, que crea él mismo.
+
+## Migraciones
+
+- **La fuente de la verdad es el esquema en TypeScript.** Las migraciones se generan a partir de él y se versionan en `drizzle/`.
+- Flujo:
+  1. Cambiar el esquema.
+  2. `pnpm db:generate` genera el SQL de la migración.
+  3. Revisar ese SQL.
+  4. `pnpm db:migrate` aplica las pendientes.
+- `pnpm db:check` comprueba que las migraciones son coherentes. `pnpm db:studio` abre un visor de la base de datos.
+- **Migración escrita a mano** (datos iniciales, SQL que el esquema no expresa): `pnpm db:generate --custom`.
+- **No hay migraciones hacia atrás.** Un cambio se deshace con otra migración que lo revierta.
+- **No se usa `drizzle-kit push`**, que aplica el esquema sin generar migraciones.
+- **Las migraciones se ejecutan como paso aparte** antes de arrancar la aplicación, no al arrancar: con varias instancias se ejecutarían a la vez.
+
 ## Pendiente antes de producción
 
 - [ ] **La aplicación no debe conectarse con el superusuario.** En desarrollo usa el superusuario de `POSTGRES_USER` por comodidad. En producción, la aplicación tiene que usar un usuario con los permisos justos: lectura y escritura de datos, sin poder crear o borrar bases de datos ni gestionar usuarios. Es la misma idea que la clave restringida de Stripe. Las migraciones, que sí crean y modifican tablas, se ejecutan con otro usuario o en un paso aparte.
-- [ ] Elegir ORM y definir cómo se conecta la aplicación (`DATABASE_URL` o variables sueltas).
 - [ ] Base de datos desechable para los tests de integración: un contenedor sin volumen persistente, para que cada ejecución empiece limpia.

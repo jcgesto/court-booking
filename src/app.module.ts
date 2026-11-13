@@ -1,10 +1,16 @@
 import { Module } from '@nestjs/common'
+import { ConfigModule } from '@nestjs/config'
 import { AppController } from './app.controller.js'
 import { AppService } from './app.service.js'
+import { DatabaseModule } from './database/database.module.js'
 import { StripeModule } from './integrations/stripe/stripe.module.js'
 
 @Module({
-  imports: [StripeModule],
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    DatabaseModule,
+    StripeModule,
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
