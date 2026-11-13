@@ -23,7 +23,7 @@ Tras un cambio, ejecuta solo los tests relacionados; pregunta antes de lanzar la
 ## Arquitectura
 
 - NestJS 12, ESM, TypeScript estricto. PostgreSQL más adelante (aún sin configurar).
-- Diseño orientado al dominio (DDD), organizado por módulos de contexto. La estructura concreta de carpetas se fija con el primer módulo.
+- Diseño orientado al dominio (DDD), organizado por módulos de contexto con capas `domain`, `application`, `infrastructure` y `presentation`. La regla de dependencias entre capas la comprueba oxlint. Ver `docs/architecture.md`.
 
 ## Git
 
