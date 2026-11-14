@@ -3,6 +3,8 @@
     "editor.defaultFormatter": "esbenp.prettier-vscode",
     "editor.formatOnSave": true,
     "editor.codeActionsOnSave": {
+      // TypeScript's own action: removes unused imports without reordering the rest.
+      "source.removeUnusedImports": "explicit",
       "source.fixAll.oxc": "explicit"
     }
   }
