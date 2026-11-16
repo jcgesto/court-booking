@@ -1,12 +1,20 @@
 import { Injectable } from '@nestjs/common'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { Court } from '../../domain/court/court.entity.js'
+import { Sport } from '../../domain/court/sport.enum.js'
+import { CourtOperatingInterval } from '../../domain/court/court-operating-interval.value-object.js'
+
+export interface CreateEmptyCourtInput {
+  name: string
+  sport: Sport
+  operatingIntervals: { start: string; end: string }[]
+}
 
 @Injectable()
 export class CreateEmptyCourtUseCase {
   public constructor(private readonly courtRepository: CourtRepository) {}
 
-  public async execute(input: any): Promise<void> {
+  public async execute(input: CreateEmptyCourtInput): Promise<void> {
     const nameIsAlreadyTaken = await this.courtRepository.existsByName(
       input.name,
     )
@@ -15,11 +23,11 @@ export class CreateEmptyCourtUseCase {
       throw new Error('Court name is already taken.')
     }
 
-    const court = Court.create(
-      input.name,
-      input.sport,
-      input.operatingIntervals,
+    const courtOperatingIntervals = input.operatingIntervals.map((interval) =>
+      CourtOperatingInterval.create(interval.start, interval.end),
     )
+
+    const court = Court.create(input.name, input.sport, courtOperatingIntervals)
 
     await this.courtRepository.save(court)
   }
