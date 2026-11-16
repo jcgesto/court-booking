@@ -50,6 +50,39 @@ Es la forma de separar el negocio de la tecnología: el negocio dice **qué** ne
 - Que los tipos y el vocabulario de las librerías y de los proveedores no se cuelen en el dominio.
 - Tener en un solo sitio todo lo que depende de cada tecnología.
 
+## Entidades y objetos valor
+
+Patrón acordado para todo el dominio:
+
+- **Una entidad nunca existe en un estado inválido.** Nada de constructores vacíos con getters y setters (modelo anémico).
+- **Constructor privado.** Desde fuera solo se crea por dos métodos estáticos:
+  - **Crear** (por ejemplo `start`, `create`, o el nombre del hecho de negocio): una instancia nueva. Genera el identificador, aplica las reglas de creación y registra los eventos que correspondan.
+  - **`restore`**: reconstruye una instancia que ya existía, a partir de la persistencia. No aplica reglas de creación ni registra eventos. **Solo lo usan los mappers de `infrastructure/`.**
+- **Las invariantes se comprueban en el constructor.** Son las reglas que deben cumplirse siempre, así que se aplican por los dos caminos. `restore` no puede producir un estado imposible, y unos datos corruptos en la base de datos fallan al cargarse en lugar de propagarse.
+- **Sin setters públicos.** El estado cambia solo mediante métodos con nombre de negocio, que comprueban sus reglas. Leer sí está permitido (`readonly` o getters).
+- **Validación repartida:**
+  - cada **objeto valor** valida su propio dato al crearse;
+  - la **entidad**, la coherencia entre sus datos;
+  - la **raíz del agregado**, las reglas sobre el conjunto.
+- **Los identificadores tienen un tipo propio por entidad** (*branded type*: `type ClaimId = Id<'ClaimId'>`, un `string` marcado solo en el sistema de tipos), y los genera el dominio al crear la instancia, no la base de datos. Así el compilador impide intercambiar ids de entidades distintas. **Decisión provisional, a confirmar más adelante** (ver "Pendiente de decidir").
+- Pendiente: una regla de lint que impida llamar a `restore` fuera de `infrastructure/` (por probar con `no-restricted-properties` de oxlint).
+
+## Concurrencia
+
+Cuando dos peticiones modifican a la vez el mismo agregado, se usa **bloqueo pesimista**:
+
+- El caso de uso abre **una transacción que abarca todo el caso de uso**: cargar, decidir y guardar.
+- El agregado se carga **bloqueando la fila de su raíz** con `SELECT … FOR UPDATE`. Quien llega después espera a que termine la transacción y, al leer, ve el estado ya actualizado.
+- Se bloquea la fila, no la tabla: las operaciones sobre agregados distintos no se esperan entre sí.
+- **No se usa bloqueo optimista** (columna `version`). Se descartó para que una petición concurrente espere, en lugar de fallar con un conflicto que obliga a reintentar.
+
+Reglas de uso:
+
+- **El bloqueo solo protege a quien lo toma.** Todo camino que modifique el agregado debe cargarlo con bloqueo.
+- **Un bloqueo fuera de una transacción no sirve**: se suelta al terminar la consulta. Cargar con bloqueo sin transacción en curso es un error.
+- **Transacciones cortas, sin llamadas a servicios externos** (Stripe, email…) mientras se tiene el bloqueo. Primero se confirma la transacción y después se llama al servicio externo.
+- **Tiempo máximo de espera** (`lock_timeout`), para que una espera larga devuelva un error en lugar de dejar la petición colgada.
+
 ## Regla de dependencias
 
 Las dependencias apuntan siempre hacia dentro:
@@ -86,8 +119,56 @@ La regla se comprueba con `no-restricted-imports` en `.oxlintrc.json`, por carpe
 - Que un contexto no importe el dominio de otro contexto.
 - Un paquete nuevo de persistencia o de servicios externos: hay que añadirlo a la regla.
 
+## Módulos ESM
+
+El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext` en `tsconfig.json`), igual que los paquetes de Nest, que solo se publican en ESM. Esto tiene varias consecuencias:
+
+- **Los imports relativos llevan la extensión `.js`**, aunque el fichero fuente sea `.ts`. ESM no completa rutas (`./claim` no busca `./claim.js` ni `./claim/index.js`, como hacía CommonJS), y TypeScript no reescribe los imports al compilar. Por eso se escribe la ruta del fichero que existirá al ejecutar: `import { Claim } from './claim.js'`. Al revisar tipos, TypeScript entiende que se refiere a `./claim.ts`.
+- **Tampoco hay importación de carpetas**: no existe el `index.js` implícito; se importa el fichero concreto.
+- **No existen `__dirname`, `__filename` ni `require`.** Se usan `import.meta.dirname`, `import.meta.filename` e `import`. Si hiciera falta cargar un módulo CommonJS de forma dinámica, se usa `createRequire`.
+- **Se permite `await` en el nivel superior** de un módulo (lo usa `main.ts`).
+- **Los ficheros que deban ser CommonJS** (por ejemplo, scripts de herramientas que no soportan ESM, como los hooks de `.claude/hooks/`) llevan la extensión `.cjs`.
+
+## Imports
+
+- **Rutas relativas** en todo el proyecto (`./x.js`, `../domain/x.js`), con la extensión `.js` que exige ESM.
+- **Sin alias** por ahora. TypeScript lo hace cumplir: no hay alias configurados, así que uno sin configurar no compila.
+- **Las tablas de Drizzle se importan desde el fichero del propio contexto** (`./<tabla>.table.js`), nunca desde `src/database/schema.ts`.
+  - La tabla pertenece a su contexto. `schema.ts` solo reúne las tablas de todos los contextos para dos cosas: que drizzle-kit genere las migraciones y que `defineRelations` vea el esquema entero. No es la fuente de las tablas, solo las reexporta.
+  - Importar de `schema.ts` da acceso a las tablas de todos los contextos y facilita usar la de otro sin darse cuenta.
+  - De `src/database/` sí se importa el tipo `Database` (con `import type`), que representa la conexión compartida.
+- Si los `../../../` empiezan a molestar, la opción a usar son los **subpath imports de Node** (`#…`, campo `"imports"` de `package.json`), no `paths` de `tsconfig`: TypeScript no reescribe `paths` al compilar y Node no sabría resolverlos sin herramientas extra. Antes de adoptarlos, comprobar que `nest build`, Vitest y el arranque los resuelven.
+
+## Nombres de ficheros
+
+- Cada fichero lleva, antes de `.ts`, un **sufijo que dice qué tipo de pieza contiene**: `<nombre>.<tipo>.ts` (por ejemplo, `court.entity.ts`).
+- El sufijo va **siempre en singular**, aunque el fichero contenga varias piezas del mismo tipo (`reservations.relation.ts`).
+- Sufijos en uso:
+
+| Sufijo | Contenido |
+| --- | --- |
+| `.entity.ts` | Entidad o raíz de agregado |
+| `.value-object.ts` | Objeto valor |
+| `.enum.ts` | Enum de TypeScript |
+| `.type.ts` | Definición de tipo, con su fábrica si la tiene (por ejemplo, los tipos de identificador) |
+| `.regex.ts` | Expresión regular compartida |
+| `.use-case.ts` | Caso de uso, en `application/use-cases/commands/` o `application/use-cases/queries/` |
+| `.table.ts` | Tabla de Drizzle |
+| `.db-schema.ts` | Esquema de PostgreSQL del contexto (`pgSchema`) |
+| `.relation.ts` | Relaciones de Drizzle del contexto (`defineRelationsPart`) |
+| `.module.ts`, `.controller.ts`, `.service.ts` | Piezas de Nest |
+| `.config.ts` | Lectura y validación de configuración |
+| `.spec.ts` | Test unitario, junto al fichero que prueba |
+
+- **`.schema.ts` queda reservado** para los esquemas de validación de la entrada en `presentation`, si se adopta una librería de Standard Schema como Zod. Por eso el esquema de base de datos usa `.db-schema.ts`.
+- Un tipo de pieza nuevo se añade a esta tabla al aparecer.
+
 ## Pendiente de decidir
 
 - Dónde viven las consultas de solo lectura.
 - Cómo se declaran los puertos en Nest (clase abstracta o `Symbol` + interfaz).
 - Si los casos de uso implementan una interfaz común.
+- Cómo comparten los repositorios la transacción del caso de uso (unidad de trabajo): un puerto en `application` con un adaptador en `infrastructure`, probablemente con `AsyncLocalStorage`.
+- Cómo expresa el puerto del repositorio la carga con bloqueo (por ejemplo, un método `getForUpdate` aparte).
+- Valor de `lock_timeout` y error de dominio cuando se agota.
+- Si se mantienen los tipos propios para los identificadores (*branded types*) o se usa `string` sin más. Los tipos propios evitan mezclar ids, a cambio de algo de boilerplate; con `string`, esa protección queda en manos del cuidado al escribir el código.
