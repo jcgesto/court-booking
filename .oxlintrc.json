@@ -20,11 +20,11 @@
             "patterns": [
               {
                 "regex": "(^|/)(application|infrastructure|presentation|database)(/|$)",
-                "message": "domain no puede importar de application, infrastructure, presentation ni database (docs/architecture.md)."
+                "message": "domain cannot import from application, infrastructure, presentation or database (docs/architecture.md)."
               },
               {
                 "regex": "^(@nestjs/|drizzle-orm|pg$|stripe$)",
-                "message": "domain es TypeScript puro: sin Nest, Drizzle, pg ni Stripe (docs/architecture.md)."
+                "message": "domain is plain TypeScript: no Nest, Drizzle, pg or Stripe (docs/architecture.md)."
               }
             ]
           }
@@ -40,11 +40,11 @@
             "patterns": [
               {
                 "regex": "(^|/)(infrastructure|presentation|database)(/|$)",
-                "message": "application no puede importar de infrastructure, presentation ni database (docs/architecture.md)."
+                "message": "application cannot import from infrastructure, presentation or database (docs/architecture.md)."
               },
               {
                 "regex": "^(drizzle-orm|pg$|stripe$)",
-                "message": "application no usa librerías concretas: define un puerto y que infrastructure lo implemente (docs/architecture.md)."
+                "message": "application does not use concrete libraries: define a port and let infrastructure implement it (docs/architecture.md)."
               }
             ]
           }
@@ -60,7 +60,7 @@
             "patterns": [
               {
                 "regex": "(^|/)presentation(/|$)",
-                "message": "infrastructure no puede importar de presentation (docs/architecture.md)."
+                "message": "infrastructure cannot import from presentation (docs/architecture.md)."
               }
             ]
           }
@@ -76,11 +76,11 @@
             "patterns": [
               {
                 "regex": "(^|/)(infrastructure|database)(/|$)",
-                "message": "presentation no puede importar de infrastructure ni database: llama a los casos de uso de application (docs/architecture.md)."
+                "message": "presentation cannot import from infrastructure or database: call the application use cases (docs/architecture.md)."
               },
               {
                 "regex": "^(drizzle-orm|pg$|stripe$)",
-                "message": "presentation no usa librerías de persistencia ni de servicios externos (docs/architecture.md)."
+                "message": "presentation does not use persistence or external service libraries (docs/architecture.md)."
               }
             ]
           }
