@@ -1,6 +1,8 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "jsPlugins": ["./tools/oxlint/architecture.plugin.js"],
   "rules": {
+    "architecture/value-object-extends-base": "error",
     "typescript/no-explicit-any": "off",
     "typescript/no-floating-promises": "error",
     "no-unused-vars": "error"

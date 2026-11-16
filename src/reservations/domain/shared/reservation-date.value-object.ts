@@ -1,7 +1,10 @@
+import { ValueObject } from '../../../shared/domain/value-object.js'
 import { VALID_TIME_REGEX } from './valid-time.regex.js'
 
-export class ReservationDate {
-  private constructor(readonly value: Date) {}
+export class ReservationDate extends ValueObject {
+  private constructor(readonly value: Date) {
+    super()
+  }
 
   static create(date: Date): ReservationDate {
     if (!VALID_TIME_REGEX.test(date.toLocaleTimeString())) {

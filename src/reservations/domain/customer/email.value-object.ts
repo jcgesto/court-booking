@@ -1,7 +1,11 @@
+import { ValueObject } from '../../../shared/domain/value-object.js'
+
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export class Email {
-  private constructor(readonly value: string) {}
+export class Email extends ValueObject {
+  private constructor(readonly value: string) {
+    super()
+  }
 
   static create(email: string): Email {
     const formattedEmail = email.trim().toLowerCase()

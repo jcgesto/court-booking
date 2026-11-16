@@ -1,7 +1,11 @@
+import { ValueObject } from '../../../shared/domain/value-object.js'
+
 const PHONE_NUMBER_REGEX = / ^\+?\d{7,15}$/
 
-export class PhoneNumber {
-  private constructor(readonly value: string) {}
+export class PhoneNumber extends ValueObject {
+  private constructor(readonly value: string) {
+    super()
+  }
 
   static create(phoneNumber: string): PhoneNumber {
     const formattedPhoneNumber = PhoneNumber.format(phoneNumber)

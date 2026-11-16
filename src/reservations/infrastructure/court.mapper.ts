@@ -4,6 +4,7 @@ import { court } from './court.table.js'
 import { ReservationStatus } from '../domain/shared/reservation-status.enum.js'
 import { reservation } from './reservation.table.js'
 import { reservationMapper } from './reservations.mapper.js'
+import { CourtOperatingInterval } from '../domain/court/court-operating-interval.value-object.js'
 
 type CourtRow = InferSelectModel<typeof court>
 type ReservationRow = InferSelectModel<typeof reservation>
@@ -16,11 +17,15 @@ export const courtMapper = {
         reservation.status === ReservationStatus.PENDING,
     )
 
+    const operatingIntervals = row.operatingIntervals.map((interval) =>
+      CourtOperatingInterval.create(interval.start, interval.end),
+    )
+
     return Court.restore(
       row.uuid,
       row.name,
       row.sport,
-      row.operatingIntervals,
+      operatingIntervals,
       activeAndPendingReservations.map((reservation) =>
         reservationMapper.toDomain(reservation),
       ),
