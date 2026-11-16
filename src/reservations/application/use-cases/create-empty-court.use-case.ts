@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import type { CourtRepository } from '../../domain/court/court.repository.js'
+import { CourtRepository } from '../../domain/court/court.repository.js'
 import { Court } from '../../domain/court/court.entity.js'
 
 @Injectable()

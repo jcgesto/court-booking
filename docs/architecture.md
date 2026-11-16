@@ -26,7 +26,8 @@ Es la forma de separar el negocio de la tecnología: el negocio dice **qué** ne
 
 ### Puerto
 
-- Una **interfaz** que define una capa interior (`domain` o `application`) para describir algo que necesita de fuera, **sin decir cómo se hace**. Por ejemplo, "guardar y recuperar un agregado" o "pedir algo a un servicio externo".
+- Un **contrato** que define una capa interior (`domain` o `application`) para describir algo que necesita de fuera, **sin decir cómo se hace**. Por ejemplo, "guardar y recuperar un agregado" o "pedir algo a un servicio externo".
+- Se declara como **clase abstracta** (`export abstract class CourtRepository { abstract save(…): Promise<void> }`), no como `interface`. Una interfaz desaparece al compilar y Nest no podría usarla para inyectar; la clase abstracta existe en tiempo de ejecución y sirve de token. Así el caso de uso recibe el puerto por su tipo, sin `@Inject`, y el dominio sigue sin importar Nest.
 - Se expresa **en el lenguaje del dominio**: recibe y devuelve tipos propios, nunca tipos de una librería o de un proveedor.
 - Las capas interiores solo conocen el puerto, nunca su implementación.
 - Se diseña a partir de lo que el sistema necesita hoy, no para encajar con tecnologías o proveedores hipotéticos. Si un día cambia lo que hay detrás, el puerto puede cambiar: lo importante es que el cambio quede acotado al puerto, sus adaptadores y los casos de uso que lo usan.
@@ -41,7 +42,8 @@ Es la forma de separar el negocio de la tecnología: el negocio dice **qué** ne
 
 ### Cableado
 
-- `<contexto>.module.ts` decide qué adaptador se inyecta en cada puerto.
+- `<contexto>.module.ts` decide qué adaptador se inyecta en cada puerto: `{ provide: CourtRepository, useClass: DrizzleCourtRepository }`.
+- Quien recibe el puerto lo importa con `import` normal, no con `import type`: Nest necesita la clase en tiempo de ejecución para saber qué inyectar.
 - Cambiar de tecnología, o usar un adaptador falso en los tests, no toca el dominio ni los casos de uso.
 
 ### Para qué sirve
@@ -166,7 +168,6 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 ## Pendiente de decidir
 
 - Dónde viven las consultas de solo lectura.
-- Cómo se declaran los puertos en Nest (clase abstracta o `Symbol` + interfaz).
 - Si los casos de uso implementan una interfaz común.
 - Cómo comparten los repositorios la transacción del caso de uso (unidad de trabajo): un puerto en `application` con un adaptador en `infrastructure`, probablemente con `AsyncLocalStorage`.
 - Cómo expresa el puerto del repositorio la carga con bloqueo (por ejemplo, un método `getForUpdate` aparte).
