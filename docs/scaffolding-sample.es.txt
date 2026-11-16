@@ -1,0 +1,67 @@
+src/
+  shared/
+    domain/
+      uuid.type.ts                              ← type Uuid<TName> + newUuid()
+
+  claims/
+    claims.module.ts                            ← cableado: cada puerto → su adaptador
+
+    domain/
+      incident/                                 ← agregado Incident
+        incident.entity.ts                      ← raíz: constructor privado, create / restore
+                                                  guarda [{ claimUuid, claimantType }]
+                                                  regla: un solo siniestro del tomador
+        incident-uuid.type.ts                   ← type IncidentUuid = Uuid<'IncidentUuid'>
+        incident.repository.ts                  ← puerto: get, save
+        policyholder-claim-already-exists.error.ts
+      claim/                                    ← agregado Claim
+        claim.entity.ts                         ← raíz: constructor privado, open / restore
+                                                  regla: un pago por proveedor
+        claim-uuid.type.ts
+        claimant-type.enum.ts                   ← enum de TypeScript con valores de texto
+        payment.entity.ts                       ← entidad interna: constructor privado, create / restore
+        payment-uuid.type.ts
+        claim.repository.ts                     ← puerto: get, save
+        payment-already-exists-for-provider.error.ts
+      shared/
+        money.value-object.ts
+        policy-uuid.type.ts                     ← referencia a otro contexto
+        provider-uuid.type.ts                   ← referencia a otro contexto
+
+    application/
+      use-cases/
+        commands/                               ← modifican estado: repositorio + agregado
+          open-incident.use-case.ts
+          register-claim.use-case.ts            ← Incident.registerClaim + Claim.open, en una transacción
+          add-payment.use-case.ts               ← carga y guarda solo el Claim
+        queries/                                ← solo leen: lectura directa, sin agregado
+          get-incident-detail.use-case.ts       ← (ubicación de la implementación pendiente)
+          list-claim-payments.use-case.ts
+      ports/
+        clock.port.ts                           ← la hora como puerto
+
+    infrastructure/
+      persistence/
+        claims.db-schema.ts                     ← pgSchema('claims')
+        incident.table.ts                       ← uuid().$type<IncidentUuid>(), version, created_at / updated_at
+        claim.table.ts                          ← claimsSchema.enum('claimant_type', ClaimantType)
+                                                  incident_uuid con .references() + índice
+        payment.table.ts                        ← claim_uuid con .references(), UNIQUE (claim_uuid, provider_uuid)
+        claims.relation.ts                      ← defineRelationsPart: relaciones del contexto
+        incident.mapper.ts                      ← filas ↔ dominio; único sitio que usa Incident.restore
+        claim.mapper.ts                         ← único sitio que usa Claim.restore y Payment.restore
+        drizzle-incident.repository.ts          ← adaptador; bloqueo (version o FOR UPDATE)
+        drizzle-claim.repository.ts             ← adaptador; carga y guarda el Claim con sus pagos
+      system-clock.adapter.ts                   ← adaptador del reloj
+
+    presentation/
+      http/
+        incident.controller.ts                  ← abrir incidente, registrar siniestro
+        claim.controller.ts                     ← añadir pago, consultar pagos
+        *.schema.ts                             ← (reservado) validación de la entrada, si se adopta Zod
+
+  database/                                     ← infraestructura técnica compartida
+    schema.ts                                   ← reexporta de cada contexto: db-schema, enums y tablas
+    relations.ts                                ← { ...defineRelations(schema), ...claimsRelations }
+    database.ts                                 ← type Database = NodePgDatabase<typeof relations>
+    database.module.ts                          ← pasa relations a Drizzle

@@ -4,64 +4,64 @@ src/
       uuid.type.ts                              ← type Uuid<TName> + newUuid()
 
   claims/
-    claims.module.ts                            ← cableado: cada puerto → su adaptador
+    claims.module.ts                            ← wiring: each port → its adapter
 
     domain/
-      incident/                                 ← agregado Incident
-        incident.entity.ts                      ← raíz: constructor privado, create / restore
-                                                  guarda [{ claimUuid, claimantType }]
-                                                  regla: un solo siniestro del tomador
+      incident/                                 ← Incident aggregate
+        incident.entity.ts                      ← root: private constructor, create / restore
+                                                  keeps [{ claimUuid, claimantType }]
+                                                  rule: only one claim from the policyholder
         incident-uuid.type.ts                   ← type IncidentUuid = Uuid<'IncidentUuid'>
-        incident.repository.ts                  ← puerto: get, save
+        incident.repository.ts                  ← port: get, save
         policyholder-claim-already-exists.error.ts
-      claim/                                    ← agregado Claim
-        claim.entity.ts                         ← raíz: constructor privado, open / restore
-                                                  regla: un pago por proveedor
+      claim/                                    ← Claim aggregate
+        claim.entity.ts                         ← root: private constructor, open / restore
+                                                  rule: one payment per provider
         claim-uuid.type.ts
-        claimant-type.enum.ts                   ← enum de TypeScript con valores de texto
-        payment.entity.ts                       ← entidad interna: constructor privado, create / restore
+        claimant-type.enum.ts                   ← TypeScript enum with string values
+        payment.entity.ts                       ← internal entity: private constructor, create / restore
         payment-uuid.type.ts
-        claim.repository.ts                     ← puerto: get, save
+        claim.repository.ts                     ← port: get, save
         payment-already-exists-for-provider.error.ts
       shared/
         money.value-object.ts
-        policy-uuid.type.ts                     ← referencia a otro contexto
-        provider-uuid.type.ts                   ← referencia a otro contexto
+        policy-uuid.type.ts                     ← reference to another context
+        provider-uuid.type.ts                   ← reference to another context
 
     application/
       use-cases/
-        commands/                               ← modifican estado: repositorio + agregado
+        commands/                               ← change state: repository + aggregate
           open-incident.use-case.ts
-          register-claim.use-case.ts            ← Incident.registerClaim + Claim.open, en una transacción
-          add-payment.use-case.ts               ← carga y guarda solo el Claim
-        queries/                                ← solo leen: lectura directa, sin agregado
-          get-incident-detail.use-case.ts       ← (ubicación de la implementación pendiente)
+          register-claim.use-case.ts            ← Incident.registerClaim + Claim.open, in one transaction
+          add-payment.use-case.ts               ← loads and saves only the Claim
+        queries/                                ← read only: direct read, no aggregate
+          get-incident-detail.use-case.ts       ← (where the implementation lives is pending)
           list-claim-payments.use-case.ts
       ports/
-        clock.port.ts                           ← la hora como puerto
+        clock.port.ts                           ← the time as a port
 
     infrastructure/
       persistence/
         claims.db-schema.ts                     ← pgSchema('claims')
         incident.table.ts                       ← uuid().$type<IncidentUuid>(), version, created_at / updated_at
         claim.table.ts                          ← claimsSchema.enum('claimant_type', ClaimantType)
-                                                  incident_uuid con .references() + índice
-        payment.table.ts                        ← claim_uuid con .references(), UNIQUE (claim_uuid, provider_uuid)
-        claims.relation.ts                      ← defineRelationsPart: relaciones del contexto
-        incident.mapper.ts                      ← filas ↔ dominio; único sitio que usa Incident.restore
-        claim.mapper.ts                         ← único sitio que usa Claim.restore y Payment.restore
-        drizzle-incident.repository.ts          ← adaptador; bloqueo (version o FOR UPDATE)
-        drizzle-claim.repository.ts             ← adaptador; carga y guarda el Claim con sus pagos
-      system-clock.adapter.ts                   ← adaptador del reloj
+                                                  incident_uuid with .references() + index
+        payment.table.ts                        ← claim_uuid with .references(), UNIQUE (claim_uuid, provider_uuid)
+        claims.relation.ts                      ← defineRelationsPart: the context's relations
+        incident.mapper.ts                      ← rows ↔ domain; the only place that uses Incident.restore
+        claim.mapper.ts                         ← the only place that uses Claim.restore and Payment.restore
+        drizzle-incident.repository.ts          ← adapter; locking (version or FOR UPDATE)
+        drizzle-claim.repository.ts             ← adapter; loads and saves the Claim with its payments
+      system-clock.adapter.ts                   ← clock adapter
 
     presentation/
       http/
-        incident.controller.ts                  ← abrir incidente, registrar siniestro
-        claim.controller.ts                     ← añadir pago, consultar pagos
-        *.schema.ts                             ← (reservado) validación de la entrada, si se adopta Zod
+        incident.controller.ts                  ← open incident, register claim
+        claim.controller.ts                     ← add payment, list payments
+        *.schema.ts                             ← (reserved) input validation, if Zod is adopted
 
-  database/                                     ← infraestructura técnica compartida
-    schema.ts                                   ← reexporta de cada contexto: db-schema, enums y tablas
+  database/                                     ← shared technical infrastructure
+    schema.ts                                   ← re-exports from each context: db-schema, enums and tables
     relations.ts                                ← { ...defineRelations(schema), ...claimsRelations }
     database.ts                                 ← type Database = NodePgDatabase<typeof relations>
-    database.module.ts                          ← pasa relations a Drizzle
+    database.module.ts                          ← passes relations to Drizzle
