@@ -1,0 +1,196 @@
+# Arquitectura
+
+Organización del código según DDD en NestJS. Este documento fija la estructura genérica; las entidades, agregados y casos de uso concretos se deciden al modelar cada contexto.
+
+## Idioma
+
+El idioma oficial del proyecto es el **inglés**. Van en inglés el código (nombres de ficheros, tipos, variables, funciones), los comentarios, los mensajes de error y de lint, y la documentación.
+
+Cada documento de `docs/` existe en dos versiones:
+
+- `<nombre>.md` en inglés. Es la versión de referencia.
+- `<nombre>.es.md` en español. Es una traducción de la inglesa; sus enlaces a otros documentos apuntan a las versiones `.es.md`.
+
+Un cambio en un documento actualiza las dos versiones en el mismo commit. Si no coinciden, manda la inglesa.
+
+## Contextos
+
+- El código se agrupa por **contexto** (bounded context): una parte del negocio con su propio lenguaje y modelo. Cada contexto es un módulo de Nest en `src/<contexto>/`.
+- No se agrupa por tipo de fichero (todos los controladores juntos, todos los servicios juntos…).
+- `src/shared/domain/` es el núcleo compartido: lo mínimo común a todos los contextos (clases base de agregado, objeto valor, evento de dominio…).
+- `src/database/` es infraestructura técnica compartida (conexión con Drizzle); ver `docs/database.es.md`.
+
+## Capas de un contexto
+
+```
+src/<contexto>/
+  <contexto>.module.ts   ← cableado: qué adaptador se inyecta en cada puerto
+  domain/                ← reglas de negocio: agregados, entidades, objetos valor, eventos, errores
+  application/           ← casos de uso: orquestan el dominio
+  infrastructure/        ← adaptadores de salida: persistencia, servicios externos
+  presentation/          ← adaptadores de entrada: controladores HTTP, notificaciones externas, validación de la entrada
+```
+
+## Puertos y adaptadores
+
+Es la forma de separar el negocio de la tecnología: el negocio dice **qué** necesita; la tecnología resuelve **cómo**.
+
+### Puerto
+
+- Un **contrato** que define una capa interior (`domain` o `application`) para describir algo que necesita de fuera, **sin decir cómo se hace**. Por ejemplo, "guardar y recuperar un agregado" o "pedir algo a un servicio externo".
+- Se declara como **clase abstracta** (`export abstract class CourtRepository { abstract save(…): Promise<void> }`), no como `interface`. Una interfaz desaparece al compilar y Nest no podría usarla para inyectar; la clase abstracta existe en tiempo de ejecución y sirve de token. Así el caso de uso recibe el puerto por su tipo, sin `@Inject`, y el dominio sigue sin importar Nest.
+- Se expresa **en el lenguaje del dominio**: recibe y devuelve tipos propios, nunca tipos de una librería o de un proveedor.
+- Las capas interiores solo conocen el puerto, nunca su implementación.
+- Se diseña a partir de lo que el sistema necesita hoy, no para encajar con tecnologías o proveedores hipotéticos. Si un día cambia lo que hay detrás, el puerto puede cambiar: lo importante es que el cambio quede acotado al puerto, sus adaptadores y los casos de uso que lo usan.
+
+### Adaptador
+
+- La **implementación concreta** de un puerto con una tecnología (una base de datos, un servicio externo…). Traduce entre el lenguaje del dominio y el de esa tecnología.
+- Por dentro se organiza como convenga: por ejemplo, una fachada que implementa el puerto delegando en servicios pequeños, uno por operación.
+- Hay adaptadores en las dos direcciones:
+  - **De salida**: el sistema pide algo hacia fuera (persistencia, servicios externos). Implementan un puerto. Viven en `infrastructure/`.
+  - **De entrada**: algo de fuera llama al sistema (una petición HTTP, una notificación de un servicio externo). Traducen la llamada y ejecutan un caso de uso. Viven en `presentation/`.
+
+### Cableado
+
+- `<contexto>.module.ts` decide qué adaptador se inyecta en cada puerto: `{ provide: CourtRepository, useClass: DrizzleCourtRepository }`.
+- Quien recibe el puerto lo importa con `import` normal, no con `import type`: Nest necesita la clase en tiempo de ejecución para saber qué inyectar.
+- Cambiar de tecnología, o usar un adaptador falso en los tests, no toca el dominio ni los casos de uso.
+
+### Para qué sirve
+
+- Probar el dominio y los casos de uso sin base de datos ni servicios externos.
+- Que los tipos y el vocabulario de las librerías y de los proveedores no se cuelen en el dominio.
+- Tener en un solo sitio todo lo que depende de cada tecnología.
+
+## Entidades y objetos valor
+
+Patrón acordado para todo el dominio:
+
+- **Una entidad nunca existe en un estado inválido.** Nada de constructores vacíos con getters y setters (modelo anémico).
+- **Constructor privado.** Desde fuera solo se crea por dos métodos estáticos:
+  - **Crear** (por ejemplo `start`, `create`, o el nombre del hecho de negocio): una instancia nueva. Genera el identificador, aplica las reglas de creación y registra los eventos que correspondan.
+  - **`restore`**: reconstruye una instancia que ya existía, a partir de la persistencia. No aplica reglas de creación ni registra eventos. **Solo lo usan los mappers de `infrastructure/`.**
+- **Las invariantes se comprueban en el constructor.** Son las reglas que deben cumplirse siempre, así que se aplican por los dos caminos. `restore` no puede producir un estado imposible, y unos datos corruptos en la base de datos fallan al cargarse en lugar de propagarse.
+- **Sin setters públicos.** El estado cambia solo mediante métodos con nombre de negocio, que comprueban sus reglas. Leer sí está permitido (`readonly` o getters).
+- **Validación repartida:**
+  - cada **objeto valor** valida su propio dato al crearse;
+  - la **entidad**, la coherencia entre sus datos;
+  - la **raíz del agregado**, las reglas sobre el conjunto.
+- **Los identificadores tienen un tipo propio por entidad** (*branded type*: `type ClaimId = Id<'ClaimId'>`, un `string` marcado solo en el sistema de tipos), y los genera el dominio al crear la instancia, no la base de datos. Así el compilador impide intercambiar ids de entidades distintas. **Decisión provisional, a confirmar más adelante** (ver "Pendiente de decidir").
+- Pendiente: una regla de lint que impida llamar a `restore` fuera de `infrastructure/` (por probar con `no-restricted-properties` de oxlint).
+
+## Concurrencia
+
+Cuando dos peticiones modifican a la vez el mismo agregado, se usa **bloqueo pesimista**:
+
+- El caso de uso abre **una transacción que abarca todo el caso de uso**: cargar, decidir y guardar.
+- El agregado se carga **bloqueando la fila de su raíz** con `SELECT … FOR UPDATE`. Quien llega después espera a que termine la transacción y, al leer, ve el estado ya actualizado.
+- Se bloquea la fila, no la tabla: las operaciones sobre agregados distintos no se esperan entre sí.
+- **No se usa bloqueo optimista** (columna `version`). Se descartó para que una petición concurrente espere, en lugar de fallar con un conflicto que obliga a reintentar.
+
+Reglas de uso:
+
+- **El bloqueo solo protege a quien lo toma.** Todo camino que modifique el agregado debe cargarlo con bloqueo.
+- **Un bloqueo fuera de una transacción no sirve**: se suelta al terminar la consulta. Cargar con bloqueo sin transacción en curso es un error.
+- **Transacciones cortas, sin llamadas a servicios externos** (Stripe, email…) mientras se tiene el bloqueo. Primero se confirma la transacción y después se llama al servicio externo.
+- **Tiempo máximo de espera** (`lock_timeout`), para que una espera larga devuelva un error en lugar de dejar la petición colgada.
+
+## Regla de dependencias
+
+Las dependencias apuntan siempre hacia dentro:
+
+```
+presentation ──▶ application ──▶ domain ◀── infrastructure
+```
+
+| Capa | Puede importar de | No puede importar de |
+| --- | --- | --- |
+| **domain** | Nada salvo `shared/domain`. **Ni Nest, ni Drizzle, ni Stripe** | todo lo demás |
+| **application** | `domain` y algo de Nest para la inyección (`@Injectable`) | `infrastructure`, `presentation` y librerías concretas (Drizzle, Stripe) |
+| **infrastructure** | `domain` y `application` (implementa sus puertos) y librerías externas | `presentation` |
+| **presentation** | `application`, y de `domain` solo tipos, enums y errores | `infrastructure`; nunca instancia entidades ni invoca comportamiento de dominio: eso pasa por un caso de uso |
+
+### Comprobación automática (oxlint)
+
+La regla se comprueba con `no-restricted-imports` en `.oxlintrc.json`, por carpetas (`src/*/domain/**`, `src/*/application/**`, etc.). Se aplica en `pnpm lint` y en el hook que lintea cada fichero editado.
+
+| Capa | Importaciones que dan error |
+| --- | --- |
+| `domain` (y `shared/domain`) | carpetas `application`, `infrastructure`, `presentation` y `database`; paquetes `@nestjs/*`, `drizzle-orm`, `pg` y `stripe` |
+| `application` | carpetas `infrastructure`, `presentation` y `database`; paquetes `drizzle-orm`, `pg` y `stripe` |
+| `infrastructure` | carpeta `presentation` |
+| `presentation` | carpetas `infrastructure` y `database`; paquetes `drizzle-orm`, `pg` y `stripe` |
+
+- Las reglas reconocen las carpetas por el nombre de cada tramo de la ruta importada (`../application/…`, `../../database/…`). Una carpeta o fichero con otro nombre que lo contenga (por ejemplo `application-fee.ts`) no cuenta.
+- También se bloquean los `import type` de esos paquetes, para que tampoco se filtren sus tipos.
+- Comprobado con ficheros de prueba: se detectan las 20 importaciones prohibidas y ninguna de las permitidas.
+
+### Objetos valor
+
+Todo objeto valor extiende `ValueObject` (`src/shared/domain/value-object.ts`). Su marca privada hace que TypeScript compare por nombre: donde se espera un objeto valor no encaja un objeto plano con la misma forma, así que hay que pasar por `create` (o `restore`) y su validación no se puede saltar.
+
+Lo comprueba la regla propia `architecture/value-object-extends-base` (plugin JS de oxlint en `tools/oxlint/architecture.plugin.js`): toda clase de un fichero `*.value-object.ts` debe extender `ValueObject`.
+
+- Se apoya en el sufijo: un objeto valor en un fichero sin `.value-object.ts` no se comprueba.
+- Reconoce la clase base por el nombre `ValueObject`, no por la ruta de la que se importa.
+- Los plugins JS de oxlint están en alfa y no siguen semver: si una actualización de oxlint lo rompe, la alternativa es un test de arquitectura en Vitest.
+
+**Lo que no comprueba** (queda a revisión):
+
+- Que `presentation` use del dominio solo tipos, enums y errores, sin instanciar entidades ni invocar su comportamiento.
+- Que un contexto no importe el dominio de otro contexto.
+- Un paquete nuevo de persistencia o de servicios externos: hay que añadirlo a la regla.
+
+## Módulos ESM
+
+El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext` en `tsconfig.json`), igual que los paquetes de Nest, que solo se publican en ESM. Esto tiene varias consecuencias:
+
+- **Los imports relativos llevan la extensión `.js`**, aunque el fichero fuente sea `.ts`. ESM no completa rutas (`./claim` no busca `./claim.js` ni `./claim/index.js`, como hacía CommonJS), y TypeScript no reescribe los imports al compilar. Por eso se escribe la ruta del fichero que existirá al ejecutar: `import { Claim } from './claim.js'`. Al revisar tipos, TypeScript entiende que se refiere a `./claim.ts`.
+- **Tampoco hay importación de carpetas**: no existe el `index.js` implícito; se importa el fichero concreto.
+- **No existen `__dirname`, `__filename` ni `require`.** Se usan `import.meta.dirname`, `import.meta.filename` e `import`. Si hiciera falta cargar un módulo CommonJS de forma dinámica, se usa `createRequire`.
+- **Se permite `await` en el nivel superior** de un módulo (lo usa `main.ts`).
+- **Los ficheros que deban ser CommonJS** (por ejemplo, scripts de herramientas que no soportan ESM, como los hooks de `.claude/hooks/`) llevan la extensión `.cjs`.
+
+## Imports
+
+- **Rutas relativas** en todo el proyecto (`./x.js`, `../domain/x.js`), con la extensión `.js` que exige ESM.
+- **Sin alias** por ahora. TypeScript lo hace cumplir: no hay alias configurados, así que uno sin configurar no compila.
+- **Las tablas de Drizzle se importan desde el fichero del propio contexto** (`./<tabla>.table.js`), nunca desde `src/database/schema.ts`.
+  - La tabla pertenece a su contexto. `schema.ts` solo reúne las tablas de todos los contextos para dos cosas: que drizzle-kit genere las migraciones y que `defineRelations` vea el esquema entero. No es la fuente de las tablas, solo las reexporta.
+  - Importar de `schema.ts` da acceso a las tablas de todos los contextos y facilita usar la de otro sin darse cuenta.
+  - De `src/database/` sí se importa el tipo `Database` (con `import type`), que representa la conexión compartida.
+- Si los `../../../` empiezan a molestar, la opción a usar son los **subpath imports de Node** (`#…`, campo `"imports"` de `package.json`), no `paths` de `tsconfig`: TypeScript no reescribe `paths` al compilar y Node no sabría resolverlos sin herramientas extra. Antes de adoptarlos, comprobar que `nest build`, Vitest y el arranque los resuelven.
+
+## Nombres de ficheros
+
+- Cada fichero lleva, antes de `.ts`, un **sufijo que dice qué tipo de pieza contiene**: `<nombre>.<tipo>.ts` (por ejemplo, `court.entity.ts`).
+- El sufijo va **siempre en singular**, aunque el fichero contenga varias piezas del mismo tipo (`reservations.relation.ts`).
+- Sufijos en uso:
+
+| Sufijo | Contenido |
+| --- | --- |
+| `.entity.ts` | Entidad o raíz de agregado |
+| `.value-object.ts` | Objeto valor |
+| `.enum.ts` | Enum de TypeScript |
+| `.type.ts` | Definición de tipo, con su fábrica si la tiene (por ejemplo, los tipos de identificador) |
+| `.regex.ts` | Expresión regular compartida |
+| `.use-case.ts` | Caso de uso, en `application/use-cases/commands/` o `application/use-cases/queries/` |
+| `.table.ts` | Tabla de Drizzle |
+| `.db-schema.ts` | Esquema de PostgreSQL del contexto (`pgSchema`) |
+| `.relation.ts` | Relaciones de Drizzle del contexto (`defineRelationsPart`) |
+| `.module.ts`, `.controller.ts`, `.service.ts` | Piezas de Nest |
+| `.config.ts` | Lectura y validación de configuración |
+| `.spec.ts` | Test unitario, junto al fichero que prueba |
+
+- **`.schema.ts` queda reservado** para los esquemas de validación de la entrada en `presentation`, si se adopta una librería de Standard Schema como Zod. Por eso el esquema de base de datos usa `.db-schema.ts`.
+- Un tipo de pieza nuevo se añade a esta tabla al aparecer.
+
+## Pendiente de decidir
+
+- Dónde viven las consultas de solo lectura.
+- Si los casos de uso implementan una interfaz común.
+- Cómo comparten los repositorios la transacción del caso de uso (unidad de trabajo): un puerto en `application` con un adaptador en `infrastructure`, probablemente con `AsyncLocalStorage`.
+- Cómo expresa el puerto del repositorio la carga con bloqueo (por ejemplo, un método `getForUpdate` aparte).
+- Valor de `lock_timeout` y error de dominio cuando se agota.
+- Si se mantienen los tipos propios para los identificadores (*branded types*) o se usa `string` sin más. Los tipos propios evitan mezclar ids, a cambio de algo de boilerplate; con `string`, esa protección queda en manos del cuidado al escribir el código.

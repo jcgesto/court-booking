@@ -1,97 +1,97 @@
-# Pagos
+# Payments
 
-Requisitos funcionales de pago para la primera versión. El modelado de dominio está pendiente; este documento solo deja constancia de qué tiene que poder hacer el sistema.
+Functional payment requirements for the first version. Domain modelling is still pending; this document only records what the system must be able to do.
 
-## Alcance
+## Scope
 
-- Proveedor de pagos: Stripe.
-- Un único comercio: el propio sistema cobra directamente. No hay varios clubes cobrando en la misma plataforma (sin Stripe Connect por ahora).
-- Solo entorno de test de Stripe. Nunca claves ni modo live: es un proyecto personal y no debe generar cargos reales.
-- Las claves van en variables de entorno, definidas en el `.env` del proyecto (nunca en el repo ni en el chat).
+- Payment provider: Stripe.
+- A single merchant: the system itself charges directly. There are no multiple clubs charging on the same platform (no Stripe Connect for now).
+- Stripe test environment only. Never live keys or live mode: this is a personal project and must not generate real charges.
+- Keys go in environment variables, defined in the project's `.env` (never in the repo or in the chat).
 
-## Quién vende
+## Who sells
 
-- El vendedor es el club. De momento, la empresa propietaria de la plataforma y el club son la misma entidad: ella tiene la cuenta de Stripe, cobra y factura.
-- Modelo de despliegue: una instalación por club. Cada club tiene su propio despliegue, su base de datos, su cuenta de Stripe y su programa de facturación, configurados por variables de entorno.
-- Por eso nada propio del club va escrito en el código: claves de Stripe, secreto del webhook, id del tipo de IVA en Stripe (`txr_…`), moneda y URLs de vuelta tras el pago (éxito y cancelación).
-- Fuera de alcance: que una misma instalación sirva a varios clubes. Eso exigiría Stripe Connect (la plataforma pasaría a ser intermediaria y su IVA sería sobre la comisión) y otra forma de modelar los datos.
+- The seller is the club. For now, the company that owns the platform and the club are the same entity: it holds the Stripe account, charges and invoices.
+- Deployment model: one installation per club. Each club has its own deployment, its own database, its own Stripe account and its own invoicing software, configured through environment variables.
+- That is why nothing club-specific is written in the code: Stripe keys, webhook secret, id of the VAT rate in Stripe (`txr_…`), currency and return URLs after payment (success and cancellation).
+- Out of scope: a single installation serving several clubs. That would require Stripe Connect (the platform would become an intermediary and its VAT would apply to the commission) and a different way of modelling the data.
 
-## Impuestos y facturación
+## Taxes and invoicing
 
-- **IVA**: un único tipo, incluido en el precio final (obligatorio en venta a particulares). Se aplica con un tipo fijo de Stripe (`tax_rates` con `inclusive: true`) en la sesión de Checkout, de modo que cada pago guarda en Stripe el desglose de base y cuota.
-- **Sin Stripe Tax**: solo aporta el cálculo por país, y aquí todo tributa en España a un único tipo, porque la pista está en España. Además tiene coste por transacción. Stripe Tax tampoco emite facturas ni presenta las declaraciones españolas.
-- **Facturas**: las emite un programa de facturación certificado para Verifactu, conectado a Stripe. Factura cada pago y genera una rectificativa por cada devolución, a partir de los datos de Stripe y no de nuestras reservas. No construimos facturación propia: quien la programa pasa a ser fabricante de software de facturación a efectos de Verifactu. El proveedor lo elige la gestoría.
-- Las declaraciones (303 y 390) las presenta la gestoría; la plataforma no las presenta.
+- **VAT**: a single rate, included in the final price (mandatory when selling to consumers). It is applied with a fixed Stripe rate (`tax_rates` with `inclusive: true`) on the Checkout Session, so that each payment stores the breakdown of net amount and tax in Stripe.
+- **No Stripe Tax**: it only adds per-country calculation, and here everything is taxed in Spain at a single rate, because the court is in Spain. It also has a per-transaction cost. Stripe Tax does not issue invoices or file Spanish tax returns either.
+- **Invoices**: issued by invoicing software certified for Verifactu, connected to Stripe. It invoices each payment and generates a corrective invoice for each refund, from Stripe's data and not from our reservations. We do not build our own invoicing: whoever builds it becomes an invoicing software manufacturer for Verifactu purposes. The provider is chosen by the accounting firm.
+- Tax returns (303 and 390) are filed by the accounting firm; the platform does not file them.
 
-## Datos personales
+## Personal data
 
-- Del cliente solo se piden nombre y email. Los datos de pago los introduce en Stripe y no pasan por la plataforma.
-- El RGPD se aplica igualmente, porque nombre y email son datos personales. Hace falta: política de privacidad (incluido que Stripe recibe los datos), registro de actividades de tratamiento, medidas de seguridad y atención de los derechos de los clientes. La base legal es la ejecución del contrato; para emails comerciales haría falta consentimiento aparte.
+- Only the customer's name and email are requested. Payment details are entered in Stripe and do not go through the platform.
+- GDPR applies anyway, because name and email are personal data. Required: privacy policy (including that Stripe receives the data), record of processing activities, security measures and handling of customers' rights. The legal basis is performance of the contract; marketing emails would need separate consent.
 
-## Setup de Stripe (desarrollo local)
+## Stripe setup (local development)
 
-Hecho y probado el 2026-11-12. Se hizo un ciclo completo de prueba sin código: leer el tipo de IVA, crear la sesión de Checkout, pagar con tarjeta de prueba y devolver.
+Done and tested on 2026-11-12. A full test cycle was run without code: read the VAT rate, create the Checkout Session, pay with a test card and refund.
 
-### Cuenta y sandbox
+### Account and sandbox
 
-- Cuenta de Stripe sin activar (sin verificar empresa). Todo el desarrollo ocurre en el sandbox **"Tenis sandbox"**.
-- No hay que activar la cuenta ni pulsar "Get live account" hasta que se vaya a cobrar de verdad.
-- Sin activar la cuenta, el sandbox no permite: crear o gestionar más sandboxes ni editar los datos públicos de la empresa (nombre público, URLs de condiciones y de privacidad).
+- Stripe account not activated (business not verified). All development happens in the **"Tenis sandbox"** sandbox.
+- There is no need to activate the account or click "Get live account" until real charges are going to be made.
+- Without activating the account, the sandbox does not allow: creating or managing more sandboxes, or editing the public business details (public name, terms and privacy URLs).
 
-### Variables de entorno (`.env`)
+### Environment variables (`.env`)
 
-| Variable | Contenido | Origen |
+| Variable | Content | Source |
 | --- | --- | --- |
-| `STRIPE_SECRET_KEY` | Clave restringida `rk_test_…` | Dashboard → API keys → clave restringida `court-booking-local` |
-| `STRIPE_TAX_RATE_ID` | Id del tipo de IVA `txr_…` (no es secreto) | Dashboard → Tax rates |
-| `STRIPE_WEBHOOK_SECRET` | Secreto `whsec_…` de la Stripe CLI en esta máquina | `stripe listen --print-secret` |
+| `STRIPE_SECRET_KEY` | Restricted key `rk_test_…` | Dashboard → API keys → restricted key `court-booking-local` |
+| `STRIPE_TAX_RATE_ID` | VAT rate id `txr_…` (not a secret) | Dashboard → Tax rates |
+| `STRIPE_WEBHOOK_SECRET` | `whsec_…` secret from the Stripe CLI on this machine | `stripe listen --print-secret` |
 
-### Clave restringida `court-booking-local`
+### Restricted key `court-booking-local`
 
-Creada con "Custom permissions", sin plantilla. Permisos comprobados como suficientes para el flujo completo, incluido el precio al vuelo con `price_data`:
+Created with "Custom permissions", no template. Permissions verified as sufficient for the full flow, including on-the-fly pricing with `price_data`:
 
-| Permiso | Nivel |
+| Permission | Level |
 | --- | --- |
 | Checkout Sessions | Write |
-| Charges and Refunds | Write (Stripe agrupa cargos y devoluciones en un solo permiso) |
+| Charges and Refunds | Write (Stripe groups charges and refunds into a single permission) |
 | PaymentIntents | Read |
 | Tax Rates | Read |
 
-Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una sin afectar a las demás.
+Each environment (local, staging, CI) has its own key, so that one can be revoked without affecting the others.
 
-### Tipo de IVA
+### VAT rate
 
-- `display_name: IVA`, `tax_type: vat`, 21 %, `inclusive: true`, país ES. El 21 % es provisional hasta que la gestoría confirme el tipo.
-- El porcentaje y el "incluido" no se pueden cambiar. Para cambiar el tipo, se crea uno nuevo, se archiva el anterior y se actualiza `STRIPE_TAX_RATE_ID`.
-- El campo "Tipo" del formulario del Dashboard rellena el nombre visible (`display_name`), no `tax_type`. `tax_type` se fijó con la CLI: `stripe tax_rates update <txr_id> -d display_name=IVA -d tax_type=vat`.
+- `display_name: IVA`, `tax_type: vat`, 21 %, `inclusive: true`, country ES. The 21 % is provisional until the accounting firm confirms the rate.
+- The percentage and the "inclusive" setting cannot be changed. To change the rate, create a new one, archive the previous one and update `STRIPE_TAX_RATE_ID`.
+- The "Type" field in the Dashboard form fills in the visible name (`display_name`), not `tax_type`. `tax_type` was set with the CLI: `stripe tax_rates update <txr_id> -d display_name=IVA -d tax_type=vat`.
 
 ### Stripe CLI
 
-- Conectada al sandbox con `stripe login`. Lo hace el desarrollador, porque es su sesión. La autorización caduca a los 90 días; se renueva repitiendo `stripe login`.
-- Para comprobar a qué cuenta está conectada: `stripe whoami --format json`.
-- `stripe listen` recibe los eventos del sandbox. Con `--forward-to localhost:3000/<ruta del webhook>` los reenvía al backend.
-- Nunca se usa `--live`.
+- Connected to the sandbox with `stripe login`. The developer does this, because it is their session. The authorization expires after 90 days; it is renewed by running `stripe login` again.
+- To check which account it is connected to: `stripe whoami --format json`.
+- `stripe listen` receives the sandbox events. With `--forward-to localhost:3000/<webhook path>` it forwards them to the backend.
+- `--live` is never used.
 
-### Resultados de la prueba
+### Test results
 
-- Una sesión de 15,00 € con el tipo de IVA da `amount_total: 1500` y `amount_tax: 260` (base 12,40 € + IVA 2,60 €). La página de pago muestra el IVA incluido.
-- Tras pagar, la sesión queda `complete` / `paid` con su `payment_intent`. La devolución completa por `payment_intent` queda `succeeded` al instante en el sandbox.
-- Con `curl` desde Git Bash, los caracteres no ASCII (por ejemplo, "·") rompen la petición: Stripe responde con un "Invalid request" genérico. Desde Node no ocurre.
-- Pendiente de comprobar en el código: el parámetro `integration_identifier` de `checkout.sessions.create`.
+- A €15.00 session with the VAT rate gives `amount_total: 1500` and `amount_tax: 260` (net €12.40 + VAT €2.60). The payment page shows VAT as included.
+- After paying, the session is `complete` / `paid` with its `payment_intent`. A full refund by `payment_intent` is `succeeded` instantly in the sandbox.
+- With `curl` from Git Bash, non-ASCII characters (for example, "·") break the request: Stripe responds with a generic "Invalid request". This does not happen from Node.
+- Still to be checked in the code: the `integration_identifier` parameter of `checkout.sessions.create`.
 
-## Operaciones
+## Operations
 
-1. **Pagar una reserva.** El usuario paga al reservar una pista. La reserva solo queda confirmada cuando el pago se completa.
-2. **Cancelar una reserva con devolución.** El usuario puede cancelar una reserva pagada y recibir la devolución del importe.
+1. **Pay for a reservation.** The user pays when booking a court. The reservation is only confirmed once the payment is completed.
+2. **Cancel a reservation with a refund.** The user can cancel a paid reservation and get the amount refunded.
 
-## Pendiente de decidir al modelar
+## To be decided during modelling
 
-- Qué pasa con la pista mientras el pago está en curso (bloqueo temporal, expiración si no se paga).
-- Política de cancelación: hasta cuándo se puede cancelar y si la devolución es total o parcial.
-- Cómo se confirma un pago o una devolución en el sistema (webhooks de Stripe).
+- What happens to the court while the payment is in progress (temporary hold, expiry if not paid).
+- Cancellation policy: until when a reservation can be cancelled and whether the refund is full or partial.
+- How a payment or a refund is confirmed in the system (Stripe webhooks).
 
-## Dudas abiertas para la gestoría
+## Open questions for the accounting firm
 
-- Tipo de IVA del alquiler de pistas: 21 % general, 10 % del art. 91.Uno.2.6º de la Ley del IVA, o exento si el prestador es una entidad sin ánimo de lucro (art. 20.Uno.13º). No afecta al código: solo cambia el `tax_rate` configurado.
-- Fecha de obligatoriedad de Verifactu: según el RDL 15/2025, 1 de enero de 2027 para sociedades y 1 de julio de 2027 para el resto. Hay noticias de un nuevo aplazamiento a 2028 que no se han podido verificar.
-- Proveedor de facturación: que esté certificado para Verifactu y tenga integración con Stripe (facturas y rectificativas).
+- VAT rate for court rental: 21 % standard, 10 % under art. 91.Uno.2.6º of the VAT Law, or exempt if the provider is a non-profit entity (art. 20.Uno.13º). It does not affect the code: only the configured `tax_rate` changes.
+- Verifactu mandatory date: according to RDL 15/2025, 1 January 2027 for companies and 1 July 2027 for everyone else. There are reports of a further postponement to 2028 that could not be verified.
+- Invoicing provider: it must be certified for Verifactu and integrate with Stripe (invoices and corrective invoices).

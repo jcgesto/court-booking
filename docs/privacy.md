@@ -1,108 +1,108 @@
-# Protección de datos
+# Data protection
 
-Decisiones de protección de datos (RGPD y LOPDGDD) que afectan al diseño y al código. No es asesoramiento legal: los textos legales y el registro de actividades de tratamiento se preparan aparte (por ejemplo, con la herramienta Facilita RGPD de la AEPD).
+Data protection decisions (GDPR and LOPDGDD) that affect the design and the code. This is not legal advice: the legal texts and the record of processing activities are prepared separately (for example, with the AEPD's Facilita RGPD tool).
 
-Las reglas de código que se derivan de este documento están en `.claude/rules/personal-data.md`.
+The code rules derived from this document are in `.claude/rules/personal-data.md`.
 
 ## Roles
 
-- **Responsable del tratamiento**: la empresa propietaria del club. Por ahora es la misma entidad que la plataforma; ver `docs/payments.md`.
-- **Encargados del tratamiento**: el alojamiento y la base de datos, el servicio de emails y el programa de facturación. Con cada uno hace falta un contrato de encargo (normalmente, su DPA estándar).
-- **Stripe**: en parte es encargado (procesa el pago) y en parte responsable propio (prevención de fraude, obligaciones legales). Se cubre con su acuerdo de tratamiento de datos y mencionándolo en la política de privacidad.
-- **Alojamiento**: en la UE, eligiendo el proveedor más cómodo de gestionar. Para todos los proveedores, preferir la región UE para evitar transferencias internacionales.
+- **Data controller**: the company that owns the club. For now it is the same entity as the platform; see `docs/payments.md`.
+- **Data processors**: the hosting and the database, the email service and the invoicing software. Each one requires a data processing agreement (usually their standard DPA).
+- **Stripe**: partly a processor (it processes the payment) and partly a controller in its own right (fraud prevention, legal obligations). This is covered by its data processing agreement and by mentioning it in the privacy policy.
+- **Hosting**: in the EU, choosing the provider that is easiest to manage. For all providers, prefer the EU region to avoid international transfers.
 
-## Datos que se recogen
+## Data collected
 
-Solo estos. **Cualquier campo nuevo tiene que justificarse aquí antes de añadirse.**
+Only these. **Any new field must be justified here before it is added.**
 
-| Dato | Para qué | ¿Obligatorio? |
+| Data | Purpose | Required? |
 | --- | --- | --- |
-| Nombre | Identificar la reserva en la pista | Sí |
-| Email | Confirmación de la reserva, enlace de gestión y comunicaciones sobre ella | Sí |
-| Teléfono | Gestión de la reserva: avisar al cliente de incidencias (pista no disponible, lluvia…) | Sí |
-| Declaración de mayoría de edad | Prueba de que el cliente declaró ser mayor de edad (fecha y hora de la declaración) | Sí |
+| Name | Identify the reservation at the court | Yes |
+| Email | Reservation confirmation, management link and communications about it | Yes |
+| Phone | Reservation management: notifying the customer of issues (court unavailable, rain…) | Yes |
+| Declaration of legal age | Proof that the customer declared they are of legal age (date and time of the declaration) | Yes |
 
-- Los datos de pago (tarjeta, etc.) los introduce el cliente en Stripe y nunca pasan por la plataforma.
-- Si el cliente pide factura completa, el NIF y la dirección los gestiona el programa de facturación, no nuestra base de datos.
+- Payment data (card, etc.) is entered by the customer in Stripe and never passes through the platform.
+- If the customer asks for a full invoice, the tax ID (NIF) and the address are handled by the invoicing software, not by our database.
 
-### Teléfono
+### Phone
 
-- Es un dato personal ordinario, igual que el email: no exige un tratamiento distinto.
-- Supone tres cosas: mencionarlo en la política de privacidad con su finalidad, guardarlo en formato normalizado (E.164) y aplicarle las mismas reglas que al resto (fuera de los logs y de la metadata de Stripe).
-- Es obligatorio porque es necesario para gestionar las reservas. La política de privacidad tiene que decirlo con esa finalidad.
-- Usarlo para comunicaciones comerciales (SMS, WhatsApp) requiere un consentimiento aparte.
+- It is ordinary personal data, just like the email: it does not require different handling.
+- It involves three things: mentioning it in the privacy policy with its purpose, storing it in a normalised format (E.164) and applying the same rules as the rest (kept out of logs and out of Stripe metadata).
+- It is required because it is necessary to manage reservations. The privacy policy must state it with that purpose.
+- Using it for marketing communications (SMS, WhatsApp) requires separate consent.
 
-## Dónde viven los datos personales
+## Where personal data lives
 
-- Los datos personales están en **un único sitio**: una entidad cliente con su id. Las reservas referencian ese id y nunca copian nombre, email ni teléfono.
-- Así, suprimir o anonimizar a una persona se hace en un solo registro y sus reservas quedan como datos anónimos.
+- Personal data lives in **a single place**: a customer entity with its id. Reservations reference that id and never copy the name, email or phone.
+- This way, erasing or anonymising a person is done in a single record, and their reservations remain as anonymous data.
 
-## Reglas para el código
+## Rules for the code
 
-- **Minimización**: solo los campos de la tabla anterior.
-- **Metadata de Stripe**: solo el `bookingId`, nunca datos personales.
-- **Logs**: nunca datos personales. Los webhooks de Stripe traen email, nombre y a veces dirección: no se vuelca el evento completo, solo ids y tipos (`event.id`, `event.type`, ids de sesión o de pago).
-- **Errores**: los mensajes de error y las excepciones tampoco incluyen datos personales.
-- **Desarrollo y tests**: siempre datos inventados y Stripe en modo test. Nunca se copian datos reales de producción.
+- **Minimisation**: only the fields in the table above.
+- **Stripe metadata**: only the `bookingId`, never personal data.
+- **Logs**: never personal data. Stripe webhooks carry email, name and sometimes address: the full event is not dumped, only ids and types (`event.id`, `event.type`, session or payment ids).
+- **Errors**: error messages and exceptions do not include personal data either.
+- **Development and tests**: always made-up data and Stripe in test mode. Real production data is never copied.
 
-## Reserva sin registro
+## Reservation without registration
 
-- Se reserva sin cuenta, dando solo los datos de la tabla. El cliente no tiene contraseña.
-- El email de confirmación de la reserva incluye un enlace de gestión. Ese enlace abre una página del frontend donde el cliente puede ver la reserva y cancelarla.
-- El enlace lleva un **token secreto asociado a esa reserva**, que es lo que autoriza al cliente a gestionarla. Conocer el id de la reserva no basta: si bastara, cualquiera podría cancelar o ver reservas ajenas cambiando el id en la URL.
-- Que alguien escriba el email de otra persona es un riesgo propio de reservar sin registro. El enlace solo llega a quien controla ese email, lo que limita el daño.
-- Pendiente al modelar: si dos reservas con el mismo email son el mismo cliente o clientes distintos.
+- Reservations are made without an account, providing only the data in the table. The customer has no password.
+- The reservation confirmation email includes a management link. That link opens a frontend page where the customer can view the reservation and cancel it.
+- The link carries a **secret token associated with that reservation**, which is what authorises the customer to manage it. Knowing the reservation id is not enough: if it were, anyone could cancel or view other people's reservations by changing the id in the URL.
+- Someone entering another person's email is a risk inherent to reserving without registration. The link only reaches whoever controls that email, which limits the damage.
+- Pending when modelling: whether two reservations with the same email are the same customer or different customers.
 
-## Administradores
+## Administrators
 
-- Hay un conjunto de endpoints para clientes y otro protegido por autenticación para administradores. No hay jerarquía de roles.
-- Los administradores gestionan pistas y reservas: pueden crear reservas sin pasar por la pasarela de pago y cancelarlas.
-- Las acciones de administración quedan registradas (quién, qué y cuándo, con ids y sin datos personales), como medida de seguridad y para poder responder ante una incidencia.
-- Las cuentas de administrador también son datos personales: entran en el registro de actividades.
+- There is one set of endpoints for customers and another, protected by authentication, for administrators. There is no role hierarchy.
+- Administrators manage courts and reservations: they can create reservations without going through the payment gateway and cancel them.
+- Administration actions are logged (who, what and when, with ids and without personal data), as a security measure and to be able to respond to an incident.
+- Administrator accounts are personal data too: they are included in the record of processing activities.
 
-## Mayoría de edad
+## Legal age
 
-- No pueden reservar menores.
-- Durante la reserva, el cliente declara ser **mayor de edad (18 años)** con una casilla, y se guarda cuándo lo declaró. Los 18 años son una decisión deliberada: no se baja a 14 por ahora.
-- Por qué 18 y no 14: los 14 años son la edad para consentir el tratamiento de datos en España, pero reservar implica contratar y pagar, y para eso hace falta ser mayor de edad.
-- Es una medida razonable de diligencia, no una verificación de la edad.
+- Minors cannot make reservations.
+- During the reservation, the customer declares they are **of legal age (18)** with a checkbox, and the time of the declaration is stored. The age of 18 is a deliberate decision: it is not lowered to 14 for now.
+- Why 18 and not 14: 14 is the age of consent for data processing in Spain, but reserving involves entering into a contract and paying, and that requires being of legal age.
+- It is a reasonable due-diligence measure, not age verification.
 
-## Información al cliente (política de privacidad)
+## Information for the customer (privacy policy)
 
-- La política de privacidad se muestra **donde se recogen los datos**: el formulario de reserva del frontend o, mientras no haya frontend, la página de Checkout de Stripe.
-- **Casilla de aceptación en Stripe Checkout** (comprobado en la documentación de Stripe):
-  - Con `consent_collection: { terms_of_service: 'required' }`, Checkout muestra una casilla obligatoria. Su texto se personaliza con `custom_text.terms_of_service_acceptance.message`, que admite enlaces en Markdown.
-  - Antes hay que configurar la URL de las condiciones en los datos públicos de la cuenta de Stripe. Si ahí se configura también la URL de la política de privacidad, Checkout la enlaza automáticamente.
-  - **Requiere la cuenta activada.** En un sandbox de una cuenta sin activar, los datos públicos no se pueden editar ("Business details" pide activar la cuenta), así que `consent_collection` no se puede usar. En desarrollo se prueba el pago sin la casilla, y se añade cuando la cuenta esté activada y existan las URLs reales de condiciones y privacidad. Ver `docs/payments.md`.
-  - Al completarse el pago, la sesión trae `consent.terms_of_service = 'accepted'`.
-  - **Solo hay una casilla.** Los campos personalizados de Checkout son de texto, desplegable o numéricos, no casillas. Por eso la declaración de mayoría de edad tiene que ir en el texto de esa misma casilla (por ejemplo: "Acepto las [condiciones] y declaro ser mayor de 18 años"), o en un formulario propio antes de Checkout.
-  - Stripe no permite que el texto personalizado contradiga o haga ambiguo el texto que genera Checkout.
-- Lo recomendado es una primera capa breve junto al formulario (responsable, finalidad, derechos y enlace) y el texto completo enlazado.
-- El backend no la muestra, pero sí debe hacer posible mostrarla. La URL de la política es configuración, no código.
-- Para la reserva no hace falta casilla de consentimiento: la base legal es la ejecución del contrato y basta con informar.
-- **Comunicaciones comerciales**: necesitan una casilla aparte y sin marcar. Hay una excepción para clientes existentes con productos similares, siempre que se ofrezca darse de baja. Fuera de alcance por ahora.
+- The privacy policy is shown **where the data is collected**: the frontend reservation form or, while there is no frontend, the Stripe Checkout page.
+- **Acceptance checkbox in Stripe Checkout** (checked against the Stripe documentation):
+  - With `consent_collection: { terms_of_service: 'required' }`, Checkout shows a mandatory checkbox. Its text is customised with `custom_text.terms_of_service_acceptance.message`, which supports Markdown links.
+  - First, the terms URL must be configured in the Stripe account's public details. If the privacy policy URL is also configured there, Checkout links to it automatically.
+  - **It requires an activated account.** In a sandbox of a non-activated account, the public details cannot be edited ("Business details" asks you to activate the account), so `consent_collection` cannot be used. In development the payment is tested without the checkbox, and it is added once the account is activated and the real terms and privacy URLs exist. See `docs/payments.md`.
+  - When the payment completes, the session contains `consent.terms_of_service = 'accepted'`.
+  - **There is only one checkbox.** Checkout custom fields are text, dropdown or numeric, not checkboxes. That is why the declaration of legal age has to go in the text of that same checkbox (for example: "I accept the [terms] and declare that I am over 18"), or in a form of our own before Checkout.
+  - Stripe does not allow the custom text to contradict or make ambiguous the text that Checkout generates.
+- The recommended approach is a brief first layer next to the form (controller, purpose, rights and link) and the full text linked.
+- The backend does not show it, but it must make it possible to show it. The policy URL is configuration, not code.
+- No consent checkbox is needed for the reservation: the legal basis is the performance of the contract, and providing the information is enough.
+- **Marketing communications**: they need a separate, unticked checkbox. There is an exception for existing customers with similar products, provided they are offered the option to unsubscribe. Out of scope for now.
 
-## Conservación y supresión
+## Retention and erasure
 
-- **Facturas**: se guardan varios años por obligación legal (4 por la Ley General Tributaria y 6 por el Código de Comercio). Viven en el programa de facturación.
-- **Reservas**: plazo de conservación pendiente de decidir. Pasado el plazo, se anonimizan.
-- **Solicitud de supresión**: se anonimiza el cliente. No se borra lo que haya obligación legal de conservar.
-- **Derechos de los clientes** (acceso, rectificación, supresión, oposición, portabilidad): hay que responder en un mes. Al principio se atienden a mano, por email; no hace falta construir endpoints todavía.
+- **Invoices**: kept for several years due to a legal obligation (4 under the Ley General Tributaria and 6 under the Código de Comercio). They live in the invoicing software.
+- **Reservations**: retention period still to be decided. Once the period ends, they are anonymised.
+- **Erasure request**: the customer is anonymised. Whatever there is a legal obligation to retain is not deleted.
+- **Customer rights** (access, rectification, erasure, objection, portability): must be answered within one month. At first they are handled manually, by email; there is no need to build endpoints yet.
 
-## Seguridad
+## Security
 
-- HTTPS y secretos en variables de entorno.
-- Base de datos con cifrado en reposo (lo da el proveedor) y copias de seguridad.
-- Endpoints de administración protegidos por autenticación.
-- **Brechas de seguridad**: se notifican a la AEPD en un máximo de 72 horas. Hace falta un procedimiento, y los logs y el registro de acciones de administración sirven para detectarlas.
+- HTTPS and secrets in environment variables.
+- Database with encryption at rest (provided by the provider) and backups.
+- Administration endpoints protected by authentication.
+- **Security breaches**: notified to the AEPD within 72 hours at most. A procedure is needed, and the logs and the administration action log help detect them.
 
 ## Cookies
 
-- Si solo hay cookies técnicas (sesión), no hace falta banner de cookies.
-- Stripe Checkout está alojado en el dominio de Stripe, así que sus cookies no son nuestras.
-- Si se añade analítica, hará falta banner y consentimiento.
+- If there are only technical cookies (session), no cookie banner is needed.
+- Stripe Checkout is hosted on Stripe's domain, so its cookies are not ours.
+- If analytics are added, a banner and consent will be needed.
 
-## Pendiente
+## Pending
 
-- Plazo de conservación de las reservas.
-- Proveedor de alojamiento, de emails y de facturación (todos con región UE y DPA).
+- Retention period for reservations.
+- Hosting, email and invoicing providers (all with an EU region and a DPA).

@@ -1,62 +1,62 @@
-# Base de datos
+# Database
 
-Setup de PostgreSQL para desarrollo local y su conexión desde NestJS con Drizzle.
+PostgreSQL setup for local development and how NestJS connects to it with Drizzle.
 
-## Contenedor
+## Container
 
-Definido en `compose.yaml`:
+Defined in `compose.yaml`:
 
-- **Imagen** `postgres:18-alpine`. Está fijada la versión mayor: una 19 solo entra si se cambia a mano (ver "Actualizar PostgreSQL").
-- **Puerto** `127.0.0.1:5432`: solo accesible desde la propia máquina, no desde la red local.
-- **Volumen** `court-booking_postgres-data`, montado en `/var/lib/postgresql`.
-- **Healthcheck** con `pg_isready`: indica cuándo PostgreSQL acepta conexiones.
-- **Sin política de `restart`**: no arranca solo con Docker. Se levanta cuando se necesita.
+- **Image** `postgres:18-alpine`. The major version is pinned: a 19 only comes in if it is changed by hand (see "Upgrading PostgreSQL").
+- **Port** `127.0.0.1:5432`: only reachable from the machine itself, not from the local network.
+- **Volume** `court-booking_postgres-data`, mounted at `/var/lib/postgresql`.
+- **Healthcheck** with `pg_isready`: tells when PostgreSQL accepts connections.
+- **No `restart` policy**: it does not start on its own with Docker. It is brought up when needed.
 
-### Comandos
+### Commands
 
-| Acción | Comando |
+| Action | Command |
 | --- | --- |
-| Levantar (y esperar a que esté sano) | `docker compose up -d --wait` |
-| Parar sin borrar nada | `docker compose stop` o `docker compose down` |
-| Consola SQL | `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>` |
-| **Borrar todos los datos** | `docker compose down -v`: irreversible, borra el volumen |
+| Start (and wait until healthy) | `docker compose up -d --wait` |
+| Stop without deleting anything | `docker compose stop` or `docker compose down` |
+| SQL console | `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>` |
+| **Delete all data** | `docker compose down -v`: irreversible, deletes the volume |
 
-## Volumen y datos
+## Volume and data
 
-- El contenedor es desechable; los datos viven en el volumen. Se puede destruir y recrear el contenedor (cambiar la configuración, actualizar a una versión menor) sin perder datos. Comprobado: una fila sobrevive a `docker compose down` + `up`.
-- El volumen lo gestiona Docker y está en el disco virtual de Docker Desktop (`%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx`), no en carpetas del proyecto. Ese fichero crece con los datos y no encoge solo.
-- Solo dos cosas borran los datos: `docker compose down -v` y `docker volume rm court-booking_postgres-data`.
-- Desde PostgreSQL 18, la imagen guarda los datos en `/var/lib/postgresql/<versión mayor>/docker` (hoy `/var/lib/postgresql/18/docker`). Por eso el volumen se monta en `/var/lib/postgresql` y no en la ruta antigua `.../data`: montado en la antigua, los datos se perderían.
+- The container is disposable; the data lives in the volume. The container can be destroyed and recreated (changing the configuration, upgrading to a minor version) without losing data. Verified: a row survives `docker compose down` + `up`.
+- The volume is managed by Docker and lives on the Docker Desktop virtual disk (`%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx`), not in project folders. That file grows with the data and does not shrink on its own.
+- Only two things delete the data: `docker compose down -v` and `docker volume rm court-booking_postgres-data`.
+- Since PostgreSQL 18, the image stores the data in `/var/lib/postgresql/<major version>/docker` (today `/var/lib/postgresql/18/docker`). That is why the volume is mounted at `/var/lib/postgresql` and not at the old `.../data` path: mounted at the old one, the data would be lost.
 
-## Actualizar PostgreSQL
+## Upgrading PostgreSQL
 
-- **Versión menor** (18.6 → 18.7): compatible. Basta con actualizar la imagen y recrear el contenedor.
-- **Versión mayor** (18 → 19): el formato de los ficheros cambia y PostgreSQL se niega a arrancar sobre datos de otra versión mayor. Opciones:
-  - `pg_dump` desde la 18 y restaurar en una 19 con volumen vacío (lo más sencillo);
+- **Minor version** (18.6 → 18.7): compatible. Updating the image and recreating the container is enough.
+- **Major version** (18 → 19): the file format changes and PostgreSQL refuses to start on data from another major version. Options:
+  - `pg_dump` from 18 and restore into a 19 with an empty volume (the simplest);
   - `pg_upgrade`;
-  - en desarrollo, recrear la base de datos desde las migraciones.
+  - in development, recreate the database from the migrations.
 
-  La ruta por versión de la v18 permite que una 19 escriba al lado, en `19/docker`, sin pisar la 18.
-- **Variante**: nos quedamos con Alpine. Pasar a Debian (`18`) puede dejar índices de texto inconsistentes, porque las dos ordenan el texto de forma distinta.
+  The per-version path in v18 lets a 19 write alongside it, in `19/docker`, without overwriting 18.
+- **Variant**: we stay on Alpine. Switching to Debian (`18`) can leave text indexes inconsistent, because the two sort text differently.
 
-## Credenciales
+## Credentials
 
-- `POSTGRES_USER`, `POSTGRES_PASSWORD` y `POSTGRES_DB` vienen del `.env` (plantilla en `.env.example`). El `:?` del `compose.yaml` hace que falle con un error claro si falta alguna.
-- **Solo se usan la primera vez**, cuando el volumen está vacío: crean el usuario (superusuario), su contraseña y la base de datos. Con datos existentes, la imagen las ignora.
-- **Cambiar la contraseña en el `.env` no la cambia en la base de datos.** Hay que hacer también `ALTER ROLE <usuario> PASSWORD '...'`, o recrear el volumen.
-- **Autenticación:**
-  - Por red (aplicación y clientes gráficos, en `localhost:5432`): pide contraseña.
-  - Desde dentro del contenedor (`docker compose exec postgres psql …`): no la pide, porque la imagen oficial lo configura así para el socket local. Solo puede hacerlo quien ya tiene acceso a Docker en la máquina.
+- `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` come from `.env` (template in `.env.example`). The `:?` in `compose.yaml` makes it fail with a clear error if any is missing.
+- **They are only used the first time**, when the volume is empty: they create the user (superuser), its password and the database. With existing data, the image ignores them.
+- **Changing the password in `.env` does not change it in the database.** You also have to run `ALTER ROLE <user> PASSWORD '...'`, or recreate the volume.
+- **Authentication:**
+  - Over the network (application and graphical clients, on `localhost:5432`): asks for a password.
+  - From inside the container (`docker compose exec postgres psql …`): does not ask for it, because the official image configures it that way for the local socket. Only someone who already has Docker access on the machine can do this.
 
-### Conexión desde la aplicación
+### Connecting from the application
 
-- Usa las mismas variables `POSTGRES_*` que el contenedor, más `POSTGRES_HOST` y `POSTGRES_PORT`. No hay `DATABASE_URL`: así cada credencial se define una sola vez en el `.env`.
-- `POSTGRES_PORT` también lo usa `compose.yaml` para publicar el puerto.
-- Si algún día la aplicación corriera en Docker Compose, `POSTGRES_HOST` sería `postgres`, el nombre del servicio.
+- It uses the same `POSTGRES_*` variables as the container, plus `POSTGRES_HOST` and `POSTGRES_PORT`. There is no `DATABASE_URL`: this way each credential is defined only once in `.env`.
+- `POSTGRES_PORT` is also used by `compose.yaml` to publish the port.
+- If the application ever ran in Docker Compose, `POSTGRES_HOST` would be `postgres`, the service name.
 
-### Usuarios adicionales
+### Additional users
 
-Se crean con SQL, conectado como el superusuario:
+They are created with SQL, connected as the superuser:
 
 ```sql
 CREATE ROLE app_user LOGIN PASSWORD '...';
@@ -67,67 +67,67 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO app_user;
 ```
 
-- Los usuarios se guardan dentro de PostgreSQL, en el volumen, no en ningún fichero del proyecto.
-- Un usuario que deba existir siempre se crea con un script de inicialización o una migración, para que quede en el código.
+- Users are stored inside PostgreSQL, in the volume, not in any project file.
+- A user that must always exist is created with an initialization script or a migration, so that it stays in the code.
 
 ## Drizzle
 
-### Por qué Drizzle
+### Why Drizzle
 
-- El esquema está en TypeScript y las consultas se parecen al SQL. Devuelve objetos planos con tipos, sin entidades con decoradores, así que el dominio no depende de la base de datos.
-- Tiene integración oficial de Nest (`@nestjs/drizzle`) y lo soporta `@nestjs/outbox`.
-- Descartados: TypeORM, porque sus entidades mezclan dominio y persistencia; MikroORM, porque `@nestjs/outbox` no lo soporta; Prisma era la alternativa razonable.
-- No trae repositorios. Se escriben a mano, uno por agregado y con pocos métodos (los que necesitan los casos de uso que modifican el agregado). Las consultas de solo lectura van aparte, una por caso de uso.
+- The schema is in TypeScript and the queries look like SQL. It returns plain typed objects, with no decorated entities, so the domain does not depend on the database.
+- It has an official Nest integration (`@nestjs/drizzle`) and is supported by `@nestjs/outbox`.
+- Ruled out: TypeORM, because its entities mix domain and persistence; MikroORM, because `@nestjs/outbox` does not support it; Prisma was the reasonable alternative.
+- It does not come with repositories. They are written by hand, one per aggregate and with few methods (the ones needed by the use cases that modify the aggregate). Read-only queries go separately, one per use case.
 
-### Versión
+### Version
 
-- `drizzle-orm` y `drizzle-kit` están **fijados a `1.0.0-rc.5`**, sin `^`. Es la 1.0 en fase candidata, que es la que usa la documentación de Nest y cuya API de relaciones (`defineRelations`) es la que va a quedar. La estable (0.45) usa la API antigua.
-- Al salir la 1.0 estable, actualizar a mano y revisar sus notas de versión.
+- `drizzle-orm` and `drizzle-kit` are **pinned to `1.0.0-rc.5`**, without `^`. It is 1.0 at release-candidate stage, which is the one the Nest documentation uses and whose relations API (`defineRelations`) is the one that will stay. The stable release (0.45) uses the old API.
+- When stable 1.0 comes out, upgrade by hand and review its release notes.
 
-### Skill de Drizzle para Claude Code
+### Drizzle skill for Claude Code
 
-- `drizzle-kit` trae una skill oficial (`drizzle`) con guías de su versión: migraciones, cómo resolver sus dudas (renombrado o columna nueva, pérdida de datos) y sus errores.
-- Está aprobada en `pnpm-workspace.yaml` (`permissions`). pnpm la enlaza en `.claude/skills/drizzle`, que apunta a `node_modules`, así que se actualiza con el paquete. Ese enlace no se versiona: pnpm lo excluye con `.claude/skills/.gitignore`, y se crea al hacer `pnpm install`.
-- La skill presenta `drizzle-kit push` como opción válida, pero en este proyecto **no se usa** (ver "Migraciones"). Manda la decisión de este documento.
+- `drizzle-kit` ships an official skill (`drizzle`) with guides for its version: migrations, how to resolve its prompts (rename or new column, data loss) and its errors.
+- It is approved in `pnpm-workspace.yaml` (`permissions`). pnpm links it at `.claude/skills/drizzle`, which points to `node_modules`, so it updates with the package. That link is not versioned: pnpm excludes it with `.claude/skills/.gitignore`, and it is created on `pnpm install`.
+- The skill presents `drizzle-kit push` as a valid option, but in this project it **is not used** (see "Migrations"). The decision in this document prevails.
 
-### Piezas
+### Pieces
 
-| Fichero | Qué hace |
+| File | What it does |
 | --- | --- |
-| `src/database/database.config.ts` | Construye la conexión a partir de las variables `POSTGRES_*`. La usan Nest y `drizzle-kit` |
-| `src/database/database.module.ts` | `DrizzleModule.forRootAsync`: crea el pool de `pg` al arrancar y lo cierra al apagar |
-| `src/database/schema.ts` | Exporta todas las tablas (vacío hasta modelar el dominio) |
-| `src/database/relations.ts` | Relaciones entre tablas (`defineRelations`) |
-| `src/database/database.ts` | Tipo `Database`, que se inyecta con `@InjectDrizzle()` |
-| `drizzle.config.ts` | Configuración de `drizzle-kit`. Carga el `.env` si existe |
+| `src/database/database.config.ts` | Builds the connection from the `POSTGRES_*` variables. Used by Nest and `drizzle-kit` |
+| `src/database/database.module.ts` | `DrizzleModule.forRootAsync`: creates the `pg` pool on startup and closes it on shutdown |
+| `src/database/schema.ts` | Exports all the tables (empty until the domain is modelled) |
+| `src/database/relations.ts` | Relations between tables (`defineRelations`) |
+| `src/database/database.ts` | `Database` type, injected with `@InjectDrizzle()` |
+| `drizzle.config.ts` | `drizzle-kit` configuration. Loads `.env` if it exists |
 
-`main.ts` activa `enableShutdownHooks()` para que el pool se cierre con SIGTERM o SIGINT.
+`main.ts` enables `enableShutdownHooks()` so that the pool is closed on SIGTERM or SIGINT.
 
-### Comportamiento comprobado
+### Verified behaviour
 
-- **La conexión es perezosa.** La aplicación arranca aunque PostgreSQL esté parado, y falla en la primera consulta. Si interesa detectarlo antes, se puede añadir una comprobación de salud (`@nestjs/terminus`).
-- **Datos personales en los errores de consulta** (comprobado con datos inventados):
-  - El error de Drizzle (`DrizzleQueryError`) tiene en su mensaje el SQL con marcadores (`$1`, `$2`), **sin los valores**. Su `stack` tampoco los incluye, y `params` viene vacío.
-  - **El error original de PostgreSQL (`error.cause`) sí puede incluir los valores**: en el mensaje, si el tipo no es válido (`invalid input syntax for type integer: "<valor>"`), y en `detail`, si se viola una restricción única (`Key (email)=(<valor>) already exists.`).
-  - Volcar el error completo (`console.log(error)`, `util.inspect`, o un logger que serialice `cause`) **muestra esos valores**.
-  - Por eso los errores de base de datos no se registran tal cual. Ver `.claude/rules/personal-data.md`.
-- `drizzle-kit migrate` registra las migraciones aplicadas en la tabla `drizzle.__drizzle_migrations`, que crea él mismo.
+- **The connection is lazy.** The application starts even if PostgreSQL is stopped, and fails on the first query. If it is worth detecting this earlier, a health check (`@nestjs/terminus`) can be added.
+- **Personal data in query errors** (verified with made-up data):
+  - The Drizzle error (`DrizzleQueryError`) has the SQL with placeholders (`$1`, `$2`) in its message, **without the values**. Its `stack` does not include them either, and `params` is empty.
+  - **The original PostgreSQL error (`error.cause`) can include the values**: in the message, if the type is not valid (`invalid input syntax for type integer: "<value>"`), and in `detail`, if a unique constraint is violated (`Key (email)=(<value>) already exists.`).
+  - Dumping the full error (`console.log(error)`, `util.inspect`, or a logger that serializes `cause`) **shows those values**.
+  - That is why database errors are not logged as is. See `.claude/rules/personal-data.md`.
+- `drizzle-kit migrate` records the applied migrations in the `drizzle.__drizzle_migrations` table, which it creates itself.
 
-## Migraciones
+## Migrations
 
-- **La fuente de la verdad es el esquema en TypeScript.** Las migraciones se generan a partir de él y se versionan en `drizzle/`.
-- Flujo:
-  1. Cambiar el esquema.
-  2. `pnpm db:generate` genera el SQL de la migración.
-  3. Revisar ese SQL.
-  4. `pnpm db:migrate` aplica las pendientes.
-- `pnpm db:check` comprueba que las migraciones son coherentes. `pnpm db:studio` abre un visor de la base de datos.
-- **Migración escrita a mano** (datos iniciales, SQL que el esquema no expresa): `pnpm db:generate --custom`.
-- **No hay migraciones hacia atrás.** Un cambio se deshace con otra migración que lo revierta.
-- **No se usa `drizzle-kit push`**, que aplica el esquema sin generar migraciones.
-- **Las migraciones se ejecutan como paso aparte** antes de arrancar la aplicación, no al arrancar: con varias instancias se ejecutarían a la vez.
+- **The source of truth is the TypeScript schema.** Migrations are generated from it and versioned in `drizzle/`.
+- Flow:
+  1. Change the schema.
+  2. `pnpm db:generate` generates the migration SQL.
+  3. Review that SQL.
+  4. `pnpm db:migrate` applies the pending ones.
+- `pnpm db:check` checks that the migrations are consistent. `pnpm db:studio` opens a database viewer.
+- **Hand-written migration** (seed data, SQL the schema cannot express): `pnpm db:generate --custom`.
+- **There are no down migrations.** A change is undone with another migration that reverts it.
+- **`drizzle-kit push` is not used**, since it applies the schema without generating migrations.
+- **Migrations run as a separate step** before starting the application, not on startup: with several instances they would run at the same time.
 
-## Pendiente antes de producción
+## Pending before production
 
-- [ ] **La aplicación no debe conectarse con el superusuario.** En desarrollo usa el superusuario de `POSTGRES_USER` por comodidad. En producción, la aplicación tiene que usar un usuario con los permisos justos: lectura y escritura de datos, sin poder crear o borrar bases de datos ni gestionar usuarios. Es la misma idea que la clave restringida de Stripe. Las migraciones, que sí crean y modifican tablas, se ejecutan con otro usuario o en un paso aparte.
-- [ ] Base de datos desechable para los tests de integración: un contenedor sin volumen persistente, para que cada ejecución empiece limpia.
+- [ ] **The application must not connect as the superuser.** In development it uses the `POSTGRES_USER` superuser for convenience. In production, the application has to use a user with just the right permissions: reading and writing data, without being able to create or drop databases or manage users. It is the same idea as Stripe's restricted key. Migrations, which do create and modify tables, run with another user or in a separate step.
+- [ ] Disposable database for the integration tests: a container without a persistent volume, so that each run starts clean.
