@@ -73,8 +73,10 @@ export class Court {
   ): void {
     const { startTime, endTime } = reservation
 
-    const reservationStart = startTime.value.toLocaleTimeString()
-    const reservationEnd = endTime.value.toLocaleTimeString()
+    // Reservation dates keep the club's wall-clock time in their UTC fields,
+    // so HH:MM:SS from the ISO string is the local time to compare with.
+    const reservationStart = startTime.value.toISOString().slice(11, 19)
+    const reservationEnd = endTime.value.toISOString().slice(11, 19)
     const isWithinOperatingIntervals = this.operatingIntervals.some(
       (operatingInterval) => {
         return (
