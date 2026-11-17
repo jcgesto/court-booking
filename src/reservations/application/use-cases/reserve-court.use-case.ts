@@ -7,7 +7,7 @@ import { Email } from '../../domain/customer/email.value-object.js'
 import { PhoneNumber } from '../../domain/customer/phone-number.value-object.js'
 import { ReservationDate } from '../../domain/shared/reservation-date.value-object.js'
 
-export interface ReserveCourInput {
+export interface ReserveCourtInput {
   courtUuid: CourtUuid
   startTime: Date
   endTime: Date
@@ -22,7 +22,7 @@ export interface ReserveCourInput {
 export class ReserveCourtUseCase {
   public constructor(private readonly courtRepository: CourtRepository) {}
 
-  public async execute(input: ReserveCourInput): Promise<void> {
+  public async execute(input: ReserveCourtInput): Promise<void> {
     const court = await this.courtRepository.findByUuid(input.courtUuid)
 
     if (!court) {
