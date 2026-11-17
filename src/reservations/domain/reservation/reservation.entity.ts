@@ -1,6 +1,6 @@
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
-import { CustomerUuid } from '../customer/customer-uuid.type.js'
+import { Customer } from '../customer/customer.entity.js'
 import { ReservationDate } from '../shared/reservation-date.value-object.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationUuid } from './reservation-uuid.type.js'
@@ -11,7 +11,7 @@ export class Reservation {
   private constructor(
     readonly uuid: ReservationUuid,
     readonly courtUuid: CourtUuid,
-    readonly customerUuid: CustomerUuid,
+    readonly customer: Customer,
     readonly startTime: ReservationDate,
     readonly endTime: ReservationDate,
     readonly expiresAt: Date,
@@ -20,7 +20,7 @@ export class Reservation {
 
   static create(
     courtUuid: CourtUuid,
-    customerUuid: CustomerUuid,
+    customer: Customer,
     startTime: ReservationDate,
     endTime: ReservationDate,
   ): Reservation {
@@ -31,7 +31,7 @@ export class Reservation {
     return new Reservation(
       newUuid<ReservationUuid>(),
       courtUuid,
-      customerUuid,
+      customer,
       startTime,
       endTime,
       this.getExpirationDate(),
@@ -42,7 +42,7 @@ export class Reservation {
   static restore(
     uuid: ReservationUuid,
     courtUuid: CourtUuid,
-    customerUuid: CustomerUuid,
+    customer: Customer,
     startTime: ReservationDate,
     endTime: ReservationDate,
     expiresAt: Date,
@@ -55,7 +55,7 @@ export class Reservation {
     return new Reservation(
       uuid,
       courtUuid,
-      customerUuid,
+      customer,
       startTime,
       endTime,
       expiresAt,

@@ -4,8 +4,6 @@ import { court } from './court.table.js'
 import { ReservationStatus } from '../domain/shared/reservation-status.enum.js'
 import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
 import { CourtUuid } from '../domain/court/court-uuid.type.js'
-import { customer } from './customer.table.js'
-import { CustomerUuid } from '../domain/customer/customer-uuid.type.js'
 
 export const statusEnum = reservationsSchema.enum('status', ReservationStatus)
 
@@ -21,10 +19,6 @@ export const reservation = reservationsSchema.table('reservation', {
     .$type<CourtUuid>()
     .notNull()
     .references(() => court.uuid),
-  customerUuid: uuid('customer_uuid')
-    .$type<CustomerUuid>()
-    .notNull()
-    .references(() => customer.uuid),
 
   createdAt: timestamp('created_at', { withTimezone: true })
     .notNull()

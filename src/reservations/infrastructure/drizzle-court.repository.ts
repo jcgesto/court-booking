@@ -15,7 +15,7 @@ export class DrizzleCourtRepository implements CourtRepository {
     const row = await this.db.query.court.findFirst({
       where: { uuid },
       with: {
-        reservations: true,
+        reservations: { with: { customer: true } },
       },
     })
     return row ? courtMapper.toDomain(row) : null
