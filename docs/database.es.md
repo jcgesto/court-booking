@@ -97,11 +97,31 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 | `src/database/database.config.ts` | Construye la conexión a partir de las variables `POSTGRES_*`. La usan Nest y `drizzle-kit` |
 | `src/database/database.module.ts` | `DrizzleModule.forRootAsync`: crea el pool de `pg` al arrancar y lo cierra al apagar |
 | `src/database/schema.ts` | Exporta todas las tablas (vacío hasta modelar el dominio) |
-| `src/database/relations.ts` | Relaciones entre tablas (`defineRelations`) |
+| `src/database/relations.ts` | Relaciones entre tablas: el `defineRelations` principal, combinado con la parte de cada contexto |
 | `src/database/database.ts` | Tipo `Database`, que se inyecta con `@InjectDrizzle()` |
 | `drizzle.config.ts` | Configuración de `drizzle-kit`. Carga el `.env` si existe |
 
 `main.ts` activa `enableShutdownHooks()` para que el pool se cierre con SIGTERM o SIGINT.
+
+### Relaciones
+
+Las relaciones de Drizzle solo sirven para las consultas (`with`). Las claves foráneas se declaran en las tablas con `.references()`; las relaciones no las crean ni las sustituyen.
+
+- **Una parte por contexto.** Cada contexto define sus relaciones en `<contexto>.relation.ts` con `defineRelationsPart`. `src/database/relations.ts` tiene el único `defineRelations` y extiende las partes detrás de él: `{ ...defineRelations(schema), ...<contexto>Relations }`. La principal va primero; si no, sus entradas vacías pisan las partes.
+- **`from`/`to` va en la tabla que tiene la clave foránea.** Mira dónde está el `.references()`: la relación de esa tabla declara `from` (su columna de clave foránea) y `to` (la columna referenciada). La relación del otro lado se declara sin configuración, y Drizzle la deduce de la inversa. Vale igual para uno a muchos y para uno a uno, aunque la relación que lleva `from`/`to` todavía no se consulte.
+- **`optional: false` cuando la columna de la clave foránea es `NOT NULL`.** `r.one` es opcional por defecto y se tipa como posible `null`. Si la base de datos garantiza que la fila relacionada existe, `optional: false` hace que el tipo coincida. Se aplica a los dos lados de una relación uno a uno cuando el hijo siempre existe.
+
+Ejemplo (`reservations.relation.ts`):
+
+```ts
+reservation: {
+  court: r.one.court({ from: r.reservation.courtUuid, to: r.court.uuid, optional: false }),
+  customer: r.one.customer({ optional: false }),   // deducida de customer.reservation
+},
+customer: {
+  reservation: r.one.reservation({ from: r.customer.reservationUuid, to: r.reservation.uuid, optional: false }),
+},
+```
 
 ### Comportamiento comprobado
 

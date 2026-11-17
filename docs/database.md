@@ -97,11 +97,31 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 | `src/database/database.config.ts` | Builds the connection from the `POSTGRES_*` variables. Used by Nest and `drizzle-kit` |
 | `src/database/database.module.ts` | `DrizzleModule.forRootAsync`: creates the `pg` pool on startup and closes it on shutdown |
 | `src/database/schema.ts` | Exports all the tables (empty until the domain is modelled) |
-| `src/database/relations.ts` | Relations between tables (`defineRelations`) |
+| `src/database/relations.ts` | Relations between tables: the main `defineRelations`, merged with each context's part |
 | `src/database/database.ts` | `Database` type, injected with `@InjectDrizzle()` |
 | `drizzle.config.ts` | `drizzle-kit` configuration. Loads `.env` if it exists |
 
 `main.ts` enables `enableShutdownHooks()` so that the pool is closed on SIGTERM or SIGINT.
+
+### Relations
+
+Drizzle relations only serve queries (`with`). The foreign keys are declared in the tables with `.references()`; relations do not create or replace them.
+
+- **One part per context.** Each context defines its relations in `<context>.relation.ts` with `defineRelationsPart`. `src/database/relations.ts` has the only `defineRelations` and spreads the parts after it: `{ ...defineRelations(schema), ...<context>Relations }`. The main one goes first; otherwise its empty entries overwrite the parts.
+- **`from`/`to` goes on the table that holds the foreign key.** Look at where the `.references()` is: that table's relation declares `from` (its foreign key column) and `to` (the referenced column). The relation on the other side is declared without configuration, and Drizzle infers it from the reverse one. This holds for one-to-many and one-to-one alike, even if the relation that holds `from`/`to` is not queried yet.
+- **`optional: false` when the foreign key column is `NOT NULL`.** `r.one` is optional by default and is typed as possibly `null`. If the database guarantees the related row exists, `optional: false` makes the type match. It applies to both sides of a one-to-one relation when the child always exists.
+
+Example (`reservations.relation.ts`):
+
+```ts
+reservation: {
+  court: r.one.court({ from: r.reservation.courtUuid, to: r.court.uuid, optional: false }),
+  customer: r.one.customer({ optional: false }),   // inferred from customer.reservation
+},
+customer: {
+  reservation: r.one.reservation({ from: r.customer.reservationUuid, to: r.reservation.uuid, optional: false }),
+},
+```
 
 ### Verified behaviour
 
