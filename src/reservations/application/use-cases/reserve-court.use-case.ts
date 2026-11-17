@@ -1,0 +1,51 @@
+import { Injectable } from '@nestjs/common'
+import { CourtRepository } from '../../domain/court/court.repository.js'
+import { CourtUuid } from '../../domain/court/court-uuid.type.js'
+import { Reservation } from '../../domain/reservation/reservation.entity.js'
+import { Customer } from '../../domain/customer/customer.entity.js'
+import { Email } from '../../domain/customer/email.value-object.js'
+import { PhoneNumber } from '../../domain/customer/phone-number.value-object.js'
+import { ReservationDate } from '../../domain/shared/reservation-date.value-object.js'
+
+export interface ReserveCourInput {
+  courtUuid: CourtUuid
+  startTime: Date
+  endTime: Date
+  customer: {
+    fullName: string
+    email: string
+    phoneNumber: string
+  }
+}
+
+@Injectable()
+export class ReserveCourtUseCase {
+  public constructor(private readonly courtRepository: CourtRepository) {}
+
+  public async execute(input: ReserveCourInput): Promise<void> {
+    const court = await this.courtRepository.findByUuid(input.courtUuid)
+
+    if (!court) {
+      throw new Error('Court not found.')
+    }
+
+    const { customer: inputCustomer } = input
+
+    const customer = Customer.create(
+      inputCustomer.fullName,
+      Email.create(inputCustomer.email),
+      PhoneNumber.create(inputCustomer.phoneNumber),
+    )
+
+    const reservation = Reservation.create(
+      input.courtUuid,
+      customer,
+      ReservationDate.create(input.startTime),
+      ReservationDate.create(input.endTime),
+    )
+
+    court.reserveCourt(reservation)
+
+    await this.courtRepository.save(court)
+  }
+}
