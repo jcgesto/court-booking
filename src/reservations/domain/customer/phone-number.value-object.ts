@@ -1,6 +1,6 @@
 import { ValueObject } from '../../../shared/domain/value-object.js'
 
-const PHONE_NUMBER_REGEX = / ^\+?\d{7,15}$/
+const PHONE_NUMBER_REGEX = /^\+?\d{7,15}$/
 
 export class PhoneNumber extends ValueObject {
   private constructor(readonly value: string) {
@@ -18,9 +18,9 @@ export class PhoneNumber extends ValueObject {
   }
 
   /**
-   * Formats a phone number by removing spaces.
+   * Formats a phone number by removing whitespace, dashes and parentheses.
    */
   private static format(phoneNumber: string): string {
-    return phoneNumber.replace(/\s+/g, '')
+    return phoneNumber.replace(/[\s\-()]+/g, '')
   }
 }
