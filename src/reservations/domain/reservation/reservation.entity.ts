@@ -24,7 +24,7 @@ export class Reservation {
     startTime: ReservationDate,
     endTime: ReservationDate,
   ): Reservation {
-    if (startTime.value >= endTime.value) {
+    if (Temporal.PlainDateTime.compare(startTime.value, endTime.value) >= 0) {
       throw new Error('Start time must be before end time.')
     }
 
@@ -48,7 +48,7 @@ export class Reservation {
     expiresAt: Date,
     status: ReservationStatus,
   ): Reservation {
-    if (startTime.value >= endTime.value) {
+    if (Temporal.PlainDateTime.compare(startTime.value, endTime.value) >= 0) {
       throw new Error('Start time must be before end time.')
     }
 

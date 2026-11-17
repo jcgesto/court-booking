@@ -71,12 +71,11 @@ export class Court {
   private validateReservationFallsWithinOperatingIntervals(
     reservation: Reservation,
   ): void {
-    const { startTime, endTime } = reservation
+    const reservationStart = reservation.startTime.value
+      .toPlainTime()
+      .toString()
+    const reservationEnd = reservation.endTime.value.toPlainTime().toString()
 
-    // Reservation dates keep the club's wall-clock time in their UTC fields,
-    // so HH:MM:SS from the ISO string is the local time to compare with.
-    const reservationStart = startTime.value.toISOString().slice(11, 19)
-    const reservationEnd = endTime.value.toISOString().slice(11, 19)
     const isWithinOperatingIntervals = this.operatingIntervals.some(
       (operatingInterval) => {
         return (
@@ -94,16 +93,13 @@ export class Court {
   private validateReservationDoesNotOverlap(reservation: Reservation): void {
     const { startTime, endTime } = reservation
 
-    const reservationStart = startTime.value.toLocaleTimeString()
-    const reservationEnd = endTime.value.toLocaleTimeString()
-
-    for (const reservation of this.activeAndPendingReservations) {
-      const { startTime: activeStartTime, endTime: activeEndTime } = reservation
-
-      const activeStart = activeStartTime.value.toLocaleTimeString()
-      const activeEnd = activeEndTime.value.toLocaleTimeString()
-
-      if (reservationStart < activeEnd && activeStart < reservationEnd) {
+    for (const active of this.activeAndPendingReservations) {
+      if (
+        Temporal.PlainDateTime.compare(startTime.value, active.endTime.value) <
+          0 &&
+        Temporal.PlainDateTime.compare(active.startTime.value, endTime.value) <
+          0
+      ) {
         throw new Error('Reservation overlaps with an existing reservation.')
       }
     }

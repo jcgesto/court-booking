@@ -9,8 +9,8 @@ import { ReservationDate } from '../../domain/shared/reservation-date.value-obje
 
 export interface ReserveCourtInput {
   courtUuid: CourtUuid
-  startTime: Date
-  endTime: Date
+  startTime: string
+  endTime: string
   customer: {
     fullName: string
     email: string

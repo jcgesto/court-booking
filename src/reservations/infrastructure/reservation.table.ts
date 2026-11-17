@@ -10,8 +10,14 @@ export const statusEnum = reservationsSchema.enum('status', ReservationStatus)
 export const reservation = reservationsSchema.table('reservation', {
   uuid: uuid('uuid').$type<ReservationUuid>().primaryKey(),
 
-  startTime: timestamp('start_time', { withTimezone: false }).notNull(),
-  endTime: timestamp('end_time', { withTimezone: false }).notNull(),
+  startTime: timestamp('start_time', {
+    withTimezone: false,
+    mode: 'string',
+  }).notNull(),
+  endTime: timestamp('end_time', {
+    withTimezone: false,
+    mode: 'string',
+  }).notNull(),
   status: statusEnum('status').notNull(),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 
