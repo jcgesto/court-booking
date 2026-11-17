@@ -6,6 +6,11 @@ import { InjectDrizzle } from '@nestjs/drizzle'
 import type { Database } from '../../database/database.js'
 import { courtMapper } from './court.mapper.js'
 import { court } from '../infrastructure/court.table.js'
+import { customerMapper } from './customer.mapper.js'
+import { reservationMapper } from './reservations.mapper.js'
+import { customer } from './customer.table.js'
+import { reservation } from './reservation.table.js'
+import { sql } from 'drizzle-orm'
 
 @Injectable()
 export class DrizzleCourtRepository implements CourtRepository {
@@ -18,6 +23,7 @@ export class DrizzleCourtRepository implements CourtRepository {
         reservations: { with: { customer: true } },
       },
     })
+
     return row ? courtMapper.toDomain(row) : null
   }
 
@@ -25,13 +31,47 @@ export class DrizzleCourtRepository implements CourtRepository {
     const court = await this.db.query.court.findFirst({
       where: { name },
     })
+
     return !!court
   }
 
   async save(entity: Court): Promise<void> {
-    const row = courtMapper.toPersistence(entity)
+    const courtRow = courtMapper.toPersistence(entity)
+    const reservationRows = entity.activeAndPendingReservations.map((r) =>
+      reservationMapper.toPersistence(r),
+    )
+    const customerRows = entity.activeAndPendingReservations.map((r) =>
+      customerMapper.toPersistence(r.customer, r.uuid),
+    )
 
-    await this.db.insert(court).values(row)
+    await this.db.transaction(async (tx) => {
+      await tx
+        .insert(court)
+        .values(courtRow)
+        .onConflictDoUpdate({
+          target: court.uuid,
+          set: {
+            name: courtRow.name,
+            sport: courtRow.sport,
+            operatingIntervals: courtRow.operatingIntervals,
+          },
+        })
+
+      if (reservationRows.length > 0) {
+        await tx
+          .insert(reservation)
+          .values(reservationRows)
+          .onConflictDoUpdate({
+            target: reservation.uuid,
+            set: { status: sql.raw('excluded."status"') },
+          })
+      }
+
+      // After reservations: customer.reservation_uuid references reservation.
+      if (customerRows.length > 0) {
+        await tx.insert(customer).values(customerRows).onConflictDoNothing()
+      }
+    })
   }
 
   delete(_entity: Court): Promise<void> {
