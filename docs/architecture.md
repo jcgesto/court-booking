@@ -51,6 +51,20 @@ This is how business is kept separate from technology: the business says **what*
   - **Outbound**: the system requests something from outside (persistence, external services). They implement a port. They live in `infrastructure/`.
   - **Inbound**: something from outside calls the system (an HTTP request, a notification from an external service). They translate the call and run a use case. They live in `presentation/`.
 
+### Mappers
+
+A persistence adapter translates between rows and entities with mappers (`<entity>.mapper.ts`, in `infrastructure/`). There is **one mapper per table**, and it is the only place that knows how to translate that table, in both directions.
+
+- **`toDomain` composes.** It receives its row with the children nested (as a query with `with` returns them) and **delegates each child to the child's mapper**: `courtMapper` calls `reservationMapper`, which calls `customerMapper`. It never reads the child's columns by hand.
+- **`toPersistence` does not compose.** It returns only its own table's row. If the row needs a foreign key the entity does not hold (for example the parent's id), it receives it as a parameter: `customerMapper.toPersistence(customer, reservationUuid)`.
+- **The repository flattens the aggregate.** It walks the aggregate, collects each table's rows with its mapper, and writes them in foreign key order inside the transaction.
+
+Why:
+
+- **The shapes differ.** The domain is a tree: a parent's `restore` needs its children already built, so reading composes. The database is flat, one row per table linked by foreign keys, and Drizzle has no nested inserts, so writing does not.
+- **One place per table.** A new column is added in a single mapper. If the parent mapper translated the child's columns itself, there would be two translations of the same table that could drift apart.
+- **Reuse.** The same table can appear in other queries or aggregates, and its mapper serves all of them.
+
 ### Wiring
 
 - `<context>.module.ts` decides which adapter is injected into each port: `{ provide: CourtRepository, useClass: DrizzleCourtRepository }`.

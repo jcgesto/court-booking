@@ -51,6 +51,20 @@ Es la forma de separar el negocio de la tecnología: el negocio dice **qué** ne
   - **De salida**: el sistema pide algo hacia fuera (persistencia, servicios externos). Implementan un puerto. Viven en `infrastructure/`.
   - **De entrada**: algo de fuera llama al sistema (una petición HTTP, una notificación de un servicio externo). Traducen la llamada y ejecutan un caso de uso. Viven en `presentation/`.
 
+### Mappers
+
+Un adaptador de persistencia traduce entre filas y entidades con mappers (`<entidad>.mapper.ts`, en `infrastructure/`). Hay **un mapper por tabla**, y es el único sitio que sabe traducir esa tabla, en los dos sentidos.
+
+- **`toDomain` compone.** Recibe su fila con los hijos anidados (como los devuelve una consulta con `with`) y **delega cada hijo en el mapper del hijo**: `courtMapper` llama a `reservationMapper`, que llama a `customerMapper`. Nunca lee a mano las columnas del hijo.
+- **`toPersistence` no compone.** Devuelve solo la fila de su tabla. Si la fila necesita una clave foránea que la entidad no tiene (por ejemplo el id del padre), la recibe como parámetro: `customerMapper.toPersistence(customer, reservationUuid)`.
+- **El repositorio aplana el agregado.** Recorre el agregado, junta las filas de cada tabla con su mapper y las escribe en el orden de las claves foráneas dentro de la transacción.
+
+Por qué:
+
+- **Las formas son distintas.** El dominio es un árbol: el `restore` de un padre necesita a sus hijos ya construidos, así que leer compone. La base de datos es plana, una fila por tabla enlazadas por claves foráneas, y Drizzle no tiene inserts anidados, así que escribir no compone.
+- **Un solo sitio por tabla.** Una columna nueva se añade en un único mapper. Si el mapper del padre tradujera él mismo las columnas del hijo, habría dos traducciones de la misma tabla que podrían desincronizarse.
+- **Reutilización.** La misma tabla puede aparecer en otras consultas o agregados, y su mapper sirve para todos.
+
 ### Cableado
 
 - `<contexto>.module.ts` decide qué adaptador se inyecta en cada puerto: `{ provide: CourtRepository, useClass: DrizzleCourtRepository }`.
