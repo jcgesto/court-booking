@@ -91,6 +91,8 @@ Patrón acordado para todo el dominio:
   - cada **objeto valor** valida su propio dato al crearse;
   - la **entidad**, la coherencia entre sus datos;
   - la **raíz del agregado**, las reglas sobre el conjunto.
+- **Los objetos valor solo tienen `create`, y los mappers también lo usan.** Un objeto valor no tiene identidad ni historia que reconstruir, así que `restore` es solo para entidades, y al cargar de la base de datos se vuelve a validar. Si la base de datos devuelve un formato distinto del que acepta `create`, el mapper lo adapta. El coste: si una regla se endurece, las filas guardadas con la regla anterior fallan al cargarse, así que el cambio necesita una migración de datos.
+- **Los formatos de negocio se validan en el dominio, no en `presentation`.** El esquema de entrada (Zod) comprueba solo la forma de la petición: que los campos existen, su tipo básico y, como mucho, una longitud. Si un email, un teléfono o una fecha de reserva son válidos es una regla de negocio; la comprueba su objeto valor y el esquema no la duplica.
 - **Los identificadores tienen un tipo propio por entidad** (*branded type*: `type ClaimId = Id<'ClaimId'>`, un `string` marcado solo en el sistema de tipos), y los genera el dominio al crear la instancia, no la base de datos. Así el compilador impide intercambiar ids de entidades distintas. **Decisión provisional, a confirmar más adelante** (ver "Pendiente de decidir").
 - Pendiente: una regla de lint que impida llamar a `restore` fuera de `infrastructure/` (por probar con `no-restricted-properties` de oxlint).
 
@@ -109,6 +111,31 @@ Reglas de uso:
 - **Un bloqueo fuera de una transacción no sirve**: se suelta al terminar la consulta. Cargar con bloqueo sin transacción en curso es un error.
 - **Transacciones cortas, sin llamadas a servicios externos** (Stripe, email…) mientras se tiene el bloqueo. Primero se confirma la transacción y después se llama al servicio externo.
 - **Tiempo máximo de espera** (`lock_timeout`), para que una espera larga devuelva un error en lugar de dejar la petición colgada.
+
+## Fechas y horas
+
+Hay dos clases de valores, y cada una tiene su tipo:
+
+| Clase | Ejemplos | Tipo en el dominio | Columna |
+| --- | --- | --- | --- |
+| **Instante**: un momento absoluto | `created_at`, `updated_at`, `expires_at` | `Date` | `timestamp` con `withTimezone: true` |
+| **Hora local de reloj del club** | inicio y fin de una reserva | `Temporal.PlainDateTime` | `timestamp` sin zona horaria, leída con `mode: 'string'` |
+
+Los horarios de apertura también son hora local de reloj (`HH:MM:SS`), porque "abre a las 09:00" es una regla que se repite cada día.
+
+Por qué las reservas son hora local y no instantes:
+
+- **Una reserva es "las 18:00 en el club"**, no un momento absoluto. Las reglas de zona horaria las fijan los gobiernos y cambian, a veces con poco aviso (México quitó el horario de verano en 2022). Un valor en UTC guardado meses antes apuntaría entonces a la hora local equivocada; la hora local sigue siendo correcta, y el instante se calcula con las reglas vigentes.
+- Es la recomendación habitual para eventos futuros fijados en hora local (citas, reservas, clases). Guardar en UTC es lo correcto para instantes que ya han ocurrido.
+
+Reglas de uso:
+
+- **La zona horaria es del club** (identificador IANA, por ejemplo `Europe/Madrid`), y no se copia en cada reserva. Solo hace falta para convertir una hora local en un instante: comparar con ahora, recordatorios, exportar a calendarios. Se obtendrá por un puerto, que lee la configuración mientras haya un solo club y la base de datos cuando haya varios. Aún sin implementar.
+- **Nunca se usa `Date` para horas locales.** Siempre es un instante, y leerlo como hora local depende de la zona horaria del servidor (`toLocaleTimeString`, `new Date('2026-04-20T10:00')`).
+- **Drizzle lee la columna como texto** (`mode: 'string'`), así que el valor nunca pasa por `Date`. PostgreSQL devuelve `2026-04-20 10:00:00`, y el mapper lo adapta al formato que espera `ReservationDate.create`.
+- **Las comparaciones usan `Temporal.PlainDateTime.compare`.** Temporal lanza un `TypeError` con `<`, `>`, `<=` o `>=`, a propósito.
+- **Formato del API: `YYYY-MM-DDTHH:mm`**, sin desfase ni segundos. Es ISO 8601, no es ambiguo, se ordena como texto y es lo que produce `<input type="datetime-local">`. `ReservationDate` rechaza la `Z` y los desfases en vez de ignorarlos, que es lo que haría en silencio `Temporal.PlainDateTime.from`.
+- Temporal viene con Node 26 sin flags. Sus tipos se activan con `"lib": ["ES2023", "esnext.temporal"]` en `tsconfig.json`.
 
 ## Regla de dependencias
 
@@ -142,7 +169,7 @@ La regla se comprueba con `no-restricted-imports` en `.oxlintrc.json`, por carpe
 
 ### Objetos valor
 
-Todo objeto valor extiende `ValueObject` (`src/shared/domain/value-object.ts`). Su marca privada hace que TypeScript compare por nombre: donde se espera un objeto valor no encaja un objeto plano con la misma forma, así que hay que pasar por `create` (o `restore`) y su validación no se puede saltar.
+Todo objeto valor extiende `ValueObject` (`src/shared/domain/value-object.ts`). Su marca privada hace que TypeScript compare por nombre: donde se espera un objeto valor no encaja un objeto plano con la misma forma, así que hay que pasar por `create` y su validación no se puede saltar.
 
 Lo comprueba la regla propia `architecture/value-object-extends-base` (plugin JS de oxlint en `tools/oxlint/architecture.plugin.js`): toda clase de un fichero `*.value-object.ts` debe extender `ValueObject`.
 
