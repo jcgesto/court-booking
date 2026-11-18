@@ -2,6 +2,8 @@ import { faker } from '@faker-js/faker'
 import { Sport } from '../domain/court/sport.enum.js'
 import { Weekday } from '../domain/court/week-day.enum.js'
 import type { CreateEmptyCourtBody } from '../presentation/http/create-empty-court.schema.js'
+import type { ReserveCourtBody } from '../presentation/http/reserve-court.schema.js'
+import { getRandomDay } from './reservation-date.fixtures.js'
 
 /** A valid body for POST /court; anything not given is random. */
 export const getCreateCourtBody = ({
@@ -18,4 +20,19 @@ export const getCreateCourtBody = ({
   name,
   sport,
   operatingIntervals,
+})
+
+/** A valid body for POST /court/:courtUuid/reservation; anything not given is random. */
+export const getReserveCourtBody = ({
+  startTime = `${getRandomDay()}T10:00`,
+  endTime = `${startTime.slice(0, 10)}T11:00`,
+  customer = {
+    fullName: faker.person.fullName(),
+    email: faker.internet.email({ provider: 'example.com' }).toLowerCase(),
+    phoneNumber: faker.string.numeric(9),
+  },
+}: Partial<ReserveCourtBody> = {}): ReserveCourtBody => ({
+  startTime,
+  endTime,
+  customer,
 })
