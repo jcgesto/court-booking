@@ -42,6 +42,9 @@ importers:
       '@faker-js/faker':
         specifier: ^10.6.0
         version: 10.6.0
+      '@golevelup/ts-vitest':
+        specifier: 4.0.1
+        version: 4.0.1(vitest@4.1.12)
       '@nestjs/cli':
         specifier: ^12.0.0
         version: 12.0.12(@types/node@24.19.2)(prettier@3.9.10)
@@ -145,6 +148,11 @@ packages:
   '@faker-js/faker@10.6.0':
     resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0, npm: '>=10'}
+
+  '@golevelup/ts-vitest@4.0.1':
+    resolution: {integrity: sha512-Goch9LEndGfd6PxRgB3XiE6M3j7xd1uKRTZjjK+PIOZ+4okSiugwl8qlqkIP7jRMKj9rO2wVBIZlcfKLhvyJhQ==}
+    peerDependencies:
+      vitest: '>=2.0.0'
 
   '@inquirer/ansi@2.0.10':
     resolution: {integrity: sha512-dwrc+1aqVZpHNkNDswXGtn1typ+Pxpo5FHZRyBw1le7onEJUkPUkYOY1FIFC1LvFMYUqqLuWBwElhAmencL7MQ==}
@@ -2032,6 +2040,10 @@ snapshots:
     optional: true
 
   '@faker-js/faker@10.6.0': {}
+
+  '@golevelup/ts-vitest@4.0.1(vitest@4.1.12)':
+    dependencies:
+      vitest: 4.1.12(@types/node@24.19.2)(@vitest/coverage-v8@4.1.12)(vite@8.3.7(@types/node@24.19.2))
 
   '@inquirer/ansi@2.0.10': {}
 
