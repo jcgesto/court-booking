@@ -223,12 +223,37 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.relation.ts` | Relaciones de Drizzle del contexto (`defineRelationsPart`) |
 | `.module.ts`, `.controller.ts`, `.service.ts` | Piezas de Nest |
 | `.config.ts` | Lectura y validación de configuración |
-| `.spec.ts` | Test unitario, junto al fichero que prueba |
-| `.int-spec.ts` | Test de integración contra una base de datos real, junto al fichero que prueba (ver `docs/database.es.md`) |
+| `.spec.ts` | Test que no necesita nada externo (dominio, controllers con los casos de uso como mocks), junto al fichero que prueba. `pnpm test` |
+| `.int-spec.ts` | Test de integración contra la base de datos de test, junto al fichero que prueba (ver `docs/database.es.md`). `pnpm test:int` |
+| `.e2e-spec.ts` | Test de la aplicación entera y la base de datos de test, junto al controller cuyos endpoints llama. `pnpm test:e2e` |
 | `.fixtures.ts` | Constructores de datos de prueba compartidos por los tests de un contexto, en `<contexto>/testing/` (excluidos del build) |
+
+- **El sufijo dice qué necesita un test para ejecutarse, no qué capa prueba**, y todo test vive junto al fichero que prueba. Los tests no se replican en un árbol aparte: una segunda estructura hay que mantenerla al paso de `src/`, y un test que se queda atrás tras mover algo pasa desapercibido. La carpeta `test/` de la raíz solo contiene infraestructura compartida de tests, como `test/integration/`.
 
 - **`.schema.ts` queda reservado** para los esquemas de validación de la entrada en `presentation`, si se adopta una librería de Standard Schema como Zod. Por eso el esquema de base de datos usa `.db-schema.ts`.
 - Un tipo de pieza nuevo se añade a esta tabla al aparecer.
+
+## Estrategia de testing
+
+**Cada regla se prueba una vez, en la capa donde vive, con el test más barato que pueda probarla de verdad.**
+
+| Capa | Qué se prueba | Tipo de test | Qué no se prueba ahí |
+| --- | --- | --- | --- |
+| **domain** | Todas las reglas de negocio: invariantes, transiciones de estado, validación de objetos valor, reglas del agregado | Unitario (`*.spec.ts`), sin mocks | Persistencia y orquestación |
+| **application** (casos de uso) | La orquestación: qué se carga, qué pasa cuando algo no existe o ya existe, qué se guarda, transacción y bloqueo | Integración (`*.int-spec.ts`) con repositorios reales | Las reglas del dominio: basta un caso feliz que demuestre que se aplican |
+| **infrastructure** (repositorios) | Lo propio de la persistencia: ida y vuelta de todos los campos, filtros de las consultas, upserts | Integración | La lógica de los casos de uso |
+| **presentation** (controllers) | El contrato HTTP: validación de la entrada (400), códigos de respuesta, traducción de errores de dominio y que se llama al caso de uso correcto | Test de controller (`*.spec.ts`) con Nest y supertest, con los casos de uso sustituidos por mocks (`useMocker` con `createMock` de `@golevelup/ts-vitest`) | Las reglas de negocio |
+
+Por qué:
+
+- **Los casos de uso no se prueban con tests unitarios con mocks.** Son finos, porque la lógica vive en el dominio, así que un test con mocks solo comprobaría "llama a `findByUuid` y luego a `save`": la implementación, no el comportamiento, y se rompe con cada refactor. Hay cosas que solo se pueden probar contra una base de datos real, sobre todo la concurrencia: dos reservas simultáneas de la misma franja, de las que solo puede entrar una, que es lo que debe garantizar el `FOR UPDATE`.
+- **Se descartan los repositorios falsos en memoria** (implementan el puerto en vez de simular llamadas): son menos frágiles que los mocks, pero hay que mantenerlos y no prueban ni la persistencia ni los bloqueos. Con una base de datos de test disponible, no compensan.
+- **Los tests del repositorio y del caso de uso no se solapan.** Los dos llegan a la base de datos, así que la frontera se respeta a propósito: el test del repositorio comprueba que los datos se guardan y se leen bien; el del caso de uso, el flujo. Por ejemplo, "una reserva cancelada no se carga" es del repositorio, y "reservar una pista que no existe falla", del caso de uso.
+- **Un e2e completo por endpoint** (`*.e2e-spec.ts`), de la petición a la base de datos, con un solo caso feliz. Es el único test que detecta errores de cableado, como un controller o un caso de uso que falta en su módulo, que ni los tests unitarios ni los de integración ven.
+- **Los tests de controller comprueban que la validación está conectada, no cada regla de validación**: un cuerpo válido y uno inválido por endpoint. Juntos demuestran que el pipe está activo, que el esquema está asociado y que un cuerpo inválido nunca llega al caso de uso. Un test por regla solo repetiría el esquema, se rompería cada vez que cambia un límite y no detectaría nada que no se vea leyendo el esquema.
+- **Sin tests propios para mappers ni esquemas de entrada.** Los mappers quedan cubiertos por las idas y vueltas del repositorio; una función de conversión con lógica delicada propia puede tener un test unitario. Los esquemas se prueban a través del endpoint (ver "Entidades y objetos valor").
+- **Mocks solo en las fronteras que el proyecto no controla**: Stripe, el email y el reloj. El reloj se controla con `vi.useFakeTimers`; los servicios externos, con adaptadores falsos detrás de sus puertos.
+- La forma resultante es una pirámide: una base ancha de tests de dominio, una franja media de integración y pocos e2e. Es consecuencia de tener casi toda la lógica en el dominio.
 
 ## Pendiente de decidir
 

@@ -223,12 +223,37 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.relation.ts` | The context's Drizzle relations (`defineRelationsPart`) |
 | `.module.ts`, `.controller.ts`, `.service.ts` | Nest pieces |
 | `.config.ts` | Reading and validating configuration |
-| `.spec.ts` | Unit test, next to the file it tests |
-| `.int-spec.ts` | Integration test against a real database, next to the file it tests (see `docs/database.md`) |
+| `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
+| `.int-spec.ts` | Integration test against the test database, next to the file it tests (see `docs/database.md`). `pnpm test:int` |
+| `.e2e-spec.ts` | Test of the whole application and the test database, next to the controller whose endpoints it calls. `pnpm test:e2e` |
 | `.fixtures.ts` | Test data builders shared by a context's tests, in `<context>/testing/` (excluded from the build) |
+
+- **The suffix says what a test needs to run, not which layer it tests**, and every test lives next to the file it tests. Tests are not mirrored in a separate tree: a second structure has to be kept in step with `src/`, and a test left behind after a move goes unnoticed. The root `test/` folder only holds shared test infrastructure, such as `test/integration/`.
 
 - **`.schema.ts` is reserved** for input validation schemas in `presentation`, if a Standard Schema library such as Zod is adopted. That is why the database schema uses `.db-schema.ts`.
 - A new kind of piece is added to this table when it appears.
+
+## Testing strategy
+
+**Each rule is tested once, in the layer where it lives, with the cheapest test that can really prove it.**
+
+| Layer | What is tested | Kind of test | What is not tested there |
+| --- | --- | --- | --- |
+| **domain** | Every business rule: invariants, state transitions, value object validation, aggregate rules | Unit (`*.spec.ts`), no mocks | Persistence and orchestration |
+| **application** (use cases) | Orchestration: what is loaded, what happens when something does not exist or already exists, what is saved, transaction and lock | Integration (`*.int-spec.ts`) with real repositories | Domain rules: one happy path showing they apply is enough |
+| **infrastructure** (repositories) | What is specific to persistence: round trip of every field, query filters, upserts | Integration | Use case logic |
+| **presentation** (controllers) | The HTTP contract: input validation (400), response codes, mapping of domain errors, and that the right use case is called | Controller test (`*.spec.ts`) with Nest and supertest, with the use cases replaced by mocks (`useMocker` with `createMock` from `@golevelup/ts-vitest`) | Business rules |
+
+Why:
+
+- **Use cases are not unit-tested with mocks.** They are thin, since the logic lives in the domain, so a mocked test would only check "calls `findByUuid`, then `save`": the implementation, not the behaviour, and it breaks with every refactor. Some things can only be tested against a real database, above all concurrency: two simultaneous reservations of the same slot, of which only one may succeed, which is what `FOR UPDATE` must guarantee.
+- **In-memory fake repositories** (they implement the port instead of simulating calls) were ruled out: they are less fragile than mocks, but they have to be maintained and test neither persistence nor locks. With a test database available, they do not pay off.
+- **Repository and use case tests do not overlap.** Both reach the database, so the line is kept on purpose: the repository test checks that data is stored and read back correctly, the use case test checks the flow. For example, "a cancelled reservation is not loaded" belongs to the repository, and "reserving a court that does not exist fails" to the use case.
+- **One full e2e per endpoint** (`*.e2e-spec.ts`), from the request to the database, with a single happy path. It is the only test that catches wiring mistakes, such as a controller or use case missing from its module, which neither unit nor integration tests see.
+- **Controller tests check that validation is wired, not each validation rule**: one valid body and one invalid body per endpoint. Together they prove that the pipe is active, that the schema is attached and that an invalid body never reaches the use case. A test per rule would only restate the schema, break whenever a limit changes and catch nothing that reading the schema does not.
+- **No dedicated tests for mappers or input schemas.** Mappers are covered by the repository round trips; a mapping function with delicate logic of its own may get a unit test. Schemas are tested through the endpoint (see "Entities and value objects").
+- **Mocks only at the boundaries the project does not control**: Stripe, email and the clock. The clock is controlled with `vi.useFakeTimers`; external services, with fake adapters behind their ports.
+- The resulting shape is a pyramid: a wide base of domain tests, a middle band of integration tests and few e2e tests. It follows from keeping almost all the logic in the domain.
 
 ## Pending decisions
 

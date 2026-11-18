@@ -13,8 +13,10 @@ Este fichero contiene solo lo que ningún otro mecanismo puede aplicar. El proye
 - Compilar: `pnpm build`
 - Comprobar tipos: `pnpm check`
 - Lint: `pnpm lint` (oxlint). Formato: `pnpm format` (Prettier)
-- Tests unitarios: `pnpm test` (Vitest, `*.spec.ts`). E2E: `pnpm test:e2e` (`test/*.e2e-spec.ts`)
-- Tests de integración: `pnpm test:int` (`src/**/*.int-spec.ts`, contra PostgreSQL; necesita el contenedor levantado). Ver `docs/database.md`
+- Tests sin dependencias externas: `pnpm test` (Vitest, `*.spec.ts`)
+- Tests de integración: `pnpm test:int` (`*.int-spec.ts`, contra PostgreSQL; necesita el contenedor levantado). Ver `docs/database.md`
+- Tests e2e: `pnpm test:e2e` (`*.e2e-spec.ts`, la aplicación entera)
+- Todos los tests viven junto al fichero que prueban; el sufijo indica qué necesitan (ver "File names" en `docs/architecture.md`)
 - Un fichero de test concreto: `pnpm exec vitest run <ruta>`
 - Base de datos local (PostgreSQL en Docker): `docker compose up -d --wait`. Migraciones (Drizzle): `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:check`. Ver `docs/database.md`
 
@@ -23,7 +25,7 @@ Tras un cambio, ejecuta solo los tests relacionados; pregunta antes de lanzar la
 
 ## Arquitectura
 
-- NestJS 12, ESM, TypeScript estricto. PostgreSQL más adelante (aún sin configurar).
+- NestJS 12, ESM, TypeScript estricto. PostgreSQL 18 en Docker, con Drizzle (ver `docs/database.md`).
 - Diseño orientado al dominio (DDD), organizado por módulos de contexto con capas `domain`, `application`, `infrastructure` y `presentation`. La regla de dependencias entre capas la comprueba oxlint. Ver `docs/architecture.md`.
 
 ## Git
@@ -34,3 +36,19 @@ Tras un cambio, ejecuta solo los tests relacionados; pregunta antes de lanzar la
 
 - Si el enfoque que propongo tiene una alternativa claramente mejor, dilo antes de implementar.
 - Si detectas un patrón que merecería ser una regla, propón dónde ponerla (rule, skill, hook o lint) y espera mi aprobación antes de escribirla.
+
+### Documentos del proyecto
+
+Las decisiones del proyecto están en `docs/`. Antes de escribir o cambiar código, lee la sección que corresponde a la tarea, aunque creas recordarla:
+
+- Código de cualquier capa: `docs/architecture.md` (capas, regla de dependencias, entidades y objetos valor, nombres de ficheros).
+- Tests de cualquier tipo: `docs/architecture.md`, sección "Testing strategy".
+- Fechas y horas: `docs/architecture.md`, sección "Dates and times".
+- Concurrencia y bloqueos: `docs/architecture.md`, sección "Concurrency".
+- Base de datos, migraciones y tests de integración: `docs/database.md`.
+- Datos personales: `docs/privacy.md`.
+- Stripe y pagos: `docs/payments.md`.
+
+Lee la versión en inglés, que es la fuente de verdad, y solo la sección que necesites.
+
+Si lo que pido contradice un documento, o el documento no cubre el caso o es ambiguo, dímelo antes de actuar: cita la sección y espera a que confirme qué hacer. Si decido apartarme del documento, propón actualizarlo en el mismo cambio para que no quede desfasado.
