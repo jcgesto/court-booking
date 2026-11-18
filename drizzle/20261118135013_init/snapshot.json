@@ -1,0 +1,608 @@
+{
+  "type": "base",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "8c5c8940-6d64-429e-9227-ad3aa2a9e74e",
+  "prevIds": [
+    "00000000-0000-0000-0000-000000000000"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_schema",
+      "statementTarget": [
+        "schema",
+        "reservations"
+      ],
+      "writes": [
+        "s|sch|reservations",
+        "n|sch|reservations",
+        "e|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "reservations",
+        "sport"
+      ],
+      "writes": [
+        "s|enum|reservations.sport",
+        "n|enum|reservations.sport",
+        "e|enum|reservations.sport",
+        "n|type|reservations.sport"
+      ],
+      "reads": [
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "reservations",
+        "reservation_status"
+      ],
+      "writes": [
+        "s|enum|reservations.reservation_status",
+        "n|enum|reservations.reservation_status",
+        "e|enum|reservations.reservation_status",
+        "n|type|reservations.reservation_status"
+      ],
+      "reads": [
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "court"
+      ],
+      "writes": [
+        "s|tbl|reservations.court",
+        "n|tbl|reservations.court",
+        "e|tbl|reservations.court",
+        "n|rel|reservations.court",
+        "n|type|reservations.court",
+        "n|rel|reservations.court_pkey",
+        "n|rel|reservations.court_name_key"
+      ],
+      "reads": [
+        "n|sch|reservations",
+        "n|enum|reservations.sport"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "reservation"
+      ],
+      "writes": [
+        "s|tbl|reservations.reservation",
+        "n|tbl|reservations.reservation",
+        "e|tbl|reservations.reservation",
+        "n|rel|reservations.reservation",
+        "n|type|reservations.reservation",
+        "n|rel|reservations.reservation_pkey"
+      ],
+      "reads": [
+        "n|sch|reservations",
+        "n|enum|reservations.reservation_status"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "customer"
+      ],
+      "writes": [
+        "s|tbl|reservations.customer",
+        "n|tbl|reservations.customer",
+        "e|tbl|reservations.customer",
+        "n|rel|reservations.customer",
+        "n|type|reservations.customer",
+        "n|rel|reservations.customer_pkey",
+        "n|rel|reservations.customer_reservation_uuid_key"
+      ],
+      "reads": [
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "reservations",
+        "reservation",
+        "reservation_court_uuid_idx"
+      ],
+      "writes": [
+        "s|idx|reservations.reservation_court_uuid_idx",
+        "n|idx|reservations.reservation_court_uuid_idx",
+        "e|idx|reservations.reservation_court_uuid_idx",
+        "n|rel|reservations.reservation_court_uuid_idx"
+      ],
+      "reads": [
+        "n|tbl|reservations.reservation",
+        "n|sch|reservations",
+        "n|col|reservations.reservation.court_uuid"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "reservation"
+      ],
+      "writes": [
+        "s|fk|reservations.reservation.reservation_court_uuid_court_uuid_fkey",
+        "n|fk|reservations.reservation.reservation_court_uuid_court_uuid_fkey",
+        "e|fk|reservations.reservation.reservation_court_uuid_court_uuid_fkey",
+        "n|con|reservations.reservation.reservation_court_uuid_court_uuid_fkey"
+      ],
+      "reads": [
+        "n|tbl|reservations.reservation",
+        "n|sch|reservations",
+        "n|tbl|reservations.court",
+        "n|sch|reservations",
+        "n|col|reservations.reservation.court_uuid",
+        "n|col|reservations.court.uuid",
+        "e|uniqueness|reservations.court.uuid"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "customer"
+      ],
+      "writes": [
+        "s|fk|reservations.customer.customer_reservation_uuid_reservation_uuid_fkey",
+        "n|fk|reservations.customer.customer_reservation_uuid_reservation_uuid_fkey",
+        "e|fk|reservations.customer.customer_reservation_uuid_reservation_uuid_fkey",
+        "n|con|reservations.customer.customer_reservation_uuid_reservation_uuid_fkey"
+      ],
+      "reads": [
+        "n|tbl|reservations.customer",
+        "n|sch|reservations",
+        "n|tbl|reservations.reservation",
+        "n|sch|reservations",
+        "n|col|reservations.customer.reservation_uuid",
+        "n|col|reservations.reservation.uuid",
+        "e|uniqueness|reservations.reservation.uuid"
+      ]
+    }
+  ],
+  "ddl": [
+    {
+      "name": "reservations",
+      "entityType": "schemas"
+    },
+    {
+      "schema": "reservations",
+      "name": "court",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "reservations",
+      "name": "reservation",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "reservations",
+      "name": "customer",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "reservations",
+      "name": "sport",
+      "values": [
+        "TENNIS",
+        "PADEL"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "reservations",
+      "name": "reservation_status",
+      "values": [
+        "PENDING",
+        "ACTIVE",
+        "COMPLETED",
+        "CANCELLED"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "reservations",
+      "table": "court",
+      "name": "uuid",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "court",
+      "name": "name",
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "court",
+      "name": "sport",
+      "type": "sport",
+      "typeSchema": "reservations",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "court",
+      "name": "operating_intervals",
+      "type": "jsonb",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "court",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "court",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "uuid",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "start_time",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "end_time",
+      "type": "timestamp",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "status",
+      "type": "reservation_status",
+      "typeSchema": "reservations",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "court_uuid",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "uuid",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "reservation_uuid",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "full_name",
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "email",
+      "type": "varchar(255)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "phone_number",
+      "type": "varchar(20)",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "updated_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "reservation_court_uuid_idx",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "court_uuid",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
+      "with": "",
+      "method": "btree",
+      "concurrently": false,
+      "entityType": "indexes"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "reservation_court_uuid_court_uuid_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "court_uuid"
+      ],
+      "schemaTo": "reservations",
+      "tableTo": "court",
+      "columnsTo": [
+        "uuid"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "entityType": "fks"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "customer_reservation_uuid_reservation_uuid_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "reservation_uuid"
+      ],
+      "schemaTo": "reservations",
+      "tableTo": "reservation",
+      "columnsTo": [
+        "uuid"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "reservations",
+      "table": "court",
+      "name": "court_pkey",
+      "columns": [
+        "uuid"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "reservations",
+      "table": "reservation",
+      "name": "reservation_pkey",
+      "columns": [
+        "uuid"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "customer_pkey",
+      "columns": [
+        "uuid"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "reservations",
+      "table": "court",
+      "name": "court_name_key",
+      "nameExplicit": false,
+      "columns": [
+        "name"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "reservations",
+      "table": "customer",
+      "name": "customer_reservation_uuid_key",
+      "nameExplicit": false,
+      "columns": [
+        "reservation_uuid"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    }
+  ]
+}
