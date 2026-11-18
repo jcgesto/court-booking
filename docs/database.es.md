@@ -147,7 +147,19 @@ customer: {
 - **No se usa `drizzle-kit push`**, que aplica el esquema sin generar migraciones.
 - **Las migraciones se ejecutan como paso aparte** antes de arrancar la aplicación, no al arrancar: con varias instancias se ejecutarían a la vez.
 
+## Tests de integración
+
+`pnpm test:int` ejecuta los ficheros `*.int-spec.ts` (`vitest.config.int.ts`) contra un PostgreSQL real. Necesita el contenedor levantado.
+
+- **Una base de datos aparte**, `<POSTGRES_DB>_test`, en el mismo contenedor que la de desarrollo, para que los tests nunca toquen los datos de desarrollo. No hace falta un segundo contenedor.
+- **Una vez por ejecución** (`test/integration/global-setup.ts`): se borra la base de datos de test, se vuelve a crear y se aplican las migraciones de Drizzle. Cada ejecución empieza con el mismo esquema, y de paso se prueban las propias migraciones.
+- **Antes de cada test** se vacían todas las tablas de la aplicación con `TRUNCATE … CASCADE`. La lista de tablas se lee de PostgreSQL, así que una tabla nueva no requiere ningún cambio. El registro de migraciones de Drizzle se conserva.
+- **Cada fichero de test llama a `useTestDatabase()`** (`test/integration/test-database.ts`), que abre un pool de conexiones para el fichero, registra el vaciado antes de cada test y cierra el pool al final. No hay ningún fichero de setup oculto: lo que hace un fichero de test está en el propio fichero.
+- **Los ficheros se ejecutan de uno en uno** (`fileParallelism: false`), porque comparten la base de datos.
+- **Descartado de momento:**
+  - Una base de datos por worker de Vitest, creada a partir de una plantilla con `CREATE DATABASE … TEMPLATE`, para ejecutar ficheros en paralelo. Compensa cuando la suite se vuelva lenta; los tests no cambiarían.
+  - Deshacer una transacción al final de cada test: los casos de uso abren su propia transacción con bloqueo de fila, y anidarlas dentro de la del test complica el comportamiento de los bloqueos.
+
 ## Pendiente antes de producción
 
 - [ ] **La aplicación no debe conectarse con el superusuario.** En desarrollo usa el superusuario de `POSTGRES_USER` por comodidad. En producción, la aplicación tiene que usar un usuario con los permisos justos: lectura y escritura de datos, sin poder crear o borrar bases de datos ni gestionar usuarios. Es la misma idea que la clave restringida de Stripe. Las migraciones, que sí crean y modifican tablas, se ejecutan con otro usuario o en un paso aparte.
-- [ ] Base de datos desechable para los tests de integración: un contenedor sin volumen persistente, para que cada ejecución empiece limpia.

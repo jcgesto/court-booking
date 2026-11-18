@@ -1,0 +1,107 @@
+import { useTestDatabase } from '../../../test/integration/test-database.js'
+import { DrizzleCourtRepository } from './drizzle-court.repository.js'
+import { newUuid } from '../../shared/domain/uuid.type.js'
+import { CourtUuid } from '../domain/court/court-uuid.type.js'
+import { Weekday } from '../domain/court/week-day.enum.js'
+import { ReservationStatus } from '../domain/shared/reservation-status.enum.js'
+import { getCourt, getOperatingInterval } from '../testing/court.fixtures.js'
+import { getReservation } from '../testing/reservation.fixtures.js'
+
+// A Monday, so the reservation falls on the interval's weekday.
+const MONDAY = '2026-11-16'
+
+describe('DrizzleCourtRepository', () => {
+  const db = useTestDatabase()
+  const repository = new DrizzleCourtRepository(db)
+
+  const getMondayCourt = () =>
+    getCourt({
+      operatingIntervals: [
+        getOperatingInterval({
+          weekDay: Weekday.MONDAY,
+          start: '09:00',
+          end: '21:00',
+        }),
+      ],
+    })
+
+  describe('when saving and finding a court', () => {
+    it('should find a saved court with its operating intervals', async () => {
+      const court = getMondayCourt()
+
+      await repository.save(court)
+      const found = await repository.findByUuid(court.uuid)
+
+      expect(found?.uuid).toBe(court.uuid)
+      expect(found?.name).toBe(court.name)
+      expect(found?.sport).toBe(court.sport)
+      expect(found?.operatingIntervals).toEqual(court.operatingIntervals)
+      expect(found?.activeAndPendingReservations).toEqual([])
+    })
+
+    it('should find a saved court with its reservations and their customers', async () => {
+      const court = getMondayCourt()
+      const reservation = getReservation({
+        courtUuid: court.uuid,
+        day: MONDAY,
+        start: '10:00',
+        end: '11:30',
+      })
+      court.reserveCourt(reservation)
+
+      await repository.save(court)
+      const found = await repository.findByUuid(court.uuid)
+
+      const [foundReservation] = found?.activeAndPendingReservations ?? []
+      expect(foundReservation.uuid).toBe(reservation.uuid)
+      expect(foundReservation.status).toBe(ReservationStatus.PENDING)
+      expect(foundReservation.startTime.value.toString()).toBe(
+        '2026-11-16T10:00:00',
+      )
+      expect(foundReservation.endTime.value.toString()).toBe(
+        '2026-11-16T11:30:00',
+      )
+      expect(foundReservation.customer.uuid).toBe(reservation.customer.uuid)
+      expect(foundReservation.customer.email.value).toBe(
+        reservation.customer.email.value,
+      )
+    })
+
+    it('should not load reservations that are no longer active or pending', async () => {
+      const court = getMondayCourt()
+      const reservation = getReservation({
+        courtUuid: court.uuid,
+        day: MONDAY,
+        start: '10:00',
+        end: '11:00',
+      })
+      court.reserveCourt(reservation)
+      await repository.save(court)
+
+      reservation.cancel()
+      await repository.save(court)
+      const found = await repository.findByUuid(court.uuid)
+
+      expect(found?.activeAndPendingReservations).toEqual([])
+    })
+
+    it('should return null for a court that does not exist', async () => {
+      const found = await repository.findByUuid(newUuid<CourtUuid>())
+
+      expect(found).toBeNull()
+    })
+  })
+
+  describe('when checking whether a name is taken', () => {
+    it('should report a name that is taken', async () => {
+      const court = getMondayCourt()
+      await repository.save(court)
+
+      expect(await repository.existsByName(court.name)).toBe(true)
+    })
+
+    it('should report a name that is free', async () => {
+      expect(await repository.existsByName('Free name')).toBe(false)
+    })
+  })
+})

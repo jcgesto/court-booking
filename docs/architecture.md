@@ -224,6 +224,7 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.module.ts`, `.controller.ts`, `.service.ts` | Nest pieces |
 | `.config.ts` | Reading and validating configuration |
 | `.spec.ts` | Unit test, next to the file it tests |
+| `.int-spec.ts` | Integration test against a real database, next to the file it tests (see `docs/database.md`) |
 | `.fixtures.ts` | Test data builders shared by a context's tests, in `<context>/testing/` (excluded from the build) |
 
 - **`.schema.ts` is reserved** for input validation schemas in `presentation`, if a Standard Schema library such as Zod is adopted. That is why the database schema uses `.db-schema.ts`.

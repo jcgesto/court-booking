@@ -147,7 +147,19 @@ customer: {
 - **`drizzle-kit push` is not used**, since it applies the schema without generating migrations.
 - **Migrations run as a separate step** before starting the application, not on startup: with several instances they would run at the same time.
 
+## Integration tests
+
+`pnpm test:int` runs the `*.int-spec.ts` files (`vitest.config.int.ts`) against a real PostgreSQL. It needs the container running.
+
+- **A separate database**, `<POSTGRES_DB>_test`, in the same container as the development one, so tests never touch development data. No second container is needed.
+- **Once per run** (`test/integration/global-setup.ts`): the test database is dropped, created again and the Drizzle migrations are applied. Every run starts from the same schema, and the migrations themselves are tested.
+- **Before each test**, every application table is emptied with `TRUNCATE … CASCADE`. The table list is read from PostgreSQL, so new tables need no change. Drizzle's migrations journal is kept.
+- **Each test file calls `useTestDatabase()`** (`test/integration/test-database.ts`), which opens a connection pool for the file, registers the emptying before each test and closes the pool at the end. There is no hidden setup file: what a test file does is in the test file.
+- **Files run one at a time** (`fileParallelism: false`), since they share the database.
+- **Ruled out for now:**
+  - One database per Vitest worker, created from a template database with `CREATE DATABASE … TEMPLATE`, to run files in parallel. It is worth it when the suite becomes slow; the tests would not change.
+  - Rolling back a transaction after each test: use cases open their own transaction with a row lock, and nesting them inside the test's complicates how the locks behave.
+
 ## Pending before production
 
 - [ ] **The application must not connect as the superuser.** In development it uses the `POSTGRES_USER` superuser for convenience. In production, the application has to use a user with just the right permissions: reading and writing data, without being able to create or drop databases or manage users. It is the same idea as Stripe's restricted key. Migrations, which do create and modify tables, run with another user or in a separate step.
-- [ ] Disposable database for the integration tests: a container without a persistent volume, so that each run starts clean.
