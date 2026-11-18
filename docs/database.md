@@ -147,11 +147,12 @@ customer: {
 - **`drizzle-kit push` is not used**, since it applies the schema without generating migrations.
 - **Migrations run as a separate step** before starting the application, not on startup: with several instances they would run at the same time.
 
-## Integration tests
+## Integration and e2e tests
 
-`pnpm test:int` runs the `*.int-spec.ts` files (`vitest.config.int.ts`) against a real PostgreSQL. It needs the container running.
+`pnpm test:int` runs the `*.int-spec.ts` files (`vitest.config.int.ts`) and `pnpm test:e2e` the `*.e2e-spec.ts` files (`vitest.config.e2e.ts`), both against a real PostgreSQL. They need the container running and share the same database setup.
 
-- **A separate database**, `<POSTGRES_DB>_test`, in the same container as the development one, so tests never touch development data. No second container is needed.
+- **A separate database**, `<POSTGRES_DB>_test`, in the same container as the development one, so tests never touch development data. No second container is needed. `loadTestEnvironment()` (`test/test-environment.ts`), called by both Vitest configs, loads `.env` and sets its name in `POSTGRES_TEST_DB`.
+- **The e2e tests start the whole application against the test database**: their config sets `POSTGRES_DB` to the test database in the workers, and variables already in the environment win over `.env`. Each e2e file calls `useTestApp()` (`test/e2e/test-app.ts`), which starts `AppModule` with `configureApp`, as `main.ts` does, and closes it at the end.
 - **Once per run** (`test/integration/global-setup.ts`): the test database is dropped, created again and the Drizzle migrations are applied. Every run starts from the same schema, and the migrations themselves are tested.
 - **Before each test**, every application table is emptied with `TRUNCATE … CASCADE`. The table list is read from PostgreSQL, so new tables need no change. Drizzle's migrations journal is kept.
 - **Each test file calls `useTestDatabase()`** (`test/integration/test-database.ts`), which opens a connection pool for the file, registers the emptying before each test and closes the pool at the end. There is no hidden setup file: what a test file does is in the test file.

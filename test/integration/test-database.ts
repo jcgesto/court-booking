@@ -13,11 +13,14 @@ import { relations } from '../../src/database/relations.js'
 export const adminConnection = (): PostgresConnection =>
   postgresConnection(readRequiredProcessVariable)
 
-/** A separate database next to the development one, so tests never touch its data. */
-export const testConnection = (): PostgresConnection => {
-  const connection = adminConnection()
-  return { ...connection, database: `${connection.database}_test` }
-}
+/**
+ * A separate database next to the development one, so tests never touch its
+ * data. Its name, POSTGRES_TEST_DB, is set by loadTestEnvironment().
+ */
+export const testConnection = (): PostgresConnection => ({
+  ...adminConnection(),
+  database: readRequiredProcessVariable('POSTGRES_TEST_DB'),
+})
 
 /** The application's database type plus the pool, so tests can close it. */
 export type TestDatabase = Database & { $client: pg.Pool }

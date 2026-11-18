@@ -15,7 +15,7 @@ Este fichero contiene solo lo que ningún otro mecanismo puede aplicar. El proye
 - Lint: `pnpm lint` (oxlint). Formato: `pnpm format` (Prettier)
 - Tests sin dependencias externas: `pnpm test` (Vitest, `*.spec.ts`)
 - Tests de integración: `pnpm test:int` (`*.int-spec.ts`, contra PostgreSQL; necesita el contenedor levantado). Ver `docs/database.md`
-- Tests e2e: `pnpm test:e2e` (`*.e2e-spec.ts`, la aplicación entera)
+- Tests e2e: `pnpm test:e2e` (`*.e2e-spec.ts`, la aplicación entera contra PostgreSQL; necesita el contenedor levantado)
 - Todos los tests viven junto al fichero que prueban; el sufijo indica qué necesitan (ver "File names" en `docs/architecture.md`)
 - Un fichero de test concreto: `pnpm exec vitest run <ruta>`
 - Base de datos local (PostgreSQL en Docker): `docker compose up -d --wait`. Migraciones (Drizzle): `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:check`. Ver `docs/database.md`

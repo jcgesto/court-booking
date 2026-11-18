@@ -1,12 +1,7 @@
-import { existsSync } from 'node:fs'
 import { defineConfig } from 'vitest/config'
+import { loadTestEnvironment } from './test/test-environment.js'
 
-// Integration tests connect to PostgreSQL with the POSTGRES_* variables, like
-// drizzle-kit. Without a .env file (for example in CI) they must come from the
-// environment. Test workers inherit the variables from this process.
-if (existsSync('.env')) {
-  process.loadEnvFile()
-}
+loadTestEnvironment()
 
 export default defineConfig({
   resolve: { tsconfigPaths: true },

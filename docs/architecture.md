@@ -223,12 +223,13 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.relation.ts` | The context's Drizzle relations (`defineRelationsPart`) |
 | `.module.ts`, `.controller.ts`, `.service.ts` | Nest pieces |
 | `.config.ts` | Reading and validating configuration |
+| `.setup.ts` | Configuration applied to the Nest application at startup (`app.setup.ts`, with `configureApp`), shared by `main.ts` and the tests that start the application |
 | `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
 | `.int-spec.ts` | Integration test against the test database, next to the file it tests (see `docs/database.md`). `pnpm test:int` |
 | `.e2e-spec.ts` | Test of the whole application and the test database, next to the controller whose endpoints it calls. `pnpm test:e2e` |
 | `.fixtures.ts` | Test data builders shared by a context's tests, in `<context>/testing/` (excluded from the build) |
 
-- **The suffix says what a test needs to run, not which layer it tests**, and every test lives next to the file it tests. Tests are not mirrored in a separate tree: a second structure has to be kept in step with `src/`, and a test left behind after a move goes unnoticed. The root `test/` folder only holds shared test infrastructure, such as `test/integration/`.
+- **The suffix says what a test needs to run, not which layer it tests**, and every test lives next to the file it tests. Tests are not mirrored in a separate tree: a second structure has to be kept in step with `src/`, and a test left behind after a move goes unnoticed. The root `test/` folder only holds shared test infrastructure, such as `test/integration/` (test database) and `test/e2e/` (starting the application).
 
 - **`.schema.ts` is reserved** for input validation schemas in `presentation`, if a Standard Schema library such as Zod is adopted. That is why the database schema uses `.db-schema.ts`.
 - A new kind of piece is added to this table when it appears.

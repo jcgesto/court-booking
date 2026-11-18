@@ -147,11 +147,12 @@ customer: {
 - **No se usa `drizzle-kit push`**, que aplica el esquema sin generar migraciones.
 - **Las migraciones se ejecutan como paso aparte** antes de arrancar la aplicación, no al arrancar: con varias instancias se ejecutarían a la vez.
 
-## Tests de integración
+## Tests de integración y e2e
 
-`pnpm test:int` ejecuta los ficheros `*.int-spec.ts` (`vitest.config.int.ts`) contra un PostgreSQL real. Necesita el contenedor levantado.
+`pnpm test:int` ejecuta los ficheros `*.int-spec.ts` (`vitest.config.int.ts`) y `pnpm test:e2e` los `*.e2e-spec.ts` (`vitest.config.e2e.ts`), los dos contra un PostgreSQL real. Necesitan el contenedor levantado y comparten la misma preparación de la base de datos.
 
-- **Una base de datos aparte**, `<POSTGRES_DB>_test`, en el mismo contenedor que la de desarrollo, para que los tests nunca toquen los datos de desarrollo. No hace falta un segundo contenedor.
+- **Una base de datos aparte**, `<POSTGRES_DB>_test`, en el mismo contenedor que la de desarrollo, para que los tests nunca toquen los datos de desarrollo. No hace falta un segundo contenedor. `loadTestEnvironment()` (`test/test-environment.ts`), al que llaman las dos configuraciones de Vitest, carga el `.env` y deja su nombre en `POSTGRES_TEST_DB`.
+- **Los tests e2e arrancan la aplicación entera contra la base de datos de test**: su configuración fija `POSTGRES_DB` a la base de datos de test en los workers, y las variables que ya están en el entorno tienen prioridad sobre el `.env`. Cada fichero e2e llama a `useTestApp()` (`test/e2e/test-app.ts`), que arranca `AppModule` con `configureApp`, igual que `main.ts`, y lo cierra al final.
 - **Una vez por ejecución** (`test/integration/global-setup.ts`): se borra la base de datos de test, se vuelve a crear y se aplican las migraciones de Drizzle. Cada ejecución empieza con el mismo esquema, y de paso se prueban las propias migraciones.
 - **Antes de cada test** se vacían todas las tablas de la aplicación con `TRUNCATE … CASCADE`. La lista de tablas se lee de PostgreSQL, así que una tabla nueva no requiere ningún cambio. El registro de migraciones de Drizzle se conserva.
 - **Cada fichero de test llama a `useTestDatabase()`** (`test/integration/test-database.ts`), que abre un pool de conexiones para el fichero, registra el vaciado antes de cada test y cierra el pool al final. No hay ningún fichero de setup oculto: lo que hace un fichero de test está en el propio fichero.

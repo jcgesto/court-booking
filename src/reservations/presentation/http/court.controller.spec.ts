@@ -1,28 +1,12 @@
-import { faker } from '@faker-js/faker'
 import { createMock, type DeepMocked } from '@golevelup/ts-vitest'
-import {
-  type INestApplication,
-  StandardSchemaValidationPipe,
-} from '@nestjs/common'
+import type { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import request from 'supertest'
 import type { App } from 'supertest/types.js'
 import { CourtController } from './court.controller.js'
+import { configureApp } from '../../../app.setup.js'
 import { CreateEmptyCourtUseCase } from '../../application/use-cases/create-empty-court.use-case.js'
-import { Sport } from '../../domain/court/sport.enum.js'
-import { Weekday } from '../../domain/court/week-day.enum.js'
-
-const getCreateCourtBody = () => ({
-  name: faker.string.alpha({ length: { min: 1, max: 20 } }),
-  sport: faker.helpers.enumValue(Sport),
-  operatingIntervals: [
-    {
-      weekDay: faker.helpers.enumValue(Weekday),
-      start: '09:00:00',
-      end: '21:00:00',
-    },
-  ],
-})
+import { getCreateCourtBody } from '../../testing/court-request.fixtures.js'
 
 describe('CourtController', () => {
   let app: INestApplication<App>
@@ -39,8 +23,7 @@ describe('CourtController', () => {
     createEmptyCourtUseCase = moduleRef.get(CreateEmptyCourtUseCase)
 
     app = moduleRef.createNestApplication()
-    // Same global pipe as main.ts, so the schemas in the controller are applied.
-    app.useGlobalPipes(new StandardSchemaValidationPipe({}))
+    configureApp(app)
     await app.init()
   })
 

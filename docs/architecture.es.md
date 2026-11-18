@@ -223,12 +223,13 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.relation.ts` | Relaciones de Drizzle del contexto (`defineRelationsPart`) |
 | `.module.ts`, `.controller.ts`, `.service.ts` | Piezas de Nest |
 | `.config.ts` | Lectura y validación de configuración |
+| `.setup.ts` | Configuración que se aplica a la aplicación Nest al arrancar (`app.setup.ts`, con `configureApp`), compartida por `main.ts` y los tests que arrancan la aplicación |
 | `.spec.ts` | Test que no necesita nada externo (dominio, controllers con los casos de uso como mocks), junto al fichero que prueba. `pnpm test` |
 | `.int-spec.ts` | Test de integración contra la base de datos de test, junto al fichero que prueba (ver `docs/database.es.md`). `pnpm test:int` |
 | `.e2e-spec.ts` | Test de la aplicación entera y la base de datos de test, junto al controller cuyos endpoints llama. `pnpm test:e2e` |
 | `.fixtures.ts` | Constructores de datos de prueba compartidos por los tests de un contexto, en `<contexto>/testing/` (excluidos del build) |
 
-- **El sufijo dice qué necesita un test para ejecutarse, no qué capa prueba**, y todo test vive junto al fichero que prueba. Los tests no se replican en un árbol aparte: una segunda estructura hay que mantenerla al paso de `src/`, y un test que se queda atrás tras mover algo pasa desapercibido. La carpeta `test/` de la raíz solo contiene infraestructura compartida de tests, como `test/integration/`.
+- **El sufijo dice qué necesita un test para ejecutarse, no qué capa prueba**, y todo test vive junto al fichero que prueba. Los tests no se replican en un árbol aparte: una segunda estructura hay que mantenerla al paso de `src/`, y un test que se queda atrás tras mover algo pasa desapercibido. La carpeta `test/` de la raíz solo contiene infraestructura compartida de tests, como `test/integration/` (base de datos de test) y `test/e2e/` (arranque de la aplicación).
 
 - **`.schema.ts` queda reservado** para los esquemas de validación de la entrada en `presentation`, si se adopta una librería de Standard Schema como Zod. Por eso el esquema de base de datos usa `.db-schema.ts`.
 - Un tipo de pieza nuevo se añade a esta tabla al aparecer.
