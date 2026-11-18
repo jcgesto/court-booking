@@ -5,7 +5,7 @@ import { ReservationDate } from '../shared/reservation-date.value-object.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationUuid } from './reservation-uuid.type.js'
 
-const EXPIRATION_TIME_IN_MINUTES = 15
+export const EXPIRATION_TIME_IN_MINUTES = 5
 
 export class Reservation {
   private constructor(
@@ -84,10 +84,18 @@ export class Reservation {
       throw new Error('Reservation is already cancelled.')
     }
 
+    if (this.status === ReservationStatus.COMPLETED) {
+      throw new Error('Reservation is already completed.')
+    }
+
     this._status = ReservationStatus.CANCELLED
   }
 
   complete(): void {
+    if (this.status === ReservationStatus.CANCELLED) {
+      throw new Error("Cancelled reservation can't be completed.")
+    }
+
     if (this.status === ReservationStatus.COMPLETED) {
       return
     }

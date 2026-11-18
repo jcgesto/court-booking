@@ -1,9 +1,8 @@
 import { faker } from '@faker-js/faker'
 import { ReservationDate } from './reservation-date.value-object.js'
+import { getRandomDay } from '../../testing/reservation-date.fixtures.js'
 
 const pad = (value: number): string => String(value).padStart(2, '0')
-
-const randomDay = (): string => faker.date.future().toISOString().slice(0, 10)
 
 const randomHour = (): number => faker.number.int({ min: 0, max: 23 })
 
@@ -15,7 +14,7 @@ describe('ReservationDate', () => {
     it.each([0, 30])(
       'should create a reservation date at minute %i',
       (minutes) => {
-        const day = randomDay()
+        const day = getRandomDay()
         const hours = randomHour()
 
         const reservationDate = ReservationDate.create(
@@ -60,7 +59,7 @@ describe('ReservationDate', () => {
 
       expect(() =>
         ReservationDate.create(
-          localDateTime(randomDay(), randomHour(), minutes),
+          localDateTime(getRandomDay(), randomHour(), minutes),
         ),
       ).toThrow('Reservation times must be on the hour or half-hour.')
     })

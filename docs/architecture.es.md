@@ -224,6 +224,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.module.ts`, `.controller.ts`, `.service.ts` | Piezas de Nest |
 | `.config.ts` | Lectura y validación de configuración |
 | `.spec.ts` | Test unitario, junto al fichero que prueba |
+| `.fixtures.ts` | Constructores de datos de prueba compartidos por los tests de un contexto, en `<contexto>/testing/` (excluidos del build) |
 
 - **`.schema.ts` queda reservado** para los esquemas de validación de la entrada en `presentation`, si se adopta una librería de Standard Schema como Zod. Por eso el esquema de base de datos usa `.db-schema.ts`.
 - Un tipo de pieza nuevo se añade a esta tabla al aparecer.
