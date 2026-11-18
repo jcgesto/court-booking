@@ -28,6 +28,10 @@ export class Reservation {
       throw new Error('Start time must be before end time.')
     }
 
+    if (!startTime.value.toPlainDate().equals(endTime.value.toPlainDate())) {
+      throw new Error('Reservation must start and end on the same date.')
+    }
+
     return new Reservation(
       newUuid<ReservationUuid>(),
       courtUuid,
@@ -50,6 +54,10 @@ export class Reservation {
   ): Reservation {
     if (Temporal.PlainDateTime.compare(startTime.value, endTime.value) >= 0) {
       throw new Error('Start time must be before end time.')
+    }
+
+    if (!startTime.value.toPlainDate().equals(endTime.value.toPlainDate())) {
+      throw new Error('Reservation must start and end on the same date.')
     }
 
     return new Reservation(

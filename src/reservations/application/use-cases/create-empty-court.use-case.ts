@@ -3,11 +3,12 @@ import { CourtRepository } from '../../domain/court/court.repository.js'
 import { Court } from '../../domain/court/court.entity.js'
 import { Sport } from '../../domain/court/sport.enum.js'
 import { CourtOperatingInterval } from '../../domain/court/court-operating-interval.value-object.js'
+import { Weekday } from '../../domain/court/week-day.enum.js'
 
 export interface CreateEmptyCourtInput {
   name: string
   sport: Sport
-  operatingIntervals: { start: string; end: string }[]
+  operatingIntervals: { weekDay: Weekday; start: string; end: string }[]
 }
 
 @Injectable()
@@ -24,7 +25,11 @@ export class CreateEmptyCourtUseCase {
     }
 
     const courtOperatingIntervals = input.operatingIntervals.map((interval) =>
-      CourtOperatingInterval.create(interval.start, interval.end),
+      CourtOperatingInterval.create(
+        interval.weekDay,
+        interval.start,
+        interval.end,
+      ),
     )
 
     const court = Court.create(input.name, input.sport, courtOperatingIntervals)

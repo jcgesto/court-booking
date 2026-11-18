@@ -24,7 +24,11 @@ export const courtMapper = {
     )
 
     const operatingIntervals = row.operatingIntervals.map((interval) =>
-      CourtOperatingInterval.create(interval.start, interval.end),
+      CourtOperatingInterval.create(
+        interval.weekDay,
+        interval.start,
+        interval.end,
+      ),
     )
 
     return Court.restore(

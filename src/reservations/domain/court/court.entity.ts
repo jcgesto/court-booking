@@ -52,6 +52,7 @@ export class Court {
         const interval1 = operatingIntervals[i]
         const interval2 = operatingIntervals[j]
         if (
+          interval1.weekDay === interval2.weekDay &&
           interval1.start < interval2.end &&
           interval2.start < interval1.end
         ) {
@@ -71,12 +72,19 @@ export class Court {
   private validateReservationFallsWithinOperatingIntervals(
     reservation: Reservation,
   ): void {
+    const reservationWeekDay = reservation.startTime.value.dayOfWeek
+    const weekDayOperatingIntervals = this.operatingIntervals.filter(
+      (interval) => {
+        return interval.weekDay === reservationWeekDay
+      },
+    )
+
     const reservationStart = reservation.startTime.value
       .toPlainTime()
       .toString()
     const reservationEnd = reservation.endTime.value.toPlainTime().toString()
 
-    const isWithinOperatingIntervals = this.operatingIntervals.some(
+    const isWithinOperatingIntervals = weekDayOperatingIntervals.some(
       (operatingInterval) => {
         return (
           reservationStart >= operatingInterval.start &&
