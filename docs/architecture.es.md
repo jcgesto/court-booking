@@ -139,17 +139,29 @@ Aceptado de momento. La solución que se ha considerado: el repositorio envuelve
 
 Cuando dos peticiones modifican a la vez el mismo agregado, se usa **bloqueo pesimista**:
 
-- El caso de uso abre **una transacción que abarca todo el caso de uso**: cargar, decidir y guardar.
-- El agregado se carga **bloqueando la fila de su raíz** con `SELECT … FOR UPDATE`. Quien llega después espera a que termine la transacción y, al leer, ve el estado ya actualizado.
-- Se bloquea la fila, no la tabla: las operaciones sobre agregados distintos no se esperan entre sí.
+- **El caso de uso toma el bloqueo** al empezar, con `LockManager.withLock(clave, trabajo)` (`src/shared/application/lock.manager.ts`). Cargar, decidir y guardar van dentro de `trabajo`.
+- `withLock` abre **una transacción que abarca todo el caso de uso** y toma un **advisory lock de transacción** sobre la clave (`pg_advisory_xact_lock`). Quien pide la misma clave espera a que termine esa transacción. El bloqueo se suelta con el commit o el rollback, nunca a mano.
+- La clave identifica **el agregado**: `court:<uuid>`. Cada contexto construye sus claves con una función en `application/<contexto>.lock-key.ts` (`courtLockKey`), así ningún caso de uso escribe una clave a mano, y buscar la función dice quién bloquea el agregado. Las operaciones sobre agregados distintos no se esperan entre sí.
+- **Los repositorios no saben nada de bloqueos.** Sus métodos son los de siempre (`findByUuid`, `save`), y se unen a la transacción en curso a través de `TransactionManager` (`src/shared/application/transaction.manager.ts`) sin recibirla por parámetro. Fuera de una transacción, `save` abre la suya.
+- Quien esperaba ve, al cargar, lo que guardó el otro. Esto depende del nivel de aislamiento por defecto de PostgreSQL, **`READ COMMITTED`**, en el que cada consulta ve lo confirmado antes de empezar. Con `REPEATABLE READ` el segundo fallaría con un error de serialización.
 - **No se usa bloqueo optimista** (columna `version`). Se descartó para que una petición concurrente espere, en lugar de fallar con un conflicto que obliga a reintentar.
+
+Por qué bloquea el caso de uso y no el repositorio: se consideró y se descartó bloquear la fila raíz con `SELECT … FOR UPDATE` dentro de un método del repositorio (`findByUuidForUpdate`). El bloqueo sería un efecto secundario escondido en qué método se elige: leyendo el caso de uso no se vería que bloquea, y un caso de uso que llamase a `findByUuid` se saltaría el bloqueo sin avisar. Con `withLock`, el bloqueo es una línea visible al principio del caso de uso.
+
+Adaptadores (`src/database/`):
+
+- `DrizzleTransactionManager` guarda la transacción en curso en un `AsyncLocalStorage`, por proceso y por cadena de llamadas. Una transacción es una conexión de PostgreSQL, que nunca sale de la instancia que la abrió, así que varias instancias no necesitan un almacén compartido. Los bloqueos viven en PostgreSQL y los comparten todas las instancias.
+- `PostgresLockManager` convierte la clave en el entero de 64 bits que necesita el bloqueo (`hashtextextended`). Dos claves con el mismo hash solo hacen que una espere sin necesidad; nunca dejan pasar a las dos.
+- `DatabaseModule` es global y proporciona ambos, para que todos los contextos compartan el mismo almacén.
 
 Reglas de uso:
 
-- **El bloqueo solo protege a quien lo toma.** Todo camino que modifique el agregado debe cargarlo con bloqueo.
-- **Un bloqueo fuera de una transacción no sirve**: se suelta al terminar la consulta. Cargar con bloqueo sin transacción en curso es un error.
+- **El bloqueo solo protege a quien lo toma.** Todo caso de uso que modifique el agregado debe tomarlo, con la misma clave.
+- **El bloqueo dura lo que la transacción**: todo el trabajo que lo necesita va dentro de `withLock`. Un advisory lock fuera de una transacción habría que soltarlo a mano; por eso `withLock` siempre abre una, o se une a la que está en curso.
+- **La entrada se valida antes del bloqueo**: los objetos valor y entidades que se construyen con la entrada se crean antes de `withLock`, así una entrada inválida nunca espera ni bloquea.
 - **Transacciones cortas, sin llamadas a servicios externos** (Stripe, email…) mientras se tiene el bloqueo. Primero se confirma la transacción y después se llama al servicio externo.
-- **Tiempo máximo de espera** (`lock_timeout`), para que una espera larga devuelva un error en lugar de dejar la petición colgada.
+- **Tiempo máximo de espera** (`lock_timeout`), para que una espera larga devuelva un error en lugar de dejar la petición colgada. Cada transacción lo fija con `SET LOCAL`, y también se aplica a los advisory locks (comprobado). De momento el valor es un `5s` provisional, y el error no se traduce, así que responde 500 (ver "Decisiones pendientes").
+- **El test de concurrencia** (`reserve-court.use-case.int-spec.ts`) lanza dos reservas simultáneas de la misma franja y comprueba que solo entra una. Retrasa la lectura de la pista para que, sin el bloqueo, las dos lean antes de que ninguna guarde. Sin el retraso, la primera llamada puede terminar antes de que empiece la segunda, y el test pasa incluso sin el bloqueo (comprobado quitándolo).
 
 ## Fechas y horas
 
@@ -264,6 +276,8 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.error.ts` | Un error esperado, que extiende `DomainError` (ver "Errores") |
 | `.filter.ts` | Filtro de excepciones de Nest |
 | `.http-status.ts` | El contrato HTTP de un contexto: el status de cada uno de sus errores (ver "Errores") |
+| `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/database/` (ver "Concurrencia") |
+| `.lock-key.ts` | Las claves de bloqueo de un contexto, en `application/` (ver "Concurrencia") |
 | `.setup.ts` | Configuración que se aplica a la aplicación Nest al arrancar (`app.setup.ts`, con `configureApp`), compartida por `main.ts` y los tests que arrancan la aplicación |
 | `.spec.ts` | Test que no necesita nada externo (dominio, controllers con los casos de uso como mocks), junto al fichero que prueba. `pnpm test` |
 | `.int-spec.ts` | Test de integración contra la base de datos de test, junto al fichero que prueba (ver `docs/database.es.md`). `pnpm test:int` |
@@ -288,7 +302,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 
 Por qué:
 
-- **Los casos de uso no se prueban con tests unitarios con mocks.** Son finos, porque la lógica vive en el dominio, así que un test con mocks solo comprobaría "llama a `findByUuid` y luego a `save`": la implementación, no el comportamiento, y se rompe con cada refactor. Hay cosas que solo se pueden probar contra una base de datos real, sobre todo la concurrencia: dos reservas simultáneas de la misma franja, de las que solo puede entrar una, que es lo que debe garantizar el `FOR UPDATE`.
+- **Los casos de uso no se prueban con tests unitarios con mocks.** Son finos, porque la lógica vive en el dominio, así que un test con mocks solo comprobaría "llama a `findByUuid` y luego a `save`": la implementación, no el comportamiento, y se rompe con cada refactor. Hay cosas que solo se pueden probar contra una base de datos real, sobre todo la concurrencia: dos reservas simultáneas de la misma franja, de las que solo puede entrar una, que es lo que debe garantizar el bloqueo (ver "Concurrencia"). Estos tests obtienen el caso de uso de su módulo, compilado con el `DatabaseModule` real por `createTestModule()` (`test/integration/test-module.ts`), sin arrancar la aplicación: la capa `application` no puede importar los adaptadores para construirlo a mano.
 - **Se descartan los repositorios falsos en memoria** (implementan el puerto en vez de simular llamadas): son menos frágiles que los mocks, pero hay que mantenerlos y no prueban ni la persistencia ni los bloqueos. Con una base de datos de test disponible, no compensan.
 - **Los tests del repositorio y del caso de uso no se solapan.** Los dos llegan a la base de datos, así que la frontera se respeta a propósito: el test del repositorio comprueba que los datos se guardan y se leen bien; el del caso de uso, el flujo. Por ejemplo, "una reserva cancelada no se carga" es del repositorio, y "reservar una pista que no existe falla", del caso de uso.
 - **Un e2e completo por endpoint** (`*.e2e-spec.ts`), de la petición a la base de datos, con un solo caso feliz. Es el único test que detecta errores de cableado, como un controller o un caso de uso que falta en su módulo, que ni los tests unitarios ni los de integración ven.
@@ -303,7 +317,5 @@ Por qué:
 
 - Dónde viven las consultas de solo lectura.
 - Si los casos de uso implementan una interfaz común.
-- Cómo comparten los repositorios la transacción del caso de uso (unidad de trabajo): un puerto en `application` con un adaptador en `infrastructure`, probablemente con `AsyncLocalStorage`.
-- Cómo expresa el puerto del repositorio la carga con bloqueo (por ejemplo, un método `getForUpdate` aparte).
-- Valor de `lock_timeout` y error de dominio cuando se agota.
+- Valor de `lock_timeout` (provisionalmente `5s`) y error de dominio cuando se agota (código de PostgreSQL `55P03`; hoy responde 500).
 - Si se mantienen los tipos propios para los identificadores (*branded types*) o se usa `string` sin más. Los tipos propios evitan mezclar ids, a cambio de algo de boilerplate; con `string`, esa protección queda en manos del cuidado al escribir el código.

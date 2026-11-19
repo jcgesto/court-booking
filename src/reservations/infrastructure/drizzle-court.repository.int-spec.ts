@@ -1,4 +1,5 @@
 import { useTestDatabase } from '../../../test/integration/test-database.js'
+import { DrizzleTransactionManager } from '../../database/drizzle-transaction.manager.js'
 import { DrizzleCourtRepository } from './drizzle-court.repository.js'
 import { newUuid } from '../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../domain/court/court-uuid.type.js'
@@ -12,7 +13,9 @@ const MONDAY = '2026-11-16'
 
 describe('DrizzleCourtRepository', () => {
   const db = useTestDatabase()
-  const repository = new DrizzleCourtRepository(db)
+  const repository = new DrizzleCourtRepository(
+    new DrizzleTransactionManager(db),
+  )
 
   const getMondayCourt = () =>
     getCourt({

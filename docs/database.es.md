@@ -95,7 +95,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 | Fichero | Qué hace |
 | --- | --- |
 | `src/database/database.config.ts` | Construye la conexión a partir de las variables `POSTGRES_*`. La usan Nest y `drizzle-kit` |
-| `src/database/database.module.ts` | `DrizzleModule.forRootAsync`: crea el pool de `pg` al arrancar y lo cierra al apagar |
+| `src/database/database.module.ts` | Global. `DrizzleModule.forRootAsync`: crea el pool de `pg` al arrancar y lo cierra al apagar. También proporciona los adaptadores de transacciones y bloqueos (`drizzle-transaction.manager.ts`, `postgres-lock.manager.ts`); ver "Concurrencia" en `docs/architecture.es.md` |
 | `src/database/schema.ts` | Exporta todas las tablas (vacío hasta modelar el dominio) |
 | `src/database/relations.ts` | Relaciones entre tablas: el `defineRelations` principal, combinado con la parte de cada contexto |
 | `src/database/database.ts` | Tipo `Database`, que se inyecta con `@InjectDrizzle()` |
@@ -152,14 +152,16 @@ customer: {
 `pnpm test:int` ejecuta los ficheros `*.int-spec.ts` (`vitest.config.int.ts`) y `pnpm test:e2e` los `*.e2e-spec.ts` (`vitest.config.e2e.ts`), los dos contra un PostgreSQL real. Necesitan el contenedor levantado y comparten la misma preparación de la base de datos.
 
 - **Una base de datos aparte**, `<POSTGRES_DB>_test`, en el mismo contenedor que la de desarrollo, para que los tests nunca toquen los datos de desarrollo. No hace falta un segundo contenedor. `loadTestEnvironment()` (`test/test-environment.ts`), al que llaman las dos configuraciones de Vitest, carga el `.env` y deja su nombre en `POSTGRES_TEST_DB`.
-- **Los tests e2e arrancan la aplicación entera contra la base de datos de test**: su configuración fija `POSTGRES_DB` a la base de datos de test en los workers, y las variables que ya están en el entorno tienen prioridad sobre el `.env`. Cada fichero e2e llama a `useTestApp()` (`test/e2e/test-app.ts`), que arranca `AppModule` con `configureApp`, igual que `main.ts`, y lo cierra al final.
+- **Las dos configuraciones fijan `POSTGRES_DB` a la base de datos de test en los workers**, y las variables que ya están en el entorno tienen prioridad sobre el `.env`. Así, lo que lea `POSTGRES_DB` (el `DatabaseModule` real) se conecta a la base de datos de test. `globalSetup` se ejecuta en el proceso principal, fuera de los workers, y sigue usando la base de datos de desarrollo para borrar y crear la de test.
+- **Los tests de integración de casos de uso compilan sus módulos, sin arrancar la aplicación**: `createTestModule()` (`test/integration/test-module.ts`) compila los módulos que recibe con `ConfigModule` y el `DatabaseModule` real, sin servidor HTTP. Los tests de repositorio no lo usan: construyen el repositorio a mano con la conexión de `useTestDatabase()`.
+- **Los tests e2e arrancan la aplicación entera contra la base de datos de test.** Cada fichero e2e llama a `useTestApp()` (`test/e2e/test-app.ts`), que arranca `AppModule` con `configureApp`, igual que `main.ts`, y lo cierra al final.
 - **Una vez por ejecución** (`test/integration/global-setup.ts`): se borra la base de datos de test, se vuelve a crear y se aplican las migraciones de Drizzle. Cada ejecución empieza con el mismo esquema, y de paso se prueban las propias migraciones.
 - **Antes de cada test** se vacían todas las tablas de la aplicación con `TRUNCATE … CASCADE`. La lista de tablas se lee de PostgreSQL, así que una tabla nueva no requiere ningún cambio. El registro de migraciones de Drizzle se conserva.
 - **Cada fichero de test llama a `useTestDatabase()`** (`test/integration/test-database.ts`), que abre un pool de conexiones para el fichero, registra el vaciado antes de cada test y cierra el pool al final. No hay ningún fichero de setup oculto: lo que hace un fichero de test está en el propio fichero.
 - **Los ficheros se ejecutan de uno en uno** (`fileParallelism: false`), porque comparten la base de datos.
 - **Descartado de momento:**
   - Una base de datos por worker de Vitest, creada a partir de una plantilla con `CREATE DATABASE … TEMPLATE`, para ejecutar ficheros en paralelo. Compensa cuando la suite se vuelva lenta; los tests no cambiarían.
-  - Deshacer una transacción al final de cada test: los casos de uso abren su propia transacción con bloqueo de fila, y anidarlas dentro de la del test complica el comportamiento de los bloqueos.
+  - Deshacer una transacción al final de cada test: los casos de uso abren su propia transacción con bloqueo, y anidarlas dentro de la del test complica el comportamiento de los bloqueos.
 
 ## Pendiente antes de producción
 

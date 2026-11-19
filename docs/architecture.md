@@ -139,17 +139,29 @@ Accepted for now. The fix considered: the repository wraps any `DomainError` thr
 
 When two requests modify the same aggregate at the same time, **pessimistic locking** is used:
 
-- The use case opens **a transaction that spans the whole use case**: load, decide and save.
-- The aggregate is loaded **locking the row of its root** with `SELECT … FOR UPDATE`. Whoever arrives later waits for the transaction to finish and, on reading, sees the already updated state.
-- The row is locked, not the table: operations on different aggregates do not wait for each other.
+- **The use case takes the lock** at its start, with `LockManager.withLock(key, work)` (`src/shared/application/lock.manager.ts`). Loading, deciding and saving all go inside `work`.
+- `withLock` opens **a transaction that spans the whole use case** and takes a **transaction-level advisory lock** on the key (`pg_advisory_xact_lock`). Whoever asks for the same key waits until that transaction ends. The lock is released on commit or rollback, never by hand.
+- The key identifies **the aggregate**: `court:<uuid>`. Each context builds its keys with a function in `application/<context>.lock-key.ts` (`courtLockKey`), so no use case writes a key by hand, and searching for the function shows who locks the aggregate. Operations on different aggregates do not wait for each other.
+- **Repositories know nothing about locks.** Their methods are the usual ones (`findByUuid`, `save`), and they join the transaction in progress through `TransactionManager` (`src/shared/application/transaction.manager.ts`) without receiving it as a parameter. Outside a transaction, `save` opens its own.
+- Whoever was waiting sees, on loading, what the other one saved. This relies on PostgreSQL's default isolation level, **`READ COMMITTED`**, where each query sees what was committed before it started. With `REPEATABLE READ` the second one would fail with a serialization error instead.
 - **Optimistic locking is not used** (`version` column). It was ruled out so that a concurrent request waits, instead of failing with a conflict that forces a retry.
+
+Why the use case takes the lock, and not the repository: locking the root row with `SELECT … FOR UPDATE` inside a repository method (`findByUuidForUpdate`) was considered and ruled out. The lock would be a side effect hidden in which method was chosen: reading the use case would not show that it locks, and a use case that called `findByUuid` would skip the lock silently. With `withLock`, the lock is a visible line at the start of the use case.
+
+Adapters (`src/database/`):
+
+- `DrizzleTransactionManager` keeps the transaction in progress in an `AsyncLocalStorage`, per process and per call chain. A transaction is one PostgreSQL connection, which never leaves the instance that opened it, so several instances need no shared store. The locks themselves live in PostgreSQL and are shared by every instance.
+- `PostgresLockManager` hashes the key to the 64-bit integer the lock needs (`hashtextextended`). Two keys with the same hash only make one wait without need; they never let both in.
+- `DatabaseModule` is global and provides both, so every context shares the same store.
 
 Usage rules:
 
-- **The lock only protects whoever takes it.** Every path that modifies the aggregate must load it with a lock.
-- **A lock outside a transaction is useless**: it is released when the query finishes. Loading with a lock without a transaction in progress is an error.
+- **The lock only protects whoever takes it.** Every use case that modifies the aggregate must take it, with the same key.
+- **The lock lasts as long as the transaction**: all the work that needs it goes inside `withLock`. An advisory lock outside a transaction would have to be released by hand; that is why `withLock` always opens one, or joins the one in progress.
+- **Input is validated before the lock**: the value objects and entities built from the input are created before `withLock`, so invalid input never waits or blocks.
 - **Short transactions, with no calls to external services** (Stripe, email…) while the lock is held. First the transaction is committed and then the external service is called.
-- **Maximum wait time** (`lock_timeout`), so that a long wait returns an error instead of leaving the request hanging.
+- **Maximum wait time** (`lock_timeout`), so that a long wait returns an error instead of leaving the request hanging. Each transaction sets it with `SET LOCAL`, and it applies to advisory locks too (checked). For now the value is a provisional `5s`, and the error is not translated, so it answers 500 (see "Pending decisions").
+- **The concurrency test** (`reserve-court.use-case.int-spec.ts`) runs two simultaneous reservations of the same slot and checks that only one gets in. It delays the court read so that, without the lock, both read before either saves. Without the delay the first call can finish before the second one starts, and the test passes even without the lock (checked by removing it).
 
 ## Dates and times
 
@@ -264,6 +276,8 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.error.ts` | An expected error, extending `DomainError` (see "Errors") |
 | `.filter.ts` | Nest exception filter |
 | `.http-status.ts` | A context's HTTP contract: the status for each of its errors (see "Errors") |
+| `.manager.ts` | Transactions and locks: the ports in `shared/application`, the adapters in `src/database/` (see "Concurrency") |
+| `.lock-key.ts` | A context's lock keys, in `application/` (see "Concurrency") |
 | `.setup.ts` | Configuration applied to the Nest application at startup (`app.setup.ts`, with `configureApp`), shared by `main.ts` and the tests that start the application |
 | `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
 | `.int-spec.ts` | Integration test against the test database, next to the file it tests (see `docs/database.md`). `pnpm test:int` |
@@ -288,7 +302,7 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 
 Why:
 
-- **Use cases are not unit-tested with mocks.** They are thin, since the logic lives in the domain, so a mocked test would only check "calls `findByUuid`, then `save`": the implementation, not the behaviour, and it breaks with every refactor. Some things can only be tested against a real database, above all concurrency: two simultaneous reservations of the same slot, of which only one may succeed, which is what `FOR UPDATE` must guarantee.
+- **Use cases are not unit-tested with mocks.** They are thin, since the logic lives in the domain, so a mocked test would only check "calls `findByUuid`, then `save`": the implementation, not the behaviour, and it breaks with every refactor. Some things can only be tested against a real database, above all concurrency: two simultaneous reservations of the same slot, of which only one may succeed, which is what the lock must guarantee (see "Concurrency"). These tests get the use case from its module, compiled with the real `DatabaseModule` by `createTestModule()` (`test/integration/test-module.ts`), without starting the application: the `application` layer cannot import the adapters to build it by hand.
 - **In-memory fake repositories** (they implement the port instead of simulating calls) were ruled out: they are less fragile than mocks, but they have to be maintained and test neither persistence nor locks. With a test database available, they do not pay off.
 - **Repository and use case tests do not overlap.** Both reach the database, so the line is kept on purpose: the repository test checks that data is stored and read back correctly, the use case test checks the flow. For example, "a cancelled reservation is not loaded" belongs to the repository, and "reserving a court that does not exist fails" to the use case.
 - **One full e2e per endpoint** (`*.e2e-spec.ts`), from the request to the database, with a single happy path. It is the only test that catches wiring mistakes, such as a controller or use case missing from its module, which neither unit nor integration tests see.
@@ -303,7 +317,5 @@ Why:
 
 - Where read-only queries live.
 - Whether use cases implement a common interface.
-- How repositories share the use case's transaction (unit of work): a port in `application` with an adapter in `infrastructure`, probably with `AsyncLocalStorage`.
-- How the repository port expresses loading with a lock (for example, a separate `getForUpdate` method).
-- The value of `lock_timeout` and the domain error when it runs out.
+- The value of `lock_timeout` (provisionally `5s`) and the domain error when it runs out (PostgreSQL code `55P03`; today it answers 500).
 - Whether to keep their own types for identifiers (*branded types*) or just use `string`. Their own types prevent mixing ids, at the cost of some boilerplate; with `string`, that protection is left to care when writing the code.

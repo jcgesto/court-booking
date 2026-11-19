@@ -95,7 +95,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 | File | What it does |
 | --- | --- |
 | `src/database/database.config.ts` | Builds the connection from the `POSTGRES_*` variables. Used by Nest and `drizzle-kit` |
-| `src/database/database.module.ts` | `DrizzleModule.forRootAsync`: creates the `pg` pool on startup and closes it on shutdown |
+| `src/database/database.module.ts` | Global. `DrizzleModule.forRootAsync`: creates the `pg` pool on startup and closes it on shutdown. Also provides the transaction and lock adapters (`drizzle-transaction.manager.ts`, `postgres-lock.manager.ts`); see "Concurrency" in `docs/architecture.md` |
 | `src/database/schema.ts` | Exports all the tables (empty until the domain is modelled) |
 | `src/database/relations.ts` | Relations between tables: the main `defineRelations`, merged with each context's part |
 | `src/database/database.ts` | `Database` type, injected with `@InjectDrizzle()` |
@@ -152,14 +152,16 @@ customer: {
 `pnpm test:int` runs the `*.int-spec.ts` files (`vitest.config.int.ts`) and `pnpm test:e2e` the `*.e2e-spec.ts` files (`vitest.config.e2e.ts`), both against a real PostgreSQL. They need the container running and share the same database setup.
 
 - **A separate database**, `<POSTGRES_DB>_test`, in the same container as the development one, so tests never touch development data. No second container is needed. `loadTestEnvironment()` (`test/test-environment.ts`), called by both Vitest configs, loads `.env` and sets its name in `POSTGRES_TEST_DB`.
-- **The e2e tests start the whole application against the test database**: their config sets `POSTGRES_DB` to the test database in the workers, and variables already in the environment win over `.env`. Each e2e file calls `useTestApp()` (`test/e2e/test-app.ts`), which starts `AppModule` with `configureApp`, as `main.ts` does, and closes it at the end.
+- **Both configs set `POSTGRES_DB` to the test database in the workers**, and variables already in the environment win over `.env`. So whatever reads `POSTGRES_DB` (the real `DatabaseModule`) connects to the test database. `globalSetup` runs in the main process, outside the workers, and still uses the development database to drop and create the test one.
+- **Use case integration tests compile their modules, without starting the application**: `createTestModule()` (`test/integration/test-module.ts`) compiles the given modules with `ConfigModule` and the real `DatabaseModule`, with no HTTP server. Repository tests do not use it: they build the repository by hand with the connection from `useTestDatabase()`.
+- **The e2e tests start the whole application against the test database.** Each e2e file calls `useTestApp()` (`test/e2e/test-app.ts`), which starts `AppModule` with `configureApp`, as `main.ts` does, and closes it at the end.
 - **Once per run** (`test/integration/global-setup.ts`): the test database is dropped, created again and the Drizzle migrations are applied. Every run starts from the same schema, and the migrations themselves are tested.
 - **Before each test**, every application table is emptied with `TRUNCATE … CASCADE`. The table list is read from PostgreSQL, so new tables need no change. Drizzle's migrations journal is kept.
 - **Each test file calls `useTestDatabase()`** (`test/integration/test-database.ts`), which opens a connection pool for the file, registers the emptying before each test and closes the pool at the end. There is no hidden setup file: what a test file does is in the test file.
 - **Files run one at a time** (`fileParallelism: false`), since they share the database.
 - **Ruled out for now:**
   - One database per Vitest worker, created from a template database with `CREATE DATABASE … TEMPLATE`, to run files in parallel. It is worth it when the suite becomes slow; the tests would not change.
-  - Rolling back a transaction after each test: use cases open their own transaction with a row lock, and nesting them inside the test's complicates how the locks behave.
+  - Rolling back a transaction after each test: use cases open their own transaction with a lock, and nesting them inside the test's complicates how the locks behave.
 
 ## Pending before production
 

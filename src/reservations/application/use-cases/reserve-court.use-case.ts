@@ -7,6 +7,8 @@ import { Customer } from '../../domain/customer/customer.entity.js'
 import { Email } from '../../domain/customer/email.value-object.js'
 import { PhoneNumber } from '../../domain/customer/phone-number.value-object.js'
 import { ReservationDate } from '../../domain/shared/reservation-date.value-object.js'
+import { LockManager } from '../../../shared/application/lock.manager.js'
+import { courtLockKey } from '../reservations.lock-key.js'
 
 export interface ReserveCourtInput {
   courtUuid: CourtUuid
@@ -21,15 +23,12 @@ export interface ReserveCourtInput {
 
 @Injectable()
 export class ReserveCourtUseCase {
-  public constructor(private readonly courtRepository: CourtRepository) {}
+  public constructor(
+    private readonly courtRepository: CourtRepository,
+    private readonly locks: LockManager,
+  ) {}
 
   public async execute(input: ReserveCourtInput): Promise<void> {
-    const court = await this.courtRepository.findByUuid(input.courtUuid)
-
-    if (!court) {
-      throw new CourtNotFoundError()
-    }
-
     const { customer: inputCustomer } = input
 
     const customer = Customer.create(
@@ -45,8 +44,16 @@ export class ReserveCourtUseCase {
       ReservationDate.create(input.endTime),
     )
 
-    court.reserveCourt(reservation)
+    await this.locks.withLock(courtLockKey(input.courtUuid), async () => {
+      const court = await this.courtRepository.findByUuid(input.courtUuid)
 
-    await this.courtRepository.save(court)
+      if (!court) {
+        throw new CourtNotFoundError()
+      }
+
+      court.reserveCourt(reservation)
+
+      await this.courtRepository.save(court)
+    })
   }
 }
