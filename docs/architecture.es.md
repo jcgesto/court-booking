@@ -97,6 +97,44 @@ Patrón acordado para todo el dominio:
 - **Los identificadores tienen un tipo propio por entidad** (*branded type*: `type ClaimId = Id<'ClaimId'>`, un `string` marcado solo en el sistema de tipos), y los genera el dominio al crear la instancia, no la base de datos. Así el compilador impide intercambiar ids de entidades distintas. **Decisión provisional, a confirmar más adelante** (ver "Pendiente de decidir").
 - Pendiente: una regla de lint que impida llamar a `restore` fuera de `infrastructure/` (por probar con `no-restricted-properties` de oxlint).
 
+## Errores
+
+El dominio y la aplicación lanzan errores que dicen **qué ha pasado**, nunca cómo responder. Cada adaptador de entrada decide qué hacer con ellos: la API HTTP los convierte en un código de estado, mientras que un webhook o un job programado puede tratar el mismo error de otra forma.
+
+- **Todo error esperado extiende `DomainError`** (`src/shared/domain/domain.error.ts`), una clase de TypeScript puro con un `code` estable y legible por máquina (`COURT_NOT_FOUND`). El `code` no cambia una vez publicado; los clientes deciden según él, no según el mensaje.
+- **El dominio y la aplicación nunca lanzan las excepciones HTTP de Nest** (`NotFoundException`…). El dominio no podría importarlas de todas formas, y decidirían la respuesta HTTP para todos los que llaman, incluidos los que no son HTTP.
+- **Dónde viven:** junto a lo que los lanza, en ficheros `<nombre>.error.ts`. Los errores de dominio, en `domain/<agregado>/` (o `domain/shared/`); los que lanzan los casos de uso, como "no encontrado" o "ya existe", en `application/errors/`.
+- **Granularidad:**
+  - **Datos inválidos** (un objeto valor, o la coherencia entre los datos de una entidad): una clase por objeto valor o entidad, cuyo mensaje dice qué ha fallado (`InvalidReservationDateError`). Al cliente le basta con saber qué dato está mal.
+  - **Reglas de negocio y conflictos de estado:** una clase por regla (`ReservationOverlapError`), para que cada regla tenga su propio `code`.
+- **El mensaje llega al cliente.** Se escribe en inglés y nunca incluye datos personales (ver `.claude/rules/personal-data.md`); un identificador sí.
+- **Los fallos inesperados no son `DomainError`**: errores de configuración, bugs, una base de datos caída. Se quedan como `Error` y la API responde 500.
+
+### Traducción a HTTP
+
+- **Cada contexto declara su contrato HTTP** en una tabla en su `presentation/http/` (`reservations.http-status.ts`): clase de error → status. La tabla se consulta con `instanceof`, así que, si crece demasiado, una clase intermedia se puede mapear con una sola línea.
+- **`DomainErrorFilter`** (`src/shared/presentation/http/domain-error.filter.ts`) recibe las tablas de todos los contextos y se registra en `configureApp`, así que lo usan `main.ts`, los tests e2e y los tests de controller. Convierte un error mapeado en un `HttpException` con su status y su `code` como `errorCode`, y se lo pasa al filtro base de Nest, de modo que todas las respuestas de error tienen la misma forma, incluidos los 400 de Zod:
+
+  ```json
+  { "statusCode": 409, "message": "Reservation overlaps with an existing reservation.", "error": "Conflict", "errorCode": "RESERVATION_OVERLAP" }
+  ```
+
+- **Un `DomainError` que no está en la tabla** se pasa sin cambios al filtro de Nest: 500, y se registra.
+- **Los controllers no capturan errores.** Solo un adaptador de entrada que necesita otra respuesta captura los errores que le importan: por ejemplo, un webhook que confirma la recepción de un evento que nunca va a salir bien, para que el proveedor deje de reintentarlo.
+- **Criterio de status:**
+
+| Status | Cuándo |
+| --- | --- |
+| 400 | Datos inválidos: un objeto valor o la coherencia de los datos de una entidad |
+| 404 | Lo pedido no existe |
+| 409 | Choca con el estado actual o incumple una regla de negocio: ya existe, ya está cancelada, hueco ocupado, fuera del horario |
+
+### Limitación conocida: los datos guardados inválidos responden 400
+
+Al cargar de la base de datos se vuelve a validar (ver "Entidades y objetos valor"): los objetos valor se construyen con `create` en los mappers, y `restore` comprueba las invariantes. Si una fila guardada incumple una regla (porque la regla se endureció después de guardarla, o porque se editó a mano), la carga lanza el mismo `DomainError` que una entrada inválida, y el cliente recibe un **400 por un dato que es culpa nuestra**, cuando debería ser un 500 que se registra.
+
+Aceptado de momento. La solución que se ha considerado: el repositorio envuelve cualquier `DomainError` lanzado al mapear el agregado en un error que no es `DomainError` (por ejemplo `InconsistentStoredDataError`, con el original como `cause`), para que el filtro no lo mapee.
+
 ## Concurrencia
 
 Cuando dos peticiones modifican a la vez el mismo agregado, se usa **bloqueo pesimista**:
@@ -223,6 +261,9 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.relation.ts` | Relaciones de Drizzle del contexto (`defineRelationsPart`) |
 | `.module.ts`, `.controller.ts`, `.service.ts` | Piezas de Nest |
 | `.config.ts` | Lectura y validación de configuración |
+| `.error.ts` | Un error esperado, que extiende `DomainError` (ver "Errores") |
+| `.filter.ts` | Filtro de excepciones de Nest |
+| `.http-status.ts` | El contrato HTTP de un contexto: el status de cada uno de sus errores (ver "Errores") |
 | `.setup.ts` | Configuración que se aplica a la aplicación Nest al arrancar (`app.setup.ts`, con `configureApp`), compartida por `main.ts` y los tests que arrancan la aplicación |
 | `.spec.ts` | Test que no necesita nada externo (dominio, controllers con los casos de uso como mocks), junto al fichero que prueba. `pnpm test` |
 | `.int-spec.ts` | Test de integración contra la base de datos de test, junto al fichero que prueba (ver `docs/database.es.md`). `pnpm test:int` |
@@ -243,7 +284,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | **domain** | Todas las reglas de negocio: invariantes, transiciones de estado, validación de objetos valor, reglas del agregado | Unitario (`*.spec.ts`), sin mocks | Persistencia y orquestación |
 | **application** (casos de uso) | La orquestación: qué se carga, qué pasa cuando algo no existe o ya existe, qué se guarda, transacción y bloqueo | Integración (`*.int-spec.ts`) con repositorios reales | Las reglas del dominio: basta un caso feliz que demuestre que se aplican |
 | **infrastructure** (repositorios) | Lo propio de la persistencia: ida y vuelta de todos los campos, filtros de las consultas, upserts | Integración | La lógica de los casos de uso |
-| **presentation** (controllers) | El contrato HTTP: validación de la entrada (400), códigos de respuesta, traducción de errores de dominio y que se llama al caso de uso correcto | Test de controller (`*.spec.ts`) con Nest y supertest, con los casos de uso sustituidos por mocks (`useMocker` con `createMock` de `@golevelup/ts-vitest`) | Las reglas de negocio |
+| **presentation** (controllers) | El contrato HTTP: validación de la entrada (400), códigos de respuesta y que se llama al caso de uso correcto | Test de controller (`*.spec.ts`) con Nest y supertest, con los casos de uso sustituidos por mocks (`useMocker` con `createMock` de `@golevelup/ts-vitest`) | Las reglas de negocio |
 
 Por qué:
 
@@ -252,7 +293,9 @@ Por qué:
 - **Los tests del repositorio y del caso de uso no se solapan.** Los dos llegan a la base de datos, así que la frontera se respeta a propósito: el test del repositorio comprueba que los datos se guardan y se leen bien; el del caso de uso, el flujo. Por ejemplo, "una reserva cancelada no se carga" es del repositorio, y "reservar una pista que no existe falla", del caso de uso.
 - **Un e2e completo por endpoint** (`*.e2e-spec.ts`), de la petición a la base de datos, con un solo caso feliz. Es el único test que detecta errores de cableado, como un controller o un caso de uso que falta en su módulo, que ni los tests unitarios ni los de integración ven.
 - **Los tests de controller comprueban que la validación está conectada, no cada regla de validación**: un cuerpo válido y uno inválido por endpoint. Juntos demuestran que el pipe está activo, que el esquema está asociado y que un cuerpo inválido nunca llega al caso de uso. Un test por regla solo repetiría el esquema, se rompería cada vez que cambia un límite y no detectaría nada que no se vea leyendo el esquema. Un endpoint que valida parámetros de ruta (`@Param('…', { schema })`) lleva un test más, con un valor inválido en la URL: la URL se valida con un mecanismo distinto del esquema del cuerpo, así que los tests del cuerpo no demuestran que también se valide la entrada de la URL. Igual que con el cuerpo, basta un valor inválido, no un test por parámetro.
+- **La traducción de errores a HTTP se prueba una sola vez, en el test propio del filtro** (`domain-error.filter.spec.ts`), con errores y una tabla de prueba: un error mapeado responde su status con su `errorCode`, y uno sin mapear responde 500. Ni los tests de controller ni las tablas de los contextos (`*.http-status.ts`) la prueban error a error: solo repetirían la tabla, que se revisa leyéndola. Sin cubrir: que el filtro esté registrado en `configureApp`. Si esa línea desapareciera, los errores de dominio responderían 500 y ningún test lo detectaría.
 - **Sin tests propios para mappers ni esquemas de entrada.** Los mappers quedan cubiertos por las idas y vueltas del repositorio; una función de conversión con lógica delicada propia puede tener un test unitario. Los esquemas se prueban a través del endpoint (ver "Entidades y objetos valor").
+- **Un error esperado se comprueba por su clase, no por su mensaje**: `toThrow(ReservationOverlapError)`. La clase identifica la regla, y cambiar la redacción de un mensaje no rompe el test. La excepción es una clase con varios mensajes (una por objeto valor o entidad, ver "Errores"): ahí la clase no dice qué regla ha fallado, así que el test comprueba el mensaje.
 - **Mocks solo en las fronteras que el proyecto no controla**: Stripe, el email y el reloj. El reloj se controla con `vi.useFakeTimers`; los servicios externos, con adaptadores falsos detrás de sus puertos.
 - La forma resultante es una pirámide: una base ancha de tests de dominio, una franja media de integración y pocos e2e. Es consecuencia de tener casi toda la lógica en el dominio.
 

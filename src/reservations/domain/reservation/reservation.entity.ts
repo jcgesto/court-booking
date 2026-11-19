@@ -1,3 +1,7 @@
+import { CancelledReservationCannotBeCompletedError } from './cancelled-reservation-cannot-be-completed.error.js'
+import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
+import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
+import { InvalidReservationPeriodError } from './invalid-reservation-period.error.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
 import { Customer } from '../customer/customer.entity.js'
@@ -25,11 +29,15 @@ export class Reservation {
     endTime: ReservationDate,
   ): Reservation {
     if (Temporal.PlainDateTime.compare(startTime.value, endTime.value) >= 0) {
-      throw new Error('Start time must be before end time.')
+      throw new InvalidReservationPeriodError(
+        'Start time must be before end time.',
+      )
     }
 
     if (!startTime.value.toPlainDate().equals(endTime.value.toPlainDate())) {
-      throw new Error('Reservation must start and end on the same date.')
+      throw new InvalidReservationPeriodError(
+        'Reservation must start and end on the same date.',
+      )
     }
 
     return new Reservation(
@@ -53,11 +61,15 @@ export class Reservation {
     status: ReservationStatus,
   ): Reservation {
     if (Temporal.PlainDateTime.compare(startTime.value, endTime.value) >= 0) {
-      throw new Error('Start time must be before end time.')
+      throw new InvalidReservationPeriodError(
+        'Start time must be before end time.',
+      )
     }
 
     if (!startTime.value.toPlainDate().equals(endTime.value.toPlainDate())) {
-      throw new Error('Reservation must start and end on the same date.')
+      throw new InvalidReservationPeriodError(
+        'Reservation must start and end on the same date.',
+      )
     }
 
     return new Reservation(
@@ -81,11 +93,11 @@ export class Reservation {
 
   cancel(): void {
     if (this.status === ReservationStatus.CANCELLED) {
-      throw new Error('Reservation is already cancelled.')
+      throw new ReservationAlreadyCancelledError()
     }
 
     if (this.status === ReservationStatus.COMPLETED) {
-      throw new Error('Reservation is already completed.')
+      throw new ReservationAlreadyCompletedError()
     }
 
     this._status = ReservationStatus.CANCELLED
@@ -93,7 +105,7 @@ export class Reservation {
 
   complete(): void {
     if (this.status === ReservationStatus.CANCELLED) {
-      throw new Error("Cancelled reservation can't be completed.")
+      throw new CancelledReservationCannotBeCompletedError()
     }
 
     if (this.status === ReservationStatus.COMPLETED) {

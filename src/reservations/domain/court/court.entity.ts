@@ -1,3 +1,6 @@
+import { ReservationOverlapError } from './reservation-overlap.error.js'
+import { ReservationOutsideOperatingHoursError } from './reservation-outside-operating-hours.error.js'
+import { OverlappingOperatingIntervalsError } from './overlapping-operating-intervals.error.js'
 import { CourtOperatingInterval } from './court-operating-interval.value-object.js'
 import { Sport } from './sport.enum.js'
 import { CourtUuid } from './court-uuid.type.js'
@@ -56,7 +59,7 @@ export class Court {
           interval1.start < interval2.end &&
           interval2.start < interval1.end
         ) {
-          throw new Error('Operating intervals cannot overlap.')
+          throw new OverlappingOperatingIntervalsError()
         }
       }
     }
@@ -94,7 +97,7 @@ export class Court {
     )
 
     if (!isWithinOperatingIntervals) {
-      throw new Error('Reservation is outside operating intervals.')
+      throw new ReservationOutsideOperatingHoursError()
     }
   }
 
@@ -108,7 +111,7 @@ export class Court {
         Temporal.PlainDateTime.compare(active.startTime.value, endTime.value) <
           0
       ) {
-        throw new Error('Reservation overlaps with an existing reservation.')
+        throw new ReservationOverlapError()
       }
     }
   }

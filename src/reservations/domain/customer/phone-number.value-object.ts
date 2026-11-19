@@ -1,3 +1,4 @@
+import { InvalidPhoneNumberError } from './invalid-phone-number.error.js'
 import { ValueObject } from '../../../shared/domain/value-object.js'
 
 const PHONE_NUMBER_REGEX = /^\+?\d{7,15}$/
@@ -11,7 +12,7 @@ export class PhoneNumber extends ValueObject {
     const formattedPhoneNumber = PhoneNumber.format(phoneNumber)
 
     if (!PHONE_NUMBER_REGEX.test(formattedPhoneNumber)) {
-      throw new Error('Invalid phone number format.')
+      throw new InvalidPhoneNumberError()
     }
 
     return new PhoneNumber(formattedPhoneNumber)

@@ -1,3 +1,4 @@
+import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 import { Injectable } from '@nestjs/common'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { CourtUuid } from '../../domain/court/court-uuid.type.js'
@@ -26,7 +27,7 @@ export class ReserveCourtUseCase {
     const court = await this.courtRepository.findByUuid(input.courtUuid)
 
     if (!court) {
-      throw new Error('Court not found.')
+      throw new CourtNotFoundError()
     }
 
     const { customer: inputCustomer } = input

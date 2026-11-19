@@ -1,3 +1,4 @@
+import { InvalidOperatingIntervalError } from './invalid-operating-interval.error.js'
 import { ValueObject } from '../../../shared/domain/value-object.js'
 import { VALID_TIME_REGEX } from '../shared/valid-time.regex.js'
 import { Weekday } from './week-day.enum.js'
@@ -17,11 +18,15 @@ export class CourtOperatingInterval extends ValueObject {
     end: string,
   ): CourtOperatingInterval {
     if (!VALID_TIME_REGEX.test(start) || !VALID_TIME_REGEX.test(end)) {
-      throw new Error('Operating hours must be on the hour or half-hour.')
+      throw new InvalidOperatingIntervalError(
+        'Operating hours must be on the hour or half-hour.',
+      )
     }
 
     if (start >= end) {
-      throw new Error('Operating hours start time must be before end time.')
+      throw new InvalidOperatingIntervalError(
+        'Operating hours start time must be before end time.',
+      )
     }
 
     return new CourtOperatingInterval(weekDay, start, end)

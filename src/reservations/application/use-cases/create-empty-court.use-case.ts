@@ -1,3 +1,4 @@
+import { CourtNameAlreadyTakenError } from '../errors/court-name-already-taken.error.js'
 import { Injectable } from '@nestjs/common'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { Court } from '../../domain/court/court.entity.js'
@@ -21,7 +22,7 @@ export class CreateEmptyCourtUseCase {
     )
 
     if (nameIsAlreadyTaken) {
-      throw new Error('Court name is already taken.')
+      throw new CourtNameAlreadyTakenError()
     }
 
     const courtOperatingIntervals = input.operatingIntervals.map((interval) =>

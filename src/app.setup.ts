@@ -2,6 +2,9 @@ import {
   type INestApplication,
   StandardSchemaValidationPipe,
 } from '@nestjs/common'
+import { HttpAdapterHost } from '@nestjs/core'
+import { reservationsHttpStatus } from './reservations/presentation/http/reservations.http-status.js'
+import { DomainErrorFilter } from './shared/presentation/http/domain-error.filter.js'
 
 /**
  * Configuration applied to the Nest application at startup. main.ts and the
@@ -10,4 +13,9 @@ import {
  */
 export function configureApp(app: INestApplication): void {
   app.useGlobalPipes(new StandardSchemaValidationPipe({}))
+
+  const { httpAdapter } = app.get(HttpAdapterHost)
+  app.useGlobalFilters(
+    new DomainErrorFilter(httpAdapter, [...reservationsHttpStatus]),
+  )
 }

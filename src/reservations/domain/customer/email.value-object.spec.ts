@@ -1,3 +1,4 @@
+import { InvalidEmailError } from './invalid-email.error.js'
 import { faker } from '@faker-js/faker'
 import { Email } from './email.value-object.js'
 
@@ -38,7 +39,7 @@ describe('Email', () => {
       ['has two @', 'jane@doe@example.com'],
       ['has whitespace inside', 'jane doe@example.com'],
     ])('should reject an address that %s', (_case, address) => {
-      expect(() => Email.create(address)).toThrow('Invalid email format.')
+      expect(() => Email.create(address)).toThrow(InvalidEmailError)
     })
   })
 })

@@ -1,3 +1,6 @@
+import { CancelledReservationCannotBeCompletedError } from './cancelled-reservation-cannot-be-completed.error.js'
+import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
+import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
 import { faker } from '@faker-js/faker'
 import {
   EXPIRATION_TIME_IN_MINUTES,
@@ -171,7 +174,7 @@ describe('Reservation', () => {
       })
 
       expect(() => reservation.cancel()).toThrow(
-        'Reservation is already cancelled.',
+        ReservationAlreadyCancelledError,
       )
     })
 
@@ -181,7 +184,7 @@ describe('Reservation', () => {
       })
 
       expect(() => reservation.cancel()).toThrow(
-        'Reservation is already completed.',
+        ReservationAlreadyCompletedError,
       )
       expect(reservation.status).toBe(ReservationStatus.COMPLETED)
     })
@@ -215,7 +218,7 @@ describe('Reservation', () => {
       })
 
       expect(() => reservation.complete()).toThrow(
-        "Cancelled reservation can't be completed.",
+        CancelledReservationCannotBeCompletedError,
       )
       expect(reservation.status).toBe(ReservationStatus.CANCELLED)
     })

@@ -1,3 +1,6 @@
+import { ReservationOverlapError } from './reservation-overlap.error.js'
+import { ReservationOutsideOperatingHoursError } from './reservation-outside-operating-hours.error.js'
+import { OverlappingOperatingIntervalsError } from './overlapping-operating-intervals.error.js'
 import { faker } from '@faker-js/faker'
 import { Court } from './court.entity.js'
 import { CourtUuid } from './court-uuid.type.js'
@@ -70,7 +73,7 @@ describe('Court', () => {
               }),
             ],
           }),
-        ).toThrow('Operating intervals cannot overlap.')
+        ).toThrow(OverlappingOperatingIntervalsError)
       },
     )
 
@@ -157,7 +160,7 @@ describe('Court', () => {
           ],
           [],
         ),
-      ).toThrow('Operating intervals cannot overlap.')
+      ).toThrow(OverlappingOperatingIntervalsError)
     })
   })
 
@@ -230,7 +233,7 @@ describe('Court', () => {
             end,
           }),
         ),
-      ).toThrow('Reservation is outside operating intervals.')
+      ).toThrow(ReservationOutsideOperatingHoursError)
       expect(court.activeAndPendingReservations).toEqual([])
     })
 
@@ -254,7 +257,7 @@ describe('Court', () => {
             end: '11:00',
           }),
         ),
-      ).toThrow('Reservation is outside operating intervals.')
+      ).toThrow(ReservationOutsideOperatingHoursError)
     })
 
     it('should use the hours of the reservation weekday', () => {
@@ -282,7 +285,7 @@ describe('Court', () => {
             end: '11:00',
           }),
         ),
-      ).toThrow('Reservation is outside operating intervals.')
+      ).toThrow(ReservationOutsideOperatingHoursError)
     })
 
     it.each([
@@ -319,7 +322,7 @@ describe('Court', () => {
               end,
             }),
           ),
-        ).toThrow('Reservation overlaps with an existing reservation.')
+        ).toThrow(ReservationOverlapError)
         expect(court.activeAndPendingReservations).toEqual([existing])
       },
     )

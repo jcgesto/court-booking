@@ -1,3 +1,4 @@
+import { InvalidEmailError } from './invalid-email.error.js'
 import { ValueObject } from '../../../shared/domain/value-object.js'
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -11,7 +12,7 @@ export class Email extends ValueObject {
     const formattedEmail = email.trim().toLowerCase()
 
     if (!EMAIL_REGEX.test(formattedEmail)) {
-      throw new Error('Invalid email format.')
+      throw new InvalidEmailError()
     }
 
     return new Email(formattedEmail)

@@ -1,3 +1,4 @@
+import { InvalidPhoneNumberError } from './invalid-phone-number.error.js'
 import { faker } from '@faker-js/faker'
 import { PhoneNumber } from './phone-number.value-object.js'
 
@@ -56,9 +57,7 @@ describe('PhoneNumber', () => {
       ['has letters', `${digits(5)}abc`],
       ['has a + that is not at the start', `${digits(4)}+${digits(5)}`],
     ])('should reject a phone number that %s', (_case, number) => {
-      expect(() => PhoneNumber.create(number)).toThrow(
-        'Invalid phone number format.',
-      )
+      expect(() => PhoneNumber.create(number)).toThrow(InvalidPhoneNumberError)
     })
   })
 })

@@ -1,3 +1,4 @@
+import { InvalidReservationDateError } from './invalid-reservation-date.error.js'
 import { ValueObject } from '../../../shared/domain/value-object.js'
 
 /**
@@ -16,7 +17,9 @@ export class ReservationDate extends ValueObject {
 
   static create(value: string): ReservationDate {
     if (!RESERVATION_DATE_FORMAT_REGEX.test(value)) {
-      throw new Error('Reservation dates must use the format YYYY-MM-DDTHH:mm.')
+      throw new InvalidReservationDateError(
+        'Reservation dates must use the format YYYY-MM-DDTHH:mm.',
+      )
     }
 
     let dateTime: Temporal.PlainDateTime
@@ -24,13 +27,18 @@ export class ReservationDate extends ValueObject {
       dateTime = Temporal.PlainDateTime.from(value)
     } catch (error) {
       if (error instanceof RangeError) {
-        throw new Error('Reservation date does not exist.', { cause: error })
+        throw new InvalidReservationDateError(
+          'Reservation date does not exist.',
+          { cause: error },
+        )
       }
       throw error
     }
 
     if (dateTime.minute !== 0 && dateTime.minute !== 30) {
-      throw new Error('Reservation times must be on the hour or half-hour.')
+      throw new InvalidReservationDateError(
+        'Reservation times must be on the hour or half-hour.',
+      )
     }
 
     return new ReservationDate(dateTime)

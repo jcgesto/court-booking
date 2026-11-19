@@ -97,6 +97,44 @@ Pattern agreed for the whole domain:
 - **Identifiers have their own type per entity** (*branded type*: `type ClaimId = Id<'ClaimId'>`, a `string` branded only in the type system), and the domain generates them when creating the instance, not the database. This way the compiler prevents swapping ids of different entities. **Provisional decision, to be confirmed later** (see "Pending decisions").
 - Pending: a lint rule that prevents calling `restore` outside `infrastructure/` (to try with oxlint's `no-restricted-properties`).
 
+## Errors
+
+The domain and the application throw errors that say **what happened**, never how to answer it. Each inbound adapter decides what to do with them: the HTTP API turns them into a status code, while a webhook or a scheduled job may handle the same error differently.
+
+- **Every expected error extends `DomainError`** (`src/shared/domain/domain.error.ts`), a plain TypeScript class with a stable, machine-readable `code` (`COURT_NOT_FOUND`). The `code` never changes once published; clients branch on it, not on the message.
+- **The domain and the application never throw Nest's HTTP exceptions** (`NotFoundException`…). The domain could not import them anyway, and they would decide the HTTP answer for every caller, including those that are not HTTP.
+- **Where they live:** next to what throws them, in `<name>.error.ts` files. Domain errors in `domain/<aggregate>/` (or `domain/shared/`); errors raised by use cases, such as "not found" or "already exists", in `application/errors/`.
+- **Granularity:**
+  - **Invalid data** (a value object, or the consistency between an entity's data): one class per value object or entity, whose message says what failed (`InvalidReservationDateError`). The client only needs to know which data is wrong.
+  - **Business rules and state conflicts:** one class per rule (`ReservationOverlapError`), so each rule has its own `code`.
+- **The message reaches the client.** It is written in English and never includes personal data (see `.claude/rules/personal-data.md`); an identifier is fine.
+- **Unexpected failures are not `DomainError`s**: configuration errors, bugs, a database that is down. They stay as `Error` and the API answers 500.
+
+### Translation to HTTP
+
+- **Each context declares its HTTP contract** in a table in its `presentation/http/` (`reservations.http-status.ts`): error class → status. The table is looked up with `instanceof`, so an intermediate class can be mapped with a single line if it grows too much.
+- **`DomainErrorFilter`** (`src/shared/presentation/http/domain-error.filter.ts`) receives the tables of all contexts and is registered in `configureApp`, so `main.ts`, the e2e tests and the controller tests all use it. It turns a mapped error into an `HttpException` with its status and its `code` as `errorCode`, and hands it to Nest's base filter, so every error response has the same shape, Zod's 400s included:
+
+  ```json
+  { "statusCode": 409, "message": "Reservation overlaps with an existing reservation.", "error": "Conflict", "errorCode": "RESERVATION_OVERLAP" }
+  ```
+
+- **A `DomainError` missing from the table** is handed to Nest's filter unchanged: 500, and it is logged.
+- **Controllers do not catch errors.** Only an inbound adapter that needs a different answer catches the errors it cares about: for example, a webhook that acknowledges an event that will never succeed, so the provider stops retrying.
+- **Status criteria:**
+
+| Status | When |
+| --- | --- |
+| 400 | Invalid data: a value object or the consistency of an entity's data |
+| 404 | What was asked for does not exist |
+| 409 | It conflicts with the current state or breaks a business rule: already exists, already cancelled, slot taken, outside operating hours |
+
+### Known limitation: invalid stored data answers 400
+
+Loading from the database validates again (see "Entities and value objects"): value objects are built with `create` in the mappers, and `restore` checks the invariants. If a stored row breaks a rule (because the rule became stricter after it was saved, or the row was edited by hand), the load throws the same `DomainError` as invalid input, and the client receives a **400 for data that is our fault**, when it should be a 500 that gets logged.
+
+Accepted for now. The fix considered: the repository wraps any `DomainError` thrown while mapping the aggregate into an error that is not a `DomainError` (for example `InconsistentStoredDataError`, with the original as `cause`), so the filter does not map it.
+
 ## Concurrency
 
 When two requests modify the same aggregate at the same time, **pessimistic locking** is used:
@@ -223,6 +261,9 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.relation.ts` | The context's Drizzle relations (`defineRelationsPart`) |
 | `.module.ts`, `.controller.ts`, `.service.ts` | Nest pieces |
 | `.config.ts` | Reading and validating configuration |
+| `.error.ts` | An expected error, extending `DomainError` (see "Errors") |
+| `.filter.ts` | Nest exception filter |
+| `.http-status.ts` | A context's HTTP contract: the status for each of its errors (see "Errors") |
 | `.setup.ts` | Configuration applied to the Nest application at startup (`app.setup.ts`, with `configureApp`), shared by `main.ts` and the tests that start the application |
 | `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
 | `.int-spec.ts` | Integration test against the test database, next to the file it tests (see `docs/database.md`). `pnpm test:int` |
@@ -243,7 +284,7 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | **domain** | Every business rule: invariants, state transitions, value object validation, aggregate rules | Unit (`*.spec.ts`), no mocks | Persistence and orchestration |
 | **application** (use cases) | Orchestration: what is loaded, what happens when something does not exist or already exists, what is saved, transaction and lock | Integration (`*.int-spec.ts`) with real repositories | Domain rules: one happy path showing they apply is enough |
 | **infrastructure** (repositories) | What is specific to persistence: round trip of every field, query filters, upserts | Integration | Use case logic |
-| **presentation** (controllers) | The HTTP contract: input validation (400), response codes, mapping of domain errors, and that the right use case is called | Controller test (`*.spec.ts`) with Nest and supertest, with the use cases replaced by mocks (`useMocker` with `createMock` from `@golevelup/ts-vitest`) | Business rules |
+| **presentation** (controllers) | The HTTP contract: input validation (400), response codes and that the right use case is called | Controller test (`*.spec.ts`) with Nest and supertest, with the use cases replaced by mocks (`useMocker` with `createMock` from `@golevelup/ts-vitest`) | Business rules |
 
 Why:
 
@@ -252,7 +293,9 @@ Why:
 - **Repository and use case tests do not overlap.** Both reach the database, so the line is kept on purpose: the repository test checks that data is stored and read back correctly, the use case test checks the flow. For example, "a cancelled reservation is not loaded" belongs to the repository, and "reserving a court that does not exist fails" to the use case.
 - **One full e2e per endpoint** (`*.e2e-spec.ts`), from the request to the database, with a single happy path. It is the only test that catches wiring mistakes, such as a controller or use case missing from its module, which neither unit nor integration tests see.
 - **Controller tests check that validation is wired, not each validation rule**: one valid body and one invalid body per endpoint. Together they prove that the pipe is active, that the schema is attached and that an invalid body never reaches the use case. A test per rule would only restate the schema, break whenever a limit changes and catch nothing that reading the schema does not. An endpoint that validates route parameters (`@Param('…', { schema })`) gets one more test, with an invalid value in the URL: the URL is validated by a mechanism separate from the body schema, so the body tests do not prove that URL input is validated too. As with the body, one invalid value is enough, not one test per parameter.
+- **The translation of errors to HTTP is tested once, in the filter's own test** (`domain-error.filter.spec.ts`), with test errors and a test table: a mapped error answers its status with its `errorCode`, and an unmapped one answers 500. Neither the controller tests nor the contexts' tables (`*.http-status.ts`) test it error by error: that would only restate the table, which is reviewed by reading it. Not covered: that the filter is registered in `configureApp`. If that line went missing, domain errors would answer 500 and no test would notice.
 - **No dedicated tests for mappers or input schemas.** Mappers are covered by the repository round trips; a mapping function with delicate logic of its own may get a unit test. Schemas are tested through the endpoint (see "Entities and value objects").
+- **An expected error is checked by its class, not its message**: `toThrow(ReservationOverlapError)`. The class identifies the rule, and rewording a message does not break the test. The exception is a class with several messages (one per value object or entity, see "Errors"): there the class does not say which rule failed, so the test checks the message.
 - **Mocks only at the boundaries the project does not control**: Stripe, email and the clock. The clock is controlled with `vi.useFakeTimers`; external services, with fake adapters behind their ports.
 - The resulting shape is a pyramid: a wide base of domain tests, a middle band of integration tests and few e2e tests. It follows from keeping almost all the logic in the domain.
 
