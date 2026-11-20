@@ -43,11 +43,17 @@ describe('ReservationRange', () => {
   })
 
   describe('when counting its slots', () => {
-    // Placeholder until getReservationSlots is implemented: it returns 5 for any range.
-    it('should return 5', () => {
-      const range = getReservationRange({ start: '10:00', end: '11:00' })
+    it.each([
+      ['half an hour', '10:00', '10:30', 1],
+      // Mixes hours and minutes, so it fails if only one of them is counted.
+      ['an hour and a half', '10:00', '11:30', 3],
+    ])(
+      'should count the slots of a range lasting %s',
+      (_case, start, end, slots) => {
+        const range = getReservationRange({ start, end })
 
-      expect(range.getReservationSlots()).toBe(5)
-    })
+        expect(range.getReservationSlots()).toBe(slots)
+      },
+    )
   })
 })
