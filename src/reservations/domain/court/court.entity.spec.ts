@@ -8,7 +8,9 @@ import { Sport } from './sport.enum.js'
 import { Weekday } from './week-day.enum.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
+import { getCustomer } from '../../testing/customer.fixtures.js'
 import { getReservation } from '../../testing/reservation.fixtures.js'
+import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
 
 // Fixed dates so the weekday is known.
 const MONDAY = '2026-11-16'
@@ -20,6 +22,7 @@ describe('Court', () => {
     it('should create a court with no reservations', () => {
       const name = faker.location.street()
       const sport = faker.helpers.enumValue(Sport)
+      const costPerSlot = faker.number.int({ min: 1, max: 5000 })
       const operatingIntervals = [
         getOperatingInterval({
           weekDay: Weekday.MONDAY,
@@ -28,11 +31,12 @@ describe('Court', () => {
         }),
       ]
 
-      const court = Court.create(name, sport, operatingIntervals)
+      const court = Court.create(name, sport, costPerSlot, operatingIntervals)
 
       expect(court.uuid).toBeDefined()
       expect(court.name).toBe(name)
       expect(court.sport).toBe(sport)
+      expect(court.costPerSlot).toBe(costPerSlot)
       expect(court.operatingIntervals).toEqual(operatingIntervals)
       expect(court.activeAndPendingReservations).toEqual([])
     })
@@ -117,8 +121,9 @@ describe('Court', () => {
   })
 
   describe('when restoring a court', () => {
-    it('should keep the stored uuid and reservations', () => {
+    it('should keep the stored uuid, cost per slot and reservations', () => {
       const uuid = newUuid<CourtUuid>()
+      const costPerSlot = faker.number.int({ min: 1, max: 5000 })
       const operatingIntervals = [
         getOperatingInterval({
           weekDay: Weekday.MONDAY,
@@ -132,11 +137,13 @@ describe('Court', () => {
         uuid,
         faker.location.street(),
         faker.helpers.enumValue(Sport),
+        costPerSlot,
         operatingIntervals,
         reservations,
       )
 
       expect(court.uuid).toBe(uuid)
+      expect(court.costPerSlot).toBe(costPerSlot)
       expect(court.activeAndPendingReservations).toEqual(reservations)
     })
 
@@ -146,6 +153,7 @@ describe('Court', () => {
           newUuid<CourtUuid>(),
           faker.location.street(),
           faker.helpers.enumValue(Sport),
+          faker.number.int({ min: 1, max: 5000 }),
           [
             getOperatingInterval({
               weekDay: Weekday.MONDAY,
@@ -165,8 +173,8 @@ describe('Court', () => {
   })
 
   describe('when reserving a court', () => {
-    it('should add a reservation that fits an interval of its weekday', () => {
-      const court = getCourt({
+    const getMondayCourt = (): Court =>
+      getCourt({
         operatingIntervals: [
           getOperatingInterval({
             weekDay: Weekday.MONDAY,
@@ -175,38 +183,51 @@ describe('Court', () => {
           }),
         ],
       })
-      const reservation = getReservation({
-        courtUuid: court.uuid,
+
+    it('should add a reservation that fits an interval of its weekday', () => {
+      const court = getMondayCourt()
+      const customer = getCustomer()
+      const range = getReservationRange({
         day: MONDAY,
         start: '10:00',
         end: '11:30',
       })
 
-      court.reserveCourt(reservation)
+      court.reserveCourt(customer, range)
 
-      expect(court.activeAndPendingReservations).toEqual([reservation])
+      expect(court.activeAndPendingReservations).toHaveLength(1)
+      const [reservation] = court.activeAndPendingReservations
+      expect(reservation.courtUuid).toBe(court.uuid)
+      expect(reservation.customer).toBe(customer)
+      expect(reservation.startTime).toBe(range.start)
+      expect(reservation.endTime).toBe(range.end)
+    })
+
+    it('should charge the reservation with the cost per slot of the court', () => {
+      const court = getMondayCourt()
+      const range = getReservationRange({
+        day: MONDAY,
+        start: '10:00',
+        end: '11:30',
+      })
+
+      court.reserveCourt(getCustomer(), range)
+
+      const [reservation] = court.activeAndPendingReservations
+      expect(reservation.payment.amount).toBe(
+        range.getReservationSlots() * court.costPerSlot,
+      )
     })
 
     it('should accept a reservation that matches the interval exactly', () => {
-      const court = getCourt({
-        operatingIntervals: [
-          getOperatingInterval({
-            weekDay: Weekday.MONDAY,
-            start: '09:00',
-            end: '21:00',
-          }),
-        ],
-      })
-      const reservation = getReservation({
-        courtUuid: court.uuid,
-        day: MONDAY,
-        start: '09:00',
-        end: '21:00',
-      })
+      const court = getMondayCourt()
 
-      court.reserveCourt(reservation)
+      court.reserveCourt(
+        getCustomer(),
+        getReservationRange({ day: MONDAY, start: '09:00', end: '21:00' }),
+      )
 
-      expect(court.activeAndPendingReservations).toEqual([reservation])
+      expect(court.activeAndPendingReservations).toHaveLength(1)
     })
 
     it.each([
@@ -214,48 +235,24 @@ describe('Court', () => {
       ['ends after closing', '20:00', '22:00'],
       ['is entirely outside the hours', '22:00', '23:00'],
     ])('should reject a reservation that %s', (_case, start, end) => {
-      const court = getCourt({
-        operatingIntervals: [
-          getOperatingInterval({
-            weekDay: Weekday.MONDAY,
-            start: '09:00',
-            end: '21:00',
-          }),
-        ],
-      })
+      const court = getMondayCourt()
 
       expect(() =>
         court.reserveCourt(
-          getReservation({
-            courtUuid: court.uuid,
-            day: MONDAY,
-            start,
-            end,
-          }),
+          getCustomer(),
+          getReservationRange({ day: MONDAY, start, end }),
         ),
       ).toThrow(ReservationOutsideOperatingHoursError)
       expect(court.activeAndPendingReservations).toEqual([])
     })
 
     it('should reject a reservation on a weekday the court is closed', () => {
-      const court = getCourt({
-        operatingIntervals: [
-          getOperatingInterval({
-            weekDay: Weekday.MONDAY,
-            start: '09:00',
-            end: '21:00',
-          }),
-        ],
-      })
+      const court = getMondayCourt()
 
       expect(() =>
         court.reserveCourt(
-          getReservation({
-            courtUuid: court.uuid,
-            day: TUESDAY,
-            start: '10:00',
-            end: '11:00',
-          }),
+          getCustomer(),
+          getReservationRange({ day: TUESDAY, start: '10:00', end: '11:00' }),
         ),
       ).toThrow(ReservationOutsideOperatingHoursError)
     })
@@ -278,12 +275,8 @@ describe('Court', () => {
 
       expect(() =>
         court.reserveCourt(
-          getReservation({
-            courtUuid: court.uuid,
-            day: TUESDAY,
-            start: '10:00',
-            end: '11:00',
-          }),
+          getCustomer(),
+          getReservationRange({ day: TUESDAY, start: '10:00', end: '11:00' }),
         ),
       ).toThrow(ReservationOutsideOperatingHoursError)
     })
@@ -296,31 +289,17 @@ describe('Court', () => {
     ])(
       'should reject a reservation that %s of an existing one',
       (_case, start, end) => {
-        const court = getCourt({
-          operatingIntervals: [
-            getOperatingInterval({
-              weekDay: Weekday.MONDAY,
-              start: '09:00',
-              end: '21:00',
-            }),
-          ],
-        })
-        const existing = getReservation({
-          courtUuid: court.uuid,
-          day: MONDAY,
-          start: '10:00',
-          end: '11:00',
-        })
-        court.reserveCourt(existing)
+        const court = getMondayCourt()
+        court.reserveCourt(
+          getCustomer(),
+          getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
+        )
+        const [existing] = court.activeAndPendingReservations
 
         expect(() =>
           court.reserveCourt(
-            getReservation({
-              courtUuid: court.uuid,
-              day: MONDAY,
-              start,
-              end,
-            }),
+            getCustomer(),
+            getReservationRange({ day: MONDAY, start, end }),
           ),
         ).toThrow(ReservationOverlapError)
         expect(court.activeAndPendingReservations).toEqual([existing])
@@ -333,31 +312,15 @@ describe('Court', () => {
     ])(
       'should accept a reservation that ends or starts %s an existing one',
       (_case, start, end) => {
-        const court = getCourt({
-          operatingIntervals: [
-            getOperatingInterval({
-              weekDay: Weekday.MONDAY,
-              start: '09:00',
-              end: '21:00',
-            }),
-          ],
-        })
+        const court = getMondayCourt()
         court.reserveCourt(
-          getReservation({
-            courtUuid: court.uuid,
-            day: MONDAY,
-            start: '10:00',
-            end: '11:00',
-          }),
+          getCustomer(),
+          getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
         )
 
         court.reserveCourt(
-          getReservation({
-            courtUuid: court.uuid,
-            day: MONDAY,
-            start,
-            end,
-          }),
+          getCustomer(),
+          getReservationRange({ day: MONDAY, start, end }),
         )
 
         expect(court.activeAndPendingReservations).toHaveLength(2)
@@ -365,31 +328,15 @@ describe('Court', () => {
     )
 
     it('should accept the same hours on a different date', () => {
-      const court = getCourt({
-        operatingIntervals: [
-          getOperatingInterval({
-            weekDay: Weekday.MONDAY,
-            start: '09:00',
-            end: '21:00',
-          }),
-        ],
-      })
+      const court = getMondayCourt()
       court.reserveCourt(
-        getReservation({
-          courtUuid: court.uuid,
-          day: MONDAY,
-          start: '10:00',
-          end: '11:00',
-        }),
+        getCustomer(),
+        getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
       )
 
       court.reserveCourt(
-        getReservation({
-          courtUuid: court.uuid,
-          day: NEXT_MONDAY,
-          start: '10:00',
-          end: '11:00',
-        }),
+        getCustomer(),
+        getReservationRange({ day: NEXT_MONDAY, start: '10:00', end: '11:00' }),
       )
 
       expect(court.activeAndPendingReservations).toHaveLength(2)

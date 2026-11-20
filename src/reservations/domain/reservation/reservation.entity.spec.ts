@@ -15,7 +15,13 @@ import {
   getReservationDate,
   getRandomDay,
 } from '../../testing/reservation-date.fixtures.js'
-import { getReservationWithStatus } from '../../testing/reservation.fixtures.js'
+import {
+  getReservation,
+  getReservationWithStatus,
+} from '../../testing/reservation.fixtures.js'
+import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
+import { getPayment } from '../../testing/payment.fixtures.js'
+import { PaymentStatus } from '../payment/payment-status.enum.js'
 
 describe('Reservation', () => {
   describe('when creating a reservation', () => {
@@ -26,36 +32,45 @@ describe('Reservation', () => {
     it('should create a reservation', () => {
       const courtUuid = newUuid<CourtUuid>()
       const customer = getCustomer()
-      const day = getRandomDay()
-      const startTime = getReservationDate({ day, time: '10:00' })
-      const endTime = getReservationDate({ day, time: '11:30' })
+      const range = getReservationRange({ start: '10:00', end: '11:30' })
 
       const reservation = Reservation.create(
         courtUuid,
         customer,
-        startTime,
-        endTime,
+        range,
+        faker.number.int({ min: 1, max: 5000 }),
       )
 
       expect(reservation.uuid).toBeDefined()
       expect(reservation.courtUuid).toBe(courtUuid)
       expect(reservation.customer).toBe(customer)
-      expect(reservation.startTime).toBe(startTime)
-      expect(reservation.endTime).toBe(endTime)
+      expect(reservation.startTime).toBe(range.start)
+      expect(reservation.endTime).toBe(range.end)
       expect(reservation.status).toBe(ReservationStatus.PENDING)
+    })
+
+    it('should request a payment for the cost of its slots', () => {
+      const range = getReservationRange({ start: '10:00', end: '11:30' })
+      const costPerSlot = faker.number.int({ min: 1, max: 5000 })
+
+      const reservation = Reservation.create(
+        newUuid<CourtUuid>(),
+        getCustomer(),
+        range,
+        costPerSlot,
+      )
+
+      expect(reservation.payment.amount).toBe(
+        range.getReservationSlots() * costPerSlot,
+      )
+      expect(reservation.payment.status).toBe(PaymentStatus.REQUESTED)
     })
 
     it(`should expire ${EXPIRATION_TIME_IN_MINUTES} minutes after being created`, () => {
       const now = faker.date.recent()
       vi.useFakeTimers({ now })
-      const day = getRandomDay()
 
-      const reservation = Reservation.create(
-        newUuid<CourtUuid>(),
-        getCustomer(),
-        getReservationDate({ day, time: '10:00' }),
-        getReservationDate({ day, time: '11:00' }),
-      )
+      const reservation = getReservation({ start: '10:00', end: '11:00' })
 
       expect(reservation.expiresAt).toEqual(
         new Date(now.getTime() + EXPIRATION_TIME_IN_MINUTES * 60 * 1000),
@@ -63,49 +78,17 @@ describe('Reservation', () => {
     })
 
     it('should generate a different uuid for each reservation', () => {
-      const day = getRandomDay()
       const create = (): Reservation =>
-        Reservation.create(
-          newUuid<CourtUuid>(),
-          getCustomer(),
-          getReservationDate({ day, time: '10:00' }),
-          getReservationDate({ day, time: '11:00' }),
-        )
+        getReservation({ start: '10:00', end: '11:00' })
 
       expect(create().uuid).not.toBe(create().uuid)
-    })
-
-    it.each([
-      ['starts when it ends', '10:00', '10:00'],
-      ['starts after it ends', '11:00', '10:00'],
-    ])('should reject a reservation that %s', (_case, start, end) => {
-      const day = getRandomDay()
-
-      expect(() =>
-        Reservation.create(
-          newUuid<CourtUuid>(),
-          getCustomer(),
-          getReservationDate({ day, time: start }),
-          getReservationDate({ day, time: end }),
-        ),
-      ).toThrow('Start time must be before end time.')
-    })
-
-    it('should reject a reservation that ends on a later date', () => {
-      expect(() =>
-        Reservation.create(
-          newUuid<CourtUuid>(),
-          getCustomer(),
-          getReservationDate({ day: '2026-04-20', time: '23:00' }),
-          getReservationDate({ day: '2026-04-21', time: '00:30' }),
-        ),
-      ).toThrow('Reservation must start and end on the same date.')
     })
   })
 
   describe('when restoring a reservation', () => {
-    it('should keep the stored uuid, expiration and status', () => {
+    it('should keep the stored uuid, payment, expiration and status', () => {
       const uuid = newUuid<ReservationUuid>()
+      const payment = getPayment()
       const expiresAt = faker.date.past()
       const status = faker.helpers.enumValue(ReservationStatus)
       const day = getRandomDay()
@@ -114,6 +97,7 @@ describe('Reservation', () => {
         uuid,
         newUuid<CourtUuid>(),
         getCustomer(),
+        payment,
         getReservationDate({ day, time: '10:00' }),
         getReservationDate({ day, time: '11:00' }),
         expiresAt,
@@ -121,6 +105,7 @@ describe('Reservation', () => {
       )
 
       expect(reservation.uuid).toBe(uuid)
+      expect(reservation.payment).toBe(payment)
       expect(reservation.expiresAt).toBe(expiresAt)
       expect(reservation.status).toBe(status)
     })
@@ -133,6 +118,7 @@ describe('Reservation', () => {
           newUuid<ReservationUuid>(),
           newUuid<CourtUuid>(),
           getCustomer(),
+          getPayment(),
           getReservationDate({ day, time: '11:00' }),
           getReservationDate({ day, time: '10:00' }),
           faker.date.past(),
@@ -147,6 +133,7 @@ describe('Reservation', () => {
           newUuid<ReservationUuid>(),
           newUuid<CourtUuid>(),
           getCustomer(),
+          getPayment(),
           getReservationDate({ day: '2026-04-20', time: '23:00' }),
           getReservationDate({ day: '2026-04-21', time: '00:30' }),
           faker.date.past(),

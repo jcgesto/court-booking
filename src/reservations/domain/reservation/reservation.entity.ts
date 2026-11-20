@@ -1,21 +1,23 @@
 import { CancelledReservationCannotBeCompletedError } from './cancelled-reservation-cannot-be-completed.error.js'
 import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
 import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
-import { InvalidReservationPeriodError } from './invalid-reservation-period.error.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
 import { Customer } from '../customer/customer.entity.js'
 import { ReservationDate } from '../shared/reservation-date.value-object.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationUuid } from './reservation-uuid.type.js'
+import { Payment } from '../payment/payment.entity.js'
+import { ReservationRange } from '../shared/reservation-range.value-object.js'
 
 export const EXPIRATION_TIME_IN_MINUTES = 5
 
 export class Reservation {
   private constructor(
     readonly uuid: ReservationUuid,
-    readonly courtUuid: CourtUuid,
+    readonly courtUuid: CourtUuid, // TODO: Inconsistent design. Some child entities have the relation uuid, others dont. Unify
     readonly customer: Customer,
+    readonly payment: Payment,
     readonly startTime: ReservationDate,
     readonly endTime: ReservationDate,
     readonly expiresAt: Date,
@@ -25,27 +27,20 @@ export class Reservation {
   static create(
     courtUuid: CourtUuid,
     customer: Customer,
-    startTime: ReservationDate,
-    endTime: ReservationDate,
+    reservationRange: ReservationRange,
+    costPerSlot: number,
   ): Reservation {
-    if (Temporal.PlainDateTime.compare(startTime.value, endTime.value) >= 0) {
-      throw new InvalidReservationPeriodError(
-        'Start time must be before end time.',
-      )
-    }
-
-    if (!startTime.value.toPlainDate().equals(endTime.value.toPlainDate())) {
-      throw new InvalidReservationPeriodError(
-        'Reservation must start and end on the same date.',
-      )
-    }
+    const payment = Payment.create(
+      reservationRange.getReservationSlots() * costPerSlot,
+    )
 
     return new Reservation(
       newUuid<ReservationUuid>(),
       courtUuid,
       customer,
-      startTime,
-      endTime,
+      payment,
+      reservationRange.start,
+      reservationRange.end,
       this.getExpirationDate(),
       ReservationStatus.PENDING,
     )
@@ -55,29 +50,21 @@ export class Reservation {
     uuid: ReservationUuid,
     courtUuid: CourtUuid,
     customer: Customer,
+    payment: Payment,
     startTime: ReservationDate,
     endTime: ReservationDate,
     expiresAt: Date,
     status: ReservationStatus,
   ): Reservation {
-    if (Temporal.PlainDateTime.compare(startTime.value, endTime.value) >= 0) {
-      throw new InvalidReservationPeriodError(
-        'Start time must be before end time.',
-      )
-    }
-
-    if (!startTime.value.toPlainDate().equals(endTime.value.toPlainDate())) {
-      throw new InvalidReservationPeriodError(
-        'Reservation must start and end on the same date.',
-      )
-    }
+    const reservationRange = ReservationRange.create(startTime, endTime)
 
     return new Reservation(
       uuid,
       courtUuid,
       customer,
-      startTime,
-      endTime,
+      payment,
+      reservationRange.start,
+      reservationRange.end,
       expiresAt,
       status,
     )

@@ -9,6 +9,7 @@ import { Weekday } from '../../domain/court/week-day.enum.js'
 export interface CreateEmptyCourtInput {
   name: string
   sport: Sport
+  costPerSlot: number
   operatingIntervals: { weekDay: Weekday; start: string; end: string }[]
 }
 
@@ -33,7 +34,12 @@ export class CreateEmptyCourtUseCase {
       ),
     )
 
-    const court = Court.create(input.name, input.sport, courtOperatingIntervals)
+    const court = Court.create(
+      input.name,
+      input.sport,
+      input.costPerSlot,
+      courtOperatingIntervals,
+    )
 
     await this.courtRepository.save(court)
   }

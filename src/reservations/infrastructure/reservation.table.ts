@@ -5,7 +5,7 @@ import { ReservationStatus } from '../domain/shared/reservation-status.enum.js'
 import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
 import { CourtUuid } from '../domain/court/court-uuid.type.js'
 
-export const statusEnum = reservationsSchema.enum(
+export const reservationStatusEnum = reservationsSchema.enum(
   'reservation_status',
   ReservationStatus,
 )
@@ -23,7 +23,7 @@ export const reservation = reservationsSchema.table(
       withTimezone: false,
       mode: 'string',
     }).notNull(),
-    status: statusEnum('status').notNull(),
+    status: reservationStatusEnum('status').notNull(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
 
     courtUuid: uuid('court_uuid')

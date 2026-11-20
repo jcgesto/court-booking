@@ -6,15 +6,20 @@ import { reservation } from './reservation.table.js'
 import { customer } from './customer.table.js'
 import { reservationMapper } from './reservations.mapper.js'
 import { CourtOperatingInterval } from '../domain/court/court-operating-interval.value-object.js'
+import { payment } from './payment.table.js'
 
 type CourtRow = InferSelectModel<typeof court>
 type ReservationRow = InferSelectModel<typeof reservation>
 type CustomerRow = InferSelectModel<typeof customer>
+type PaymentRow = InferSelectModel<typeof payment>
 
 export const courtMapper = {
   toDomain(
     row: CourtRow & {
-      reservations: (ReservationRow & { customer: CustomerRow })[]
+      reservations: (ReservationRow & {
+        customer: CustomerRow
+        payment: PaymentRow
+      })[]
     },
   ): Court {
     const activeAndPendingReservations = row.reservations.filter(
@@ -35,6 +40,7 @@ export const courtMapper = {
       row.uuid,
       row.name,
       row.sport,
+      row.costPerSlot,
       operatingIntervals,
       activeAndPendingReservations.map((reservation) =>
         reservationMapper.toDomain(reservation),
@@ -49,6 +55,7 @@ export const courtMapper = {
       uuid: entity.uuid,
       name: entity.name,
       sport: entity.sport,
+      costPerSlot: entity.costPerSlot,
       operatingIntervals: entity.operatingIntervals,
     }
   },

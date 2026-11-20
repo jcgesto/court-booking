@@ -1,4 +1,4 @@
-import { jsonb, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
+import { integer, jsonb, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 import { reservationsSchema } from './reservations.db-schema.js'
 import { Sport } from '../domain/court/sport.enum.js'
 import { CourtUuid } from '../domain/court/court-uuid.type.js'
@@ -11,6 +11,7 @@ export const court = reservationsSchema.table('court', {
 
   name: varchar('name', { length: 255 }).notNull().unique(),
   sport: sportEnum('sport').notNull(),
+  costPerSlot: integer('cost_per_slot').notNull(),
   operatingIntervals: jsonb('operating_intervals')
     .$type<{ weekDay: Weekday; start: string; end: string }[]>()
     .notNull(),

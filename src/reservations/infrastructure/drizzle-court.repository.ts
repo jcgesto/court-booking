@@ -10,6 +10,8 @@ import { reservationMapper } from './reservations.mapper.js'
 import { customer } from './customer.table.js'
 import { reservation } from './reservation.table.js'
 import { sql } from 'drizzle-orm'
+import { paymentMapper } from './payment.mapper.js'
+import { payment } from './payment.table.js'
 
 @Injectable()
 export class DrizzleCourtRepository implements CourtRepository {
@@ -19,7 +21,12 @@ export class DrizzleCourtRepository implements CourtRepository {
     const row = await this.transactions.executor.query.court.findFirst({
       where: { uuid },
       with: {
-        reservations: { with: { customer: true } },
+        reservations: {
+          with: {
+            customer: true,
+            payment: true,
+          },
+        },
       },
     })
 
@@ -42,6 +49,9 @@ export class DrizzleCourtRepository implements CourtRepository {
     const customerRows = entity.activeAndPendingReservations.map((r) =>
       customerMapper.toPersistence(r.customer, r.uuid),
     )
+    const paymentRows = entity.activeAndPendingReservations.map((r) =>
+      paymentMapper.toPersistence(r.payment, r.uuid),
+    )
 
     // Joins the use case's transaction, or opens its own outside one.
     await this.transactions.run(async () => {
@@ -55,6 +65,7 @@ export class DrizzleCourtRepository implements CourtRepository {
           set: {
             name: courtRow.name,
             sport: courtRow.sport,
+            costPerSlot: courtRow.costPerSlot,
             operatingIntervals: courtRow.operatingIntervals,
           },
         })
@@ -72,6 +83,17 @@ export class DrizzleCourtRepository implements CourtRepository {
       // After reservations: customer.reservation_uuid references reservation.
       if (customerRows.length > 0) {
         await tx.insert(customer).values(customerRows).onConflictDoNothing()
+      }
+
+      // After reservations: payment.reservation_uuid references reservation.
+      if (paymentRows.length > 0) {
+        await tx
+          .insert(payment)
+          .values(paymentRows)
+          .onConflictDoUpdate({
+            target: payment.uuid,
+            set: { status: sql.raw('excluded."status"') },
+          })
       }
     })
   }

@@ -6,6 +6,9 @@ import { Sport } from './sport.enum.js'
 import { CourtUuid } from './court-uuid.type.js'
 import { Reservation } from '../reservation/reservation.entity.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
+import { NonPositiveCostPerSlotError } from './non-positive-cost-per-slot.error.js'
+import { Customer } from '../customer/customer.entity.js'
+import { ReservationRange } from '../shared/reservation-range.value-object.js'
 
 /**
  * Aggregate root representing a court, protecting the rules needed for ensuring reservation correctness..
@@ -15,6 +18,7 @@ export class Court {
     public readonly uuid: CourtUuid,
     public readonly name: string,
     public readonly sport: Sport,
+    public readonly costPerSlot: number,
     public readonly operatingIntervals: CourtOperatingInterval[],
     public readonly activeAndPendingReservations: Reservation[],
   ) {}
@@ -22,26 +26,44 @@ export class Court {
   static create(
     name: string,
     sport: Sport,
+    costPerSlot: number,
     operatingIntervals: CourtOperatingInterval[],
   ): Court {
     this.validateOperatingIntervalsDoNotOverlap(operatingIntervals)
 
-    return new Court(newUuid<CourtUuid>(), name, sport, operatingIntervals, [])
+    if (costPerSlot <= 0) {
+      throw new NonPositiveCostPerSlotError()
+    }
+
+    return new Court(
+      newUuid<CourtUuid>(),
+      name,
+      sport,
+      costPerSlot,
+      operatingIntervals,
+      [],
+    )
   }
 
   static restore(
     uuid: CourtUuid,
     name: string,
     sport: Sport,
+    costPerSlot: number,
     operatingIntervals: CourtOperatingInterval[],
     activeAndPendingReservations: Reservation[],
   ): Court {
     this.validateOperatingIntervalsDoNotOverlap(operatingIntervals)
 
+    if (costPerSlot <= 0) {
+      throw new NonPositiveCostPerSlotError()
+    }
+
     return new Court(
       uuid,
       name,
       sport,
+      costPerSlot,
       operatingIntervals,
       activeAndPendingReservations,
     )
@@ -65,7 +87,14 @@ export class Court {
     }
   }
 
-  reserveCourt(reservation: Reservation): void {
+  reserveCourt(customer: Customer, reservationRange: ReservationRange): void {
+    const reservation = Reservation.create(
+      this.uuid,
+      customer,
+      reservationRange,
+      this.costPerSlot,
+    )
+
     this.validateReservationFallsWithinOperatingIntervals(reservation)
     this.validateReservationDoesNotOverlap(reservation)
 

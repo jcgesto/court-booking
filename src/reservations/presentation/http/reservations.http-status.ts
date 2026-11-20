@@ -9,10 +9,10 @@ import { ReservationOverlapError } from '../../domain/court/reservation-overlap.
 import { InvalidEmailError } from '../../domain/customer/invalid-email.error.js'
 import { InvalidPhoneNumberError } from '../../domain/customer/invalid-phone-number.error.js'
 import { CancelledReservationCannotBeCompletedError } from '../../domain/reservation/cancelled-reservation-cannot-be-completed.error.js'
-import { InvalidReservationPeriodError } from '../../domain/reservation/invalid-reservation-period.error.js'
 import { ReservationAlreadyCancelledError } from '../../domain/reservation/reservation-already-cancelled.error.js'
 import { ReservationAlreadyCompletedError } from '../../domain/reservation/reservation-already-completed.error.js'
 import { InvalidReservationDateError } from '../../domain/shared/invalid-reservation-date.error.js'
+import { InvalidReservationRangeError } from '../../domain/shared/invalid-reservation-range.error.js'
 
 /** What the API answers for each error of the reservations context. */
 export const reservationsHttpStatus: HttpStatusByError = [
@@ -21,7 +21,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [InvalidPhoneNumberError, HttpStatus.BAD_REQUEST],
   [InvalidReservationDateError, HttpStatus.BAD_REQUEST],
   [InvalidOperatingIntervalError, HttpStatus.BAD_REQUEST],
-  [InvalidReservationPeriodError, HttpStatus.BAD_REQUEST],
+  [InvalidReservationRangeError, HttpStatus.BAD_REQUEST],
   [OverlappingOperatingIntervalsError, HttpStatus.BAD_REQUEST],
 
   // Not found

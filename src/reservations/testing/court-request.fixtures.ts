@@ -9,6 +9,7 @@ import { getRandomDay } from './reservation-date.fixtures.js'
 export const getCreateCourtBody = ({
   name = faker.string.alpha({ length: { min: 1, max: 20 } }),
   sport = faker.helpers.enumValue(Sport),
+  costPerSlot = faker.number.int({ min: 1, max: 5000 }),
   operatingIntervals = [
     {
       weekDay: faker.helpers.enumValue(Weekday),
@@ -19,6 +20,7 @@ export const getCreateCourtBody = ({
 }: Partial<CreateEmptyCourtBody> = {}): CreateEmptyCourtBody => ({
   name,
   sport,
+  costPerSlot,
   operatingIntervals,
 })
 

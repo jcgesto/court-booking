@@ -318,4 +318,5 @@ Why:
 - Where read-only queries live.
 - Whether use cases implement a common interface.
 - The value of `lock_timeout` (provisionally `5s`) and the domain error when it runs out (PostgreSQL code `55P03`; today it answers 500).
+- How to model money: a `Money` value object (amount in minor units, as an integer, plus currency) instead of bare numbers, and where the currency comes from (fixed per club, per court, or per payment). In the database, an `integer` amount in minor units plus a `char(3)` ISO 4217 currency code; never floating point.
 - Whether to keep their own types for identifiers (*branded types*) or just use `string`. Their own types prevent mixing ids, at the cost of some boilerplate; with `string`, that protection is left to care when writing the code.

@@ -1,0 +1,274 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "eb3c3c5b-9e66-4d64-982d-6baa5ae5d4da",
+  "prevIds": [
+    "8c5c8940-6d64-429e-9227-ad3aa2a9e74e"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "reservations",
+        "payment_status"
+      ],
+      "writes": [
+        "s|enum|reservations.payment_status",
+        "n|enum|reservations.payment_status",
+        "e|enum|reservations.payment_status",
+        "n|type|reservations.payment_status"
+      ],
+      "reads": [
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "payment"
+      ],
+      "writes": [
+        "s|tbl|reservations.payment",
+        "n|tbl|reservations.payment",
+        "e|tbl|reservations.payment",
+        "n|rel|reservations.payment",
+        "n|type|reservations.payment",
+        "n|rel|reservations.payment_pkey",
+        "n|rel|reservations.payment_reservation_uuid_key"
+      ],
+      "reads": [
+        "n|sch|reservations",
+        "n|enum|reservations.payment_status"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "reservations",
+        "court",
+        "cost_per_slot"
+      ],
+      "writes": [
+        "s|col|reservations.court.cost_per_slot",
+        "n|col|reservations.court.cost_per_slot",
+        "e|col|reservations.court.cost_per_slot"
+      ],
+      "reads": [
+        "n|tbl|reservations.court",
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "payment"
+      ],
+      "writes": [
+        "s|fk|reservations.payment.payment_reservation_uuid_reservation_uuid_fkey",
+        "n|fk|reservations.payment.payment_reservation_uuid_reservation_uuid_fkey",
+        "e|fk|reservations.payment.payment_reservation_uuid_reservation_uuid_fkey",
+        "n|con|reservations.payment.payment_reservation_uuid_reservation_uuid_fkey"
+      ],
+      "reads": [
+        "n|tbl|reservations.payment",
+        "n|sch|reservations",
+        "n|tbl|reservations.reservation",
+        "n|sch|reservations",
+        "n|col|reservations.payment.reservation_uuid",
+        "n|col|reservations.reservation.uuid",
+        "e|uniqueness|reservations.reservation.uuid"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "name": "payment",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "name": "payment_status",
+        "values": [
+          "REQUESTED",
+          "CONFIRMED",
+          "REFUND_REQUESTED",
+          "REFUND_CONFIRMED"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "court",
+        "name": "cost_per_slot",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "uuid",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "amount",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "status",
+        "type": "payment_status",
+        "typeSchema": "reservations",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "reservation_uuid",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "payment_reservation_uuid_reservation_uuid_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reservation_uuid"
+        ],
+        "schemaTo": "reservations",
+        "tableTo": "reservation",
+        "columnsTo": [
+          "uuid"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "payment_pkey",
+        "columns": [
+          "uuid"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "payment_reservation_uuid_key",
+        "nameExplicit": false,
+        "columns": [
+          "reservation_uuid"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

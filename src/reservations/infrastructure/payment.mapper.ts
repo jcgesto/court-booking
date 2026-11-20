@@ -1,0 +1,24 @@
+import { InferSelectModel } from 'drizzle-orm'
+import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
+import { payment } from './payment.table.js'
+import { Payment } from '../domain/payment/payment.entity.js'
+
+type PaymentRow = InferSelectModel<typeof payment>
+
+export const paymentMapper = {
+  toDomain(raw: PaymentRow): Payment {
+    return Payment.restore(raw.uuid, raw.amount, raw.status)
+  },
+
+  toPersistence(
+    entity: Payment,
+    reservationUuid: ReservationUuid,
+  ): Omit<PaymentRow, 'createdAt' | 'updatedAt'> {
+    return {
+      uuid: entity.uuid,
+      reservationUuid,
+      amount: entity.amount,
+      status: entity.status,
+    }
+  },
+}

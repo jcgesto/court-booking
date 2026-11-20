@@ -318,4 +318,5 @@ Por qué:
 - Dónde viven las consultas de solo lectura.
 - Si los casos de uso implementan una interfaz común.
 - Valor de `lock_timeout` (provisionalmente `5s`) y error de dominio cuando se agota (código de PostgreSQL `55P03`; hoy responde 500).
+- Cómo modelar el dinero: un objeto valor `Money` (importe entero en la unidad mínima de la moneda, más la moneda) en lugar de números sueltos, y de dónde sale la moneda (fija por club, por pista o por pago). En base de datos, el importe como `integer` en unidades mínimas y la moneda como `char(3)` con el código ISO 4217; nunca coma flotante.
 - Si se mantienen los tipos propios para los identificadores (*branded types*) o se usa `string` sin más. Los tipos propios evitan mezclar ids, a cambio de algo de boilerplate; con `string`, esa protección queda en manos del cuidado al escribir el código.

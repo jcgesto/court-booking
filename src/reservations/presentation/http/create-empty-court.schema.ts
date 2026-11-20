@@ -5,6 +5,7 @@ import { Weekday } from '../../domain/court/week-day.enum.js'
 export const createEmptyCourtSchema = z.strictObject({
   name: z.string().min(1).max(20),
   sport: z.enum(Sport),
+  costPerSlot: z.int().min(1),
   operatingIntervals: z.array(
     z.object({
       weekDay: z.enum(Weekday),

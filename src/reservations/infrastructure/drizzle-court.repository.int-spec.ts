@@ -6,7 +6,8 @@ import { CourtUuid } from '../domain/court/court-uuid.type.js'
 import { Weekday } from '../domain/court/week-day.enum.js'
 import { ReservationStatus } from '../domain/shared/reservation-status.enum.js'
 import { getCourt, getOperatingInterval } from '../testing/court.fixtures.js'
-import { getReservation } from '../testing/reservation.fixtures.js'
+import { getCustomer } from '../testing/customer.fixtures.js'
+import { getReservationRange } from '../testing/reservation-range.fixtures.js'
 
 // A Monday, so the reservation falls on the interval's weekday.
 const MONDAY = '2026-11-16'
@@ -38,19 +39,18 @@ describe('DrizzleCourtRepository', () => {
       expect(found?.uuid).toBe(court.uuid)
       expect(found?.name).toBe(court.name)
       expect(found?.sport).toBe(court.sport)
+      expect(found?.costPerSlot).toBe(court.costPerSlot)
       expect(found?.operatingIntervals).toEqual(court.operatingIntervals)
       expect(found?.activeAndPendingReservations).toEqual([])
     })
 
-    it('should find a saved court with its reservations and their customers', async () => {
+    it('should find a saved court with its reservations, their customers and payments', async () => {
       const court = getMondayCourt()
-      const reservation = getReservation({
-        courtUuid: court.uuid,
-        day: MONDAY,
-        start: '10:00',
-        end: '11:30',
-      })
-      court.reserveCourt(reservation)
+      court.reserveCourt(
+        getCustomer(),
+        getReservationRange({ day: MONDAY, start: '10:00', end: '11:30' }),
+      )
+      const [reservation] = court.activeAndPendingReservations
 
       await repository.save(court)
       const found = await repository.findByUuid(court.uuid)
@@ -68,17 +68,18 @@ describe('DrizzleCourtRepository', () => {
       expect(foundReservation.customer.email.value).toBe(
         reservation.customer.email.value,
       )
+      expect(foundReservation.payment.uuid).toBe(reservation.payment.uuid)
+      expect(foundReservation.payment.amount).toBe(reservation.payment.amount)
+      expect(foundReservation.payment.status).toBe(reservation.payment.status)
     })
 
     it('should not load reservations that are no longer active or pending', async () => {
       const court = getMondayCourt()
-      const reservation = getReservation({
-        courtUuid: court.uuid,
-        day: MONDAY,
-        start: '10:00',
-        end: '11:00',
-      })
-      court.reserveCourt(reservation)
+      court.reserveCourt(
+        getCustomer(),
+        getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
+      )
+      const [reservation] = court.activeAndPendingReservations
       await repository.save(court)
 
       reservation.cancel()

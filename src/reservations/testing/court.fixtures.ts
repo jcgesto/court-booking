@@ -25,6 +25,7 @@ type CourtOptions = {
 } & Partial<{
   name: string
   sport: Sport
+  costPerSlot: number
 }>
 
 /** A new court with the given operating intervals; the rest is random if not given. */
@@ -32,4 +33,6 @@ export const getCourt = ({
   operatingIntervals,
   name = faker.company.name(),
   sport = faker.helpers.enumValue(Sport),
-}: CourtOptions): Court => Court.create(name, sport, operatingIntervals)
+  costPerSlot = faker.number.int({ min: 1, max: 5000 }),
+}: CourtOptions): Court =>
+  Court.create(name, sport, costPerSlot, operatingIntervals)

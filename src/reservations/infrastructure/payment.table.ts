@@ -1,0 +1,32 @@
+import { integer, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { reservationsSchema } from './reservations.db-schema.js'
+import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
+import { reservation } from './reservation.table.js'
+import { PaymentUuid } from '../domain/payment/payment-uuid.type.js'
+import { PaymentStatus } from '../domain/payment/payment-status.enum.js'
+
+export const paymentStatusEnum = reservationsSchema.enum(
+  'payment_status',
+  PaymentStatus,
+)
+
+export const payment = reservationsSchema.table('payment', {
+  uuid: uuid('uuid').$type<PaymentUuid>().primaryKey(),
+
+  amount: integer('amount').notNull(),
+  status: paymentStatusEnum('status').notNull(),
+
+  reservationUuid: uuid('reservation_uuid')
+    .$type<ReservationUuid>()
+    .notNull()
+    .unique()
+    .references(() => reservation.uuid, { onDelete: 'cascade' }),
+
+  createdAt: timestamp('created_at', { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+})
