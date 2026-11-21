@@ -84,11 +84,12 @@ Each environment (local, staging, CI) has its own key, so that one can be revoke
 1. **Pay for a reservation.** The user pays when booking a court. The reservation is only confirmed once the payment is completed.
 2. **Cancel a reservation with a refund.** The user can cancel a paid reservation and get the amount refunded.
 
+How a reservation is held, paid and confirmed (operation 1) is described in `docs/reservation-flow.md`.
+
 ## To be decided during modelling
 
-- What happens to the court while the payment is in progress (temporary hold, expiry if not paid).
 - Cancellation policy: until when a reservation can be cancelled and whether the refund is full or partial.
-- How a payment or a refund is confirmed in the system (Stripe webhooks).
+- How a refund is confirmed in the system (Stripe webhooks).
 
 ## Open questions for the accounting firm
 

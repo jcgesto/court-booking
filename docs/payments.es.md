@@ -84,11 +84,12 @@ Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una 
 1. **Pagar una reserva.** El usuario paga al reservar una pista. La reserva solo queda confirmada cuando el pago se completa.
 2. **Cancelar una reserva con devolución.** El usuario puede cancelar una reserva pagada y recibir la devolución del importe.
 
+Cómo se retiene, se paga y se confirma una reserva (operación 1) está en `docs/reservation-flow.md`.
+
 ## Pendiente de decidir al modelar
 
-- Qué pasa con la pista mientras el pago está en curso (bloqueo temporal, expiración si no se paga).
 - Política de cancelación: hasta cuándo se puede cancelar y si la devolución es total o parcial.
-- Cómo se confirma un pago o una devolución en el sistema (webhooks de Stripe).
+- Cómo se confirma una devolución en el sistema (webhooks de Stripe).
 
 ## Dudas abiertas para la gestoría
 

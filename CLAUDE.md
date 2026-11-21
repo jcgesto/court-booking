@@ -48,6 +48,7 @@ Las decisiones del proyecto están en `docs/`. Antes de escribir o cambiar códi
 - Base de datos, migraciones y tests de integración: `docs/database.md`.
 - Datos personales: `docs/privacy.md`.
 - Stripe y pagos: `docs/payments.md`.
+- Flujo de reserva y pago (retención de la pista, autorización y captura, estados): `docs/reservation-flow.md`.
 
 Lee la versión en inglés, que es la fuente de verdad, y solo la sección que necesites.
 
