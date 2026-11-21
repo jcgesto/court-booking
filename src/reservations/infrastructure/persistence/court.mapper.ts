@@ -1,11 +1,11 @@
 import { InferInsertModel, InferSelectModel } from 'drizzle-orm'
-import { Court } from '../domain/court/court.entity.js'
+import { Court } from '../../domain/court/court.entity.js'
 import { court } from './court.table.js'
-import { ReservationStatus } from '../domain/shared/reservation-status.enum.js'
+import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { reservation } from './reservation.table.js'
 import { customer } from './customer.table.js'
 import { reservationMapper } from './reservations.mapper.js'
-import { CourtOperatingInterval } from '../domain/court/court-operating-interval.value-object.js'
+import { CourtOperatingInterval } from '../../domain/court/court-operating-interval.value-object.js'
 import { payment } from './payment.table.js'
 
 type CourtRow = InferSelectModel<typeof court>

@@ -1,9 +1,9 @@
 import { integer, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { reservationsSchema } from './reservations.db-schema.js'
-import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
+import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { reservation } from './reservation.table.js'
-import { PaymentUuid } from '../domain/payment/payment-uuid.type.js'
-import { PaymentStatus } from '../domain/payment/payment-status.enum.js'
+import { PaymentUuid } from '../../domain/payment/payment-uuid.type.js'
+import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 
 export const paymentStatusEnum = reservationsSchema.enum(
   'payment_status',

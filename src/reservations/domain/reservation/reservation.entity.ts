@@ -15,7 +15,7 @@ export const EXPIRATION_TIME_IN_MINUTES = 5
 export class Reservation {
   private constructor(
     readonly uuid: ReservationUuid,
-    readonly courtUuid: CourtUuid, // TODO: Inconsistent design. Some child entities have the relation uuid, others dont. Unify
+    readonly courtUuid: CourtUuid, // TODO: This property is not needed from a domain layer perspective. Remove
     readonly customer: Customer,
     readonly payment: Payment,
     readonly startTime: ReservationDate,
@@ -76,6 +76,15 @@ export class Reservation {
 
   get status(): ReservationStatus {
     return this._status
+  }
+
+  get displayName(): string {
+    const courtName = 'FAKE' // TODO: How to get this?
+    const reservationDate = this.startTime.value.toPlainDate().toString()
+    const startTime = this.startTime.value.toPlainTime().toString()
+    const endTime = this.endTime.value.toPlainTime().toString()
+
+    return `Reserva ${courtName} · ${reservationDate}, ${startTime} - ${endTime}`
   }
 
   cancel(): void {

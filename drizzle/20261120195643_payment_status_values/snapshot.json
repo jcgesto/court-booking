@@ -1,0 +1,48 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "a94b7752-3412-4147-89d4-0cef828e1300",
+  "prevIds": [
+    "eb3c3c5b-9e66-4d64-982d-6baa5ae5d4da"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "reservations",
+        "payment_status"
+      ],
+      "writes": [
+        "s|enum|reservations.payment_status",
+        "n|enum|reservations.payment_status",
+        "e|enum|reservations.payment_status",
+        "n|type|reservations.payment_status",
+        "s|colprop|reservations.payment.status.type",
+        "s|colprop|reservations.payment.status.default"
+      ],
+      "reads": [
+        "n|sch|reservations",
+        "n|tbl|reservations.payment",
+        "n|sch|reservations",
+        "n|col|reservations.payment.status"
+      ],
+      "sqlHash": "87ca2cdf0dc22e00"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"reservations\",\"payment_status\"]",
+      "set": {
+        "values": [
+          "REGISTERED",
+          "COMPLETED",
+          "REFUND_REQUESTED",
+          "REFUND_CONFIRMED"
+        ]
+      }
+    }
+  ]
+}

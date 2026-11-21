@@ -15,7 +15,7 @@ export class Payment {
       throw new NegativeAmountError()
     }
 
-    return new Payment(newUuid<PaymentUuid>(), amount, PaymentStatus.REQUESTED)
+    return new Payment(newUuid<PaymentUuid>(), amount, PaymentStatus.REGISTERED)
   }
 
   static restore(uuid: PaymentUuid, amount: number, status: PaymentStatus) {

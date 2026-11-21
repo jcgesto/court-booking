@@ -1,7 +1,7 @@
 import { InferSelectModel } from 'drizzle-orm'
-import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
+import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { payment } from './payment.table.js'
-import { Payment } from '../domain/payment/payment.entity.js'
+import { Payment } from '../../domain/payment/payment.entity.js'
 
 type PaymentRow = InferSelectModel<typeof payment>
 

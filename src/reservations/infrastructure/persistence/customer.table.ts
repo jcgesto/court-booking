@@ -1,7 +1,7 @@
 import { timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 import { reservationsSchema } from './reservations.db-schema.js'
-import { CustomerUuid } from '../domain/customer/customer-uuid.type.js'
-import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
+import { CustomerUuid } from '../../domain/customer/customer-uuid.type.js'
+import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { reservation } from './reservation.table.js'
 
 export const customer = reservationsSchema.table('customer', {

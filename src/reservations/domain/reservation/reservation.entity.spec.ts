@@ -63,7 +63,7 @@ describe('Reservation', () => {
       expect(reservation.payment.amount).toBe(
         range.getReservationSlots() * costPerSlot,
       )
-      expect(reservation.payment.status).toBe(PaymentStatus.REQUESTED)
+      expect(reservation.payment.status).toBe(PaymentStatus.REGISTERED)
     })
 
     it(`should expire ${EXPIRATION_TIME_IN_MINUTES} minutes after being created`, () => {

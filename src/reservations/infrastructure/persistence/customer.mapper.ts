@@ -1,9 +1,9 @@
 import { InferSelectModel } from 'drizzle-orm'
-import { Customer } from '../domain/customer/customer.entity.js'
+import { Customer } from '../../domain/customer/customer.entity.js'
 import { customer } from './customer.table.js'
-import { Email } from '../domain/customer/email.value-object.js'
-import { PhoneNumber } from '../domain/customer/phone-number.value-object.js'
-import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
+import { Email } from '../../domain/customer/email.value-object.js'
+import { PhoneNumber } from '../../domain/customer/phone-number.value-object.js'
+import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 
 type CustomerRow = InferSelectModel<typeof customer>
 

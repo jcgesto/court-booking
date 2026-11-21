@@ -87,7 +87,10 @@ export class Court {
     }
   }
 
-  reserveCourt(customer: Customer, reservationRange: ReservationRange): void {
+  reserveCourt(
+    customer: Customer,
+    reservationRange: ReservationRange,
+  ): Reservation {
     const reservation = Reservation.create(
       this.uuid,
       customer,
@@ -99,6 +102,8 @@ export class Court {
     this.validateReservationDoesNotOverlap(reservation)
 
     this.activeAndPendingReservations.push(reservation)
+
+    return reservation
   }
 
   private validateReservationFallsWithinOperatingIntervals(

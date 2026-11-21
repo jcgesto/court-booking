@@ -9,6 +9,9 @@ import { LockManager } from '../../../shared/application/lock.manager.js'
 import { courtLockKey } from '../reservations.lock-key.js'
 import { ReservationRange } from '../../domain/shared/reservation-range.value-object.js'
 import { ReservationDate } from '../../domain/shared/reservation-date.value-object.js'
+import { PaymentGatewayPort } from '../ports/payment-gateway.port.js'
+import { Reservation } from '../../domain/reservation/reservation.entity.js'
+import { Court } from '../../domain/court/court.entity.js'
 
 export interface ReserveCourtInput {
   courtUuid: CourtUuid
@@ -26,6 +29,7 @@ export class ReserveCourtUseCase {
   public constructor(
     private readonly courtRepository: CourtRepository,
     private readonly locks: LockManager,
+    private readonly paymentGateway: PaymentGatewayPort,
   ) {}
 
   public async execute(input: ReserveCourtInput): Promise<void> {
@@ -46,16 +50,40 @@ export class ReserveCourtUseCase {
       ReservationDate.create(inputEndTime),
     )
 
-    await this.locks.withLock(courtLockKey(input.courtUuid), async () => {
-      const court = await this.courtRepository.findByUuid(input.courtUuid)
+    const { court, reservation } = await this.locks.withLock(
+      courtLockKey(input.courtUuid),
+      async () => {
+        const court = await this.courtRepository.findByUuid(input.courtUuid)
+        if (!court) {
+          throw new CourtNotFoundError()
+        }
 
-      if (!court) {
-        throw new CourtNotFoundError()
-      }
+        const reservation = court.reserveCourt(customer, reservationRange)
+        await this.courtRepository.save(court)
 
-      court.reserveCourt(customer, reservationRange)
+        return { court, reservation }
+      },
+    )
 
-      await this.courtRepository.save(court)
+    const { payment } = reservation
+
+    await this.paymentGateway.createPayment({
+      amountInCents: payment.amount,
+      expiresAt: reservation.expiresAt,
+      reservationUuid: reservation.uuid,
+      paymentUuid: payment.uuid,
+      productName: this.getProductName(court, reservation),
+      callbackUrl: 'any-url', // TODO
     })
+  }
+
+  // Provisionally situated in this use case until the need to move to an inner layer such as domain appears (i.e product name used in other components of the application)
+  private getProductName(court: Court, reservation: Reservation) {
+    const courtName = court.name
+    const reservationDate = reservation.startTime.value.toPlainDate().toString()
+    const startTime = reservation.startTime.value.toPlainTime().toString()
+    const endTime = reservation.endTime.value.toPlainTime().toString()
+
+    return `Reserva ${courtName} · ${reservationDate}, ${startTime} - ${endTime}`
   }
 }
