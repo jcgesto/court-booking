@@ -1,9 +1,4 @@
 import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common'
-import { CreateEmptyCourtUseCase } from '../../application/use-cases/create-empty-court.use-case.js'
-import {
-  type CreateEmptyCourtBody,
-  createEmptyCourtSchema,
-} from './create-empty-court.schema.js'
 import {
   type ReserveCourtBody,
   reserveCourtSchema,
@@ -17,18 +12,7 @@ import z from 'zod'
 
 @Controller('court')
 export class CourtController {
-  constructor(
-    private readonly createEmptyCourtUseCase: CreateEmptyCourtUseCase,
-    private readonly reserveCourtUseCase: ReserveCourtUseCase,
-  ) {}
-
-  @Post()
-  @HttpCode(201)
-  async createEmptyCourt(
-    @Body({ schema: createEmptyCourtSchema }) body: CreateEmptyCourtBody,
-  ): Promise<void> {
-    await this.createEmptyCourtUseCase.execute(body)
-  }
+  constructor(private readonly reserveCourtUseCase: ReserveCourtUseCase) {}
 
   @Post(':courtUuid/reservation')
   @HttpCode(201)

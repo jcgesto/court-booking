@@ -7,10 +7,7 @@ import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { Weekday } from '../../domain/court/week-day.enum.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
-import {
-  getCreateCourtBody,
-  getReserveCourtBody,
-} from '../../testing/court-request.fixtures.js'
+import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
 import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
 
 describe('CourtController (e2e)', () => {
@@ -25,22 +22,6 @@ describe('CourtController (e2e)', () => {
     paymentGateway.createPayment.mockResolvedValue({
       checkoutId: getCheckoutId(),
       checkoutUrl: 'https://checkout.example.com/pay',
-    })
-  })
-
-  describe('POST /court', () => {
-    it('should create a court', async () => {
-      const body = getCreateCourtBody()
-
-      await request(testApp.app.getHttpServer())
-        .post('/court')
-        .send(body)
-        .expect(201)
-
-      const court = await db.query.court.findFirst({
-        where: { name: body.name },
-      })
-      expect(court).toMatchObject(body)
     })
   })
 
