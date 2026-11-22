@@ -1,6 +1,7 @@
 import { CancelledReservationCannotBeCompletedError } from './cancelled-reservation-cannot-be-completed.error.js'
 import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
 import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
+import { ReservationNotPendingError } from './reservation-not-pending.error.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
 import { Customer } from '../customer/customer.entity.js'
@@ -10,7 +11,7 @@ import { ReservationUuid } from './reservation-uuid.type.js'
 import { Payment } from '../payment/payment.entity.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
 
-export const EXPIRATION_TIME_IN_MINUTES = 5
+export const EXPIRATION_TIME_IN_MINUTES = 10
 
 export class Reservation {
   private constructor(
@@ -78,15 +79,6 @@ export class Reservation {
     return this._status
   }
 
-  get displayName(): string {
-    const courtName = 'FAKE' // TODO: How to get this?
-    const reservationDate = this.startTime.value.toPlainDate().toString()
-    const startTime = this.startTime.value.toPlainTime().toString()
-    const endTime = this.endTime.value.toPlainTime().toString()
-
-    return `Reserva ${courtName} · ${reservationDate}, ${startTime} - ${endTime}`
-  }
-
   cancel(): void {
     if (this.status === ReservationStatus.CANCELLED) {
       throw new ReservationAlreadyCancelledError()
@@ -109,5 +101,13 @@ export class Reservation {
     }
 
     this._status = ReservationStatus.COMPLETED
+  }
+
+  assignCheckoutId(checkoutId: string) {
+    if (this.status !== ReservationStatus.PENDING) {
+      throw new ReservationNotPendingError()
+    }
+
+    this.payment.assignCheckoutId(checkoutId)
   }
 }

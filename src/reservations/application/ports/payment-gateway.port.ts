@@ -7,7 +7,6 @@ export interface CreatePaymentParams {
   reservationUuid: ReservationUuid
   paymentUuid: PaymentUuid
   productName: string
-  expiresAt: Date
   callbackUrl: string
 }
 

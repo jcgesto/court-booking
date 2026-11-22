@@ -1,4 +1,4 @@
-import { integer, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { integer, timestamp, uuid, varchar } from 'drizzle-orm/pg-core'
 import { reservationsSchema } from './reservations.db-schema.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { reservation } from './reservation.table.js'
@@ -15,6 +15,7 @@ export const payment = reservationsSchema.table('payment', {
 
   amount: integer('amount').notNull(),
   status: paymentStatusEnum('status').notNull(),
+  checkoutId: varchar('checkout_id', { length: 255 }),
 
   reservationUuid: uuid('reservation_uuid')
     .$type<ReservationUuid>()

@@ -7,7 +7,7 @@ type PaymentRow = InferSelectModel<typeof payment>
 
 export const paymentMapper = {
   toDomain(raw: PaymentRow): Payment {
-    return Payment.restore(raw.uuid, raw.amount, raw.status)
+    return Payment.restore(raw.uuid, raw.amount, raw.status, raw.checkoutId)
   },
 
   toPersistence(
@@ -16,9 +16,10 @@ export const paymentMapper = {
   ): Omit<PaymentRow, 'createdAt' | 'updatedAt'> {
     return {
       uuid: entity.uuid,
-      reservationUuid,
       amount: entity.amount,
       status: entity.status,
+      checkoutId: entity.checkoutId,
+      reservationUuid,
     }
   },
 }

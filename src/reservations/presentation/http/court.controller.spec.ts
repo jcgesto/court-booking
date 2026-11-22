@@ -1,3 +1,4 @@
+import { faker } from '@faker-js/faker'
 import { createMock, type DeepMocked } from '@golevelup/ts-vitest'
 import type { INestApplication } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
@@ -68,8 +69,10 @@ describe('CourtController', () => {
 
     it('should reserve the court with the request body', async () => {
       const body = getReserveCourtBody()
+      const checkoutUrl = faker.internet.url()
+      reserveCourtUseCase.execute.mockResolvedValue(checkoutUrl)
 
-      await request(app.getHttpServer())
+      const response = await request(app.getHttpServer())
         .post(`/court/${courtUuid}/reservation`)
         .send(body)
         .expect(201)
@@ -78,6 +81,7 @@ describe('CourtController', () => {
         courtUuid,
         ...body,
       })
+      expect(response.text).toBe(checkoutUrl)
     })
 
     it('should reject an invalid body', async () => {

@@ -92,7 +92,10 @@ export class DrizzleCourtRepository implements CourtRepository {
           .values(paymentRows)
           .onConflictDoUpdate({
             target: payment.uuid,
-            set: { status: sql.raw('excluded."status"') },
+            set: {
+              status: sql.raw('excluded."status"'),
+              checkoutId: sql.raw('excluded."checkout_id"'),
+            },
           })
       }
     })

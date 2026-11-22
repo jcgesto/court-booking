@@ -5,22 +5,23 @@ Cómo se hace y se paga una reserva: cuánto tiempo se retiene la pista, cómo s
 ## Resumen
 
 1. El cliente pide una franja. La pista se le retiene **10 minutos** con una reserva pendiente.
-2. Se le manda a la página de pago de Stripe, que **solo autoriza** el pago: el dinero queda retenido en su tarjeta, no cobrado.
-3. Stripe avisa al sistema por webhook. Si la reserva sigue pendiente y dentro de su retención, el pago se **captura** y la reserva pasa a activa. Si no, la autorización se **cancela**: no se le cobra nada y tiene que empezar de nuevo.
-4. La página de vuelta no da el pago por hecho: muestra el estado real de la reserva.
+2. Se le manda a la página de pago de Stripe. El sistema guarda el id de esa página (la Checkout Session).
+3. Si el cliente paga a tiempo, Stripe avisa al sistema por webhook y la reserva pasa a activa.
+4. Si antes termina la retención, un job programado **expira la Checkout Session** en Stripe, de modo que el cliente ya no puede pagar, y después marca la reserva como caducada. La pista vuelve a quedar libre.
+5. La página de vuelta no da el pago por hecho: muestra el estado real de la reserva.
 
 ## Retención de la pista
 
 - La pista se retiene **10 minutos** (`EXPIRATION_TIME_IN_MINUTES` en `Reservation`). La retención es corta a propósito: una pista no debe quedar bloqueada mucho tiempo por alguien que no paga.
-- Stripe no permite una página de pago que dure tan poco: el `expires_at` de una Checkout Session tiene que estar **entre 30 minutos y 24 horas después de crear la sesión**. La sesión se crea con `expires_at` **31 minutos** después de su creación; el minuto de más cubre el tiempo entre calcular el valor y que Stripe cree la sesión.
-- Por tanto, la página de pago dura más que la retención, y un pago puede llegar cuando la reserva ya ha caducado. Ese caso se resuelve autorizando y capturando por separado, a continuación.
+- Stripe no permite una página de pago que dure tan poco: el `expires_at` de una Checkout Session tiene que estar **entre 30 minutos y 24 horas después de crear la sesión**. Por eso la retención no se aplica con `expires_at`, sino **expirando la sesión desde nuestro lado** cuando termina la retención. Stripe describe este enfoque en "Manage limited inventory" (`/payments/checkout/managing-limited-inventory`).
+- Aun así, la sesión se crea con `expires_at` **31 minutos** después de su creación, como red de seguridad: si el job deja de funcionar, nadie puede pagar pasado ese tiempo. El minuto de más cubre el tiempo entre calcular el valor y que Stripe cree la sesión.
+- La retención dura 10 minutos más, como mucho, el intervalo entre dos ejecuciones del job. Un pago hecho en ese margen se acepta.
 
-## Autorizar y después capturar
+## Por qué Stripe decide la carrera
 
-- La Checkout Session se crea con `payment_intent_data.capture_method: 'manual'`. Cuando el cliente paga, el importe queda **autorizado** (retenido en su método de pago), pero no cobrado.
-- Después el sistema decide: **captura** el pago si la reserva sigue siendo válida, o **cancela** la autorización si no. Cancelar una autorización no es un reembolso: al cliente nunca se le cobra, y la retención desaparece de su cuenta.
-- Solo se aceptan los métodos de pago que admiten autorizar y capturar por separado (tarjetas, PayPal, Klarna… pero no, por ejemplo, iDEAL). Checkout solo ofrece los compatibles.
-- Una autorización caduca a los pocos días (5–7 en pagos con tarjeta online). Se captura en segundos, así que no afecta al flujo; sí implica que una autorización que el sistema no consiga cancelar se libera sola.
+- Stripe solo expira una sesión cuyo estado es `open`, que significa que el procesamiento del pago no ha empezado. En cuanto el cliente envía el pago, la sesión deja de estar `open` y Stripe se niega a expirarla.
+- Así, entre "el cliente paga" y "el job expira la sesión", Stripe decide qué pasó primero, y el sistema solo lo refleja. El job **siempre expira la sesión en Stripe antes de marcar la reserva como caducada**. Nunca hay una reserva `EXPIRED` con su pago cobrado.
+- Lo mismo vale para cualquier otra cosa que saque una reserva `PENDING` de `PENDING` (por ejemplo, una cancelación): primero tiene que expirar la sesión.
 
 ## Pasos
 
@@ -35,31 +36,47 @@ El caso de uso de reservar valida la petición y, con el bloqueo de la pista (ve
 
 Después del commit, nunca con el bloqueo puesto:
 
-- Se crea la Checkout Session de Stripe con captura manual, `expires_at` a 31 minutos y el uuid de la reserva como `client_reference_id` y como `bookingId` en la `metadata` de la sesión y de su PaymentIntent. Es el único valor que va en la `metadata` (ver `docs/privacy.md`).
-- Se devuelve al cliente la URL de la página de pago de la sesión, a la que se le redirige.
-- **Si Stripe falla** en este punto, el cliente ve "no hemos podido iniciar el pago, inténtalo de nuevo". La reserva se queda `PENDING` hasta que caduque su retención. No hace falta nada más.
+- Se crea la Checkout Session de Stripe con `expires_at` a 31 minutos y el uuid de la reserva como `client_reference_id` y como `bookingId` en la `metadata` de la sesión. Es el único valor que va en la `metadata` (ver `docs/privacy.md`).
+- Se guarda el id de la sesión con el pago.
+- Solo entonces se devuelve al cliente la URL de la página de pago de la sesión, a la que se le redirige. Un cliente nunca puede pagar una sesión cuyo id el sistema no tenga, así que el job siempre puede expirarla.
+- **Si Stripe falla, o falla guardar el id de la sesión**, el cliente ve "no hemos podido iniciar el pago, inténtalo de nuevo" y nunca recibe la URL. La reserva se queda `PENDING` hasta que termine su retención. Si la sesión llegó a crearse, nadie tiene su URL y Stripe la expira a los 31 minutos.
 
 ### 3. El cliente paga
 
-En la página de Stripe. El importe queda autorizado, no cobrado.
+En la página de Stripe. El pago se cobra directamente; no hay autorización y captura por separado.
 
-### 4. Stripe avisa de la autorización (webhook)
+### 4. Stripe avisa del pago (webhook)
 
-El webhook comprueba que el aviso viene de Stripe y busca la reserva por su `bookingId`. Después, con el bloqueo de la pista:
+El webhook comprueba que el aviso viene de Stripe y procesa `checkout.session.completed`. Busca la reserva por su `bookingId` y, con el bloqueo de la pista:
 
-- **La reserva está `PENDING` y su retención no ha caducado.** La reserva pasa a `ACTIVE` y el pago a `AUTHORIZED`, y se guardan. Después del commit se captura el pago en Stripe, y luego se guarda como `CAPTURED`.
-- **La reserva ya no es válida** (su retención ha caducado, o no está `PENDING`). El pago pasa a `AUTHORIZATION_CANCELLED` y se guarda. Después del commit se cancela la autorización en Stripe. Al cliente no se le cobra. Esto vale aunque la franja siga libre: el cliente tiene que volver a hacer la reserva.
+- **La reserva está `PENDING`.** Pasa a `ACTIVE` y el pago a `COMPLETED`, y se guardan.
+- **La reserva ya está `ACTIVE`** (un aviso repetido). No cambia nada.
+- **Cualquier otro caso** no debería ocurrir, porque el job expira la sesión antes de que la reserva salga de `PENDING`. Se registra como error, solo con los ids, y se resuelve a mano.
 
-**Si Stripe falla al capturar o al cancelar**, el webhook no responde con un 2xx, así que Stripe vuelve a mandar el aviso más tarde. Cuando llega de nuevo, el webhook encuentra la reserva ya decidida y solo reintenta la captura o la cancelación. La autorización dura días, así que hay margen.
+La reserva solo se confirma cuando el `payment_status` de la sesión es `paid`. Con métodos de pago asíncronos, una sesión puede estar `complete` sin que el dinero haya llegado todavía (ver "Decisiones pendientes").
 
-El orden inverso, capturar antes de guardar la reserva como activa, queda descartado: si fallara el guardado, el dinero estaría cobrado sin reserva.
+El resto de avisos se aceptan y se ignoran. Si falla el guardado, el webhook no responde con un 2xx, así que Stripe vuelve a mandar el aviso más tarde.
 
-### 5. El cliente vuelve
+### 5. Termina la retención (job programado)
+
+Un job programado se ejecuta cada minuto en una sola instancia. Para cada reserva `PENDING` cuyo `expiresAt` ya ha pasado:
+
+- **No tiene id de sesión** (falló el paso 2): la reserva pasa a `EXPIRED`. Su cliente nunca recibió una página de pago.
+- **Tiene id de sesión:** el job pide a Stripe que expire la sesión.
+  - **Stripe la expira:** la reserva pasa a `EXPIRED` y la pista queda libre.
+  - **Stripe se niega:** la sesión ya no está `open`. Stripe no documenta el código de error de este caso, así que el job consulta la sesión y actúa según su `status`, que sí está documentado:
+    - `expired`: la reserva pasa a `EXPIRED`. Esto cubre también una ejecución anterior que expiró la sesión pero no llegó a guardar.
+    - `complete`: el cliente pagó a tiempo. La reserva se deja `PENDING` para que la confirme el webhook.
+
+La reserva se marca `EXPIRED` con el bloqueo de la pista, y solo si sigue `PENDING`.
+
+### 6. El cliente vuelve
 
 - La página de vuelta es del frontend propio de la plataforma. **No da por confirmada** la reserva: pregunta al backend por su estado hasta que el webhook lo haya resuelto, cosa que suele tardar unos segundos.
   - **Confirmada:** "Tu reserva está confirmada."
   - **Caducada:** "Tu reserva caducó antes de que llegara el pago. No se te ha cobrado. Vuelve a hacer la reserva."
   - **Tarda más de lo normal:** "Te avisaremos por email."
+- Un cliente que siga en la página de Stripe cuando la sesión ya ha expirado ve el mensaje de Stripe de que la sesión ha caducado, y no puede pagar.
 - El estado se consulta con el token secreto de la reserva, nunca solo con su id (ver `docs/privacy.md`).
 - Las páginas concretas y sus URLs se definirán con el frontend.
 
@@ -73,7 +90,7 @@ Modelo objetivo. El código todavía no tiene todos estos estados.
 | --- | --- |
 | `PENDING` | La pista está retenida y el pago aún no se ha resuelto |
 | `ACTIVE` | El pago se ha aceptado: la reserva está confirmada |
-| `EXPIRED` | La retención terminó antes de que llegara el pago; la pista queda libre |
+| `EXPIRED` | La retención terminó y la sesión de pago se expiró antes de que el cliente pagara; la pista queda libre |
 | `CANCELLED` | Cancelada por el cliente o por el club |
 | `COMPLETED` | La franja reservada ya se ha jugado |
 
@@ -84,27 +101,25 @@ Transiciones: `PENDING` → `ACTIVE`, `EXPIRED` o `CANCELLED`; `ACTIVE` → `COM
 | Estado | Significado |
 | --- | --- |
 | `REGISTERED` | Creado con la reserva; el cliente aún no ha pagado |
-| `AUTHORIZED` | El importe está retenido en el método de pago del cliente |
-| `CAPTURED` | El importe se ha cobrado |
-| `AUTHORIZATION_CANCELLED` | La retención se liberó sin cobrar, porque la reserva ya no era válida |
-| `REFUND_REQUESTED` | Se ha pedido el reembolso de un pago capturado |
+| `COMPLETED` | El importe se ha cobrado |
+| `REFUND_REQUESTED` | Se ha pedido el reembolso de un pago completado |
 | `REFUND_CONFIRMED` | Stripe ha confirmado el reembolso |
 
-Transiciones: `REGISTERED` → `AUTHORIZED` o `AUTHORIZATION_CANCELLED`; `AUTHORIZED` → `CAPTURED`; `CAPTURED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`.
+Transiciones: `REGISTERED` → `COMPLETED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`. Un pago cuya reserva caducó se queda `REGISTERED`: no se movió dinero.
 
 ### Diferencias con el código actual
 
-- `ReservationStatus` no tiene `EXPIRED`.
-- `PaymentStatus` tiene `COMPLETED` en lugar de `AUTHORIZED` y `CAPTURED`, y no tiene `AUTHORIZATION_CANCELLED`.
-- `EXPIRATION_TIME_IN_MINUTES` vale 5, no 10.
-- La Checkout Session se crea con el `expiresAt` de la reserva como `expires_at`, en lugar de 31 minutos después de su creación.
+- `ReservationStatus` no tiene `EXPIRED`, y `Reservation.expire()` marca la reserva como `CANCELLED`.
+- `PaymentStatus` tiene `EXPIRED`, y una reserva caducada pasa su pago a ese estado en lugar de dejarlo `REGISTERED`.
+- La URL de la página de pago no se devuelve al cliente, y `success_url` es un valor provisional.
+- No hay webhook. El job programado no está terminado y todavía no sigue el paso 5.
 
 ## Decisiones pendientes
 
-- Quién marca como `EXPIRED` las reservas `PENDING`: un job programado, o tratarlas como caducadas a partir de su `expiresAt` al comprobar solapes.
-- Qué eventos del webhook se procesan y cómo se descartan los repetidos (guardando `event.id`, o confiando en que las transiciones sean idempotentes).
+- Métodos de pago asíncronos (SEPA y similares): aceptar solo los síncronos (tarjetas, wallets), o procesar también `checkout.session.async_payment_succeeded` y `checkout.session.async_payment_failed`, manteniendo la pista retenida mientras el pago se procesa.
+- Si se procesa también `checkout.session.expired`, o solo el job marca las reservas como `EXPIRED`.
+- Cómo se descartan los eventos repetidos del webhook (guardando `event.id`, o confiando en que las transiciones sean idempotentes).
+- Qué hace el job cuando encuentra una sesión `complete` cuyo webhook nunca llegó: esperar, o confirmar él mismo la reserva.
 - Emails: cuáles se mandan (confirmada, caducada, reembolsada) y con qué proveedor.
 - Páginas de vuelta: URLs, si se usa `cancel_url`, y el endpoint que devuelve el estado con el token secreto.
-- Conciliación: un proceso que encuentre reservas `ACTIVE` cuyo pago nunca se capturó.
 - Política de cancelación y reembolsos (también pendiente en `docs/payments.md`).
-- Si Stripe cobra comisión por una autorización cancelada.

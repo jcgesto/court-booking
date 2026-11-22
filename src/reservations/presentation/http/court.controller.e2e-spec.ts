@@ -1,4 +1,7 @@
+import { createMock } from '@golevelup/ts-vitest'
 import request from 'supertest'
+import { PaymentGatewayPort } from '../../application/ports/payment-gateway.port.js'
+import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { useTestApp } from '../../../../test/e2e/test-app.js'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { Weekday } from '../../domain/court/week-day.enum.js'
@@ -12,7 +15,18 @@ import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
 
 describe('CourtController (e2e)', () => {
   const db = useTestDatabase()
-  const testApp = useTestApp()
+  // Stripe is a boundary the project does not control: never called for real.
+  const paymentGateway = createMock<PaymentGatewayPort>()
+  const testApp = useTestApp([
+    { provide: PaymentGatewayPort, useValue: paymentGateway },
+  ])
+
+  beforeEach(() => {
+    paymentGateway.createPayment.mockResolvedValue({
+      checkoutId: getCheckoutId(),
+      checkoutUrl: 'https://checkout.example.com/pay',
+    })
+  })
 
   describe('POST /court', () => {
     it('should create a court', async () => {

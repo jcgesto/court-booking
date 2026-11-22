@@ -1,0 +1,74 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "4c1a9c49-9772-4699-b328-dceaeb6fae92",
+  "prevIds": [
+    "a94b7752-3412-4147-89d4-0cef828e1300"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "reservations",
+        "payment_status"
+      ],
+      "writes": [
+        "s|enum|reservations.payment_status"
+      ],
+      "reads": [
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "reservations",
+        "payment",
+        "checkout_id"
+      ],
+      "writes": [
+        "s|col|reservations.payment.checkout_id",
+        "n|col|reservations.payment.checkout_id",
+        "e|col|reservations.payment.checkout_id"
+      ],
+      "reads": [
+        "n|tbl|reservations.payment",
+        "n|sch|reservations"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "checkout_id",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"reservations\",\"payment_status\"]",
+      "set": {
+        "values": [
+          "REGISTERED",
+          "COMPLETED",
+          "REFUND_REQUESTED",
+          "REFUND_CONFIRMED",
+          "EXPIRED"
+        ]
+      }
+    }
+  ]
+}

@@ -12,6 +12,8 @@ import { ReservationDate } from '../../domain/shared/reservation-date.value-obje
 import { PaymentGatewayPort } from '../ports/payment-gateway.port.js'
 import { Reservation } from '../../domain/reservation/reservation.entity.js'
 import { Court } from '../../domain/court/court.entity.js'
+import { ConfigService } from '@nestjs/config'
+import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 
 export interface ReserveCourtInput {
   courtUuid: CourtUuid
@@ -30,9 +32,10 @@ export class ReserveCourtUseCase {
     private readonly courtRepository: CourtRepository,
     private readonly locks: LockManager,
     private readonly paymentGateway: PaymentGatewayPort,
+    private readonly configService: ConfigService,
   ) {}
 
-  public async execute(input: ReserveCourtInput): Promise<void> {
+  public async execute(input: ReserveCourtInput): Promise<string> {
     const {
       customer: inputCustomer,
       startTime: inputStartTime,
@@ -67,14 +70,30 @@ export class ReserveCourtUseCase {
 
     const { payment } = reservation
 
-    await this.paymentGateway.createPayment({
+    // Outside of lock and transactional context to avoid a third party blocking execution for too long
+    const createPaymentResult = await this.paymentGateway.createPayment({
       amountInCents: payment.amount,
-      expiresAt: reservation.expiresAt,
       reservationUuid: reservation.uuid,
       paymentUuid: payment.uuid,
       productName: this.getProductName(court, reservation),
-      callbackUrl: 'any-url', // TODO
+      callbackUrl: this.getCallbackUrl(reservation.uuid),
     })
+
+    await this.locks.withLock(courtLockKey(input.courtUuid), async () => {
+      const court = await this.courtRepository.findByUuid(input.courtUuid)
+      if (!court) {
+        throw new CourtNotFoundError()
+      }
+
+      court.assignReservationCheckoutId(
+        reservation.uuid,
+        createPaymentResult.checkoutId,
+      )
+
+      await this.courtRepository.save(court)
+    })
+
+    return createPaymentResult.checkoutUrl
   }
 
   // Provisionally situated in this use case until the need to move to an inner layer such as domain appears (i.e product name used in other components of the application)
@@ -85,5 +104,11 @@ export class ReserveCourtUseCase {
     const endTime = reservation.endTime.value.toPlainTime().toString()
 
     return `Reserva ${courtName} · ${reservationDate}, ${startTime} - ${endTime}`
+  }
+
+  private getCallbackUrl(reservationUuid: ReservationUuid): string {
+    const baseUrl = this.configService.getOrThrow('FRONTEND_BASE_URL')
+
+    return `${baseUrl}/reservation/${reservationUuid}/success`
   }
 }

@@ -15,6 +15,11 @@ const STRIPE_API_VERSION = '2026-11-18.endive'
 const PAYMENT_MODE = 'payment'
 const CURRENCY = 'EUR'
 
+/**
+ * The timeout to be applied to the checkout session. By Stripe definition the miminum value is 30, and one additional minute is added for covering slowness in the infrastructure
+ */
+const CHECKOUT_EXPIRATION_TIME = 31
+
 @Injectable()
 export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
   private readonly stripe: Stripe
@@ -29,6 +34,9 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
     params: CreatePaymentParams,
   ): Promise<PaymentCreationResponse> {
     const taxRateId = this.config.getOrThrow<string>('STRIPE_TAX_RATE_ID')
+    const expiresAt = Temporal.Now.instant().add({
+      minutes: CHECKOUT_EXPIRATION_TIME,
+    }).epochMilliseconds
 
     const session = await this.stripe.checkout.sessions.create(
       {
@@ -46,11 +54,7 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
         ],
         client_reference_id: params.reservationUuid,
         metadata: { bookingId: params.reservationUuid },
-        payment_intent_data: {
-          capture_method: 'manual',
-          metadata: { bookingId: params.reservationUuid },
-        },
-        expires_at: Math.floor(params.expiresAt.getTime() / 1000),
+        expires_at: Math.floor(expiresAt / 1000),
         success_url: params.callbackUrl,
         // cancel_url: params.cancelUrl, TODO: To decide in the future if this should be implemented
       },
@@ -63,7 +67,7 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
     }
 
     return {
-      sessionId: session.id,
+      checkoutId: session.id,
       checkoutUrl: url,
     }
   }

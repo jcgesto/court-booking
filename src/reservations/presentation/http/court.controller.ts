@@ -35,12 +35,12 @@ export class CourtController {
   async reserveCourt(
     @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
     @Body({ schema: reserveCourtSchema }) body: ReserveCourtBody,
-  ): Promise<void> {
+  ): Promise<string> {
     const input: ReserveCourtInput = {
       courtUuid,
       ...body,
     }
 
-    await this.reserveCourtUseCase.execute(input)
+    return this.reserveCourtUseCase.execute(input)
   }
 }

@@ -8,6 +8,7 @@ import { ReservationStatus } from '../../domain/shared/reservation-status.enum.j
 import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
 import { getCustomer } from '../../testing/customer.fixtures.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
+import { getCheckoutId } from '../../testing/payment.fixtures.js'
 
 // A Monday, so the reservation falls on the interval's weekday.
 const MONDAY = '2026-11-16'
@@ -71,6 +72,24 @@ describe('DrizzleCourtRepository', () => {
       expect(foundReservation.payment.uuid).toBe(reservation.payment.uuid)
       expect(foundReservation.payment.amount).toBe(reservation.payment.amount)
       expect(foundReservation.payment.status).toBe(reservation.payment.status)
+      expect(foundReservation.payment.checkoutId).toBeNull()
+    })
+
+    it('should update the checkout id of a payment already saved', async () => {
+      const court = getMondayCourt()
+      const reservation = court.reserveCourt(
+        getCustomer(),
+        getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
+      )
+      await repository.save(court)
+      const checkoutId = getCheckoutId()
+
+      court.assignReservationCheckoutId(reservation.uuid, checkoutId)
+      await repository.save(court)
+      const found = await repository.findByUuid(court.uuid)
+
+      const [foundReservation] = found?.activeAndPendingReservations ?? []
+      expect(foundReservation.payment.checkoutId).toBe(checkoutId)
     })
 
     it('should not load reservations that are no longer active or pending', async () => {

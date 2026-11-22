@@ -13,6 +13,10 @@ import { ReservationAlreadyCancelledError } from '../../domain/reservation/reser
 import { ReservationAlreadyCompletedError } from '../../domain/reservation/reservation-already-completed.error.js'
 import { InvalidReservationDateError } from '../../domain/shared/invalid-reservation-date.error.js'
 import { InvalidReservationRangeError } from '../../domain/shared/invalid-reservation-range.error.js'
+import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
+import { ReservationNotPendingError } from '../../domain/reservation/reservation-not-pending.error.js'
+import { PaymentNotRegisteredError } from '../../domain/payment/payment-not-registered.error.js'
+import { CheckoutAlreadyAssignedError } from '../../domain/payment/checkout-already-assigned.error.js'
 
 /** What the API answers for each error of the reservations context. */
 export const reservationsHttpStatus: HttpStatusByError = [
@@ -26,6 +30,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
 
   // Not found
   [CourtNotFoundError, HttpStatus.NOT_FOUND],
+  [ReservationNotFoundError, HttpStatus.NOT_FOUND],
 
   // Conflicts with the current state or a business rule
   [CourtNameAlreadyTakenError, HttpStatus.CONFLICT],
@@ -34,4 +39,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [ReservationAlreadyCancelledError, HttpStatus.CONFLICT],
   [ReservationAlreadyCompletedError, HttpStatus.CONFLICT],
   [CancelledReservationCannotBeCompletedError, HttpStatus.CONFLICT],
+  [ReservationNotPendingError, HttpStatus.CONFLICT],
+  [PaymentNotRegisteredError, HttpStatus.CONFLICT],
+  [CheckoutAlreadyAssignedError, HttpStatus.CONFLICT],
 ]

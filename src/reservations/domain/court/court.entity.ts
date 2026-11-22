@@ -9,6 +9,8 @@ import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { NonPositiveCostPerSlotError } from './non-positive-cost-per-slot.error.js'
 import { Customer } from '../customer/customer.entity.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
+import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
+import { ReservationNotFoundError } from './reservation-not-found.error.js'
 
 /**
  * Aggregate root representing a court, protecting the rules needed for ensuring reservation correctness..
@@ -104,6 +106,21 @@ export class Court {
     this.activeAndPendingReservations.push(reservation)
 
     return reservation
+  }
+
+  assignReservationCheckoutId(
+    reservationUuid: ReservationUuid,
+    checkoutId: string,
+  ) {
+    const reservation = this.activeAndPendingReservations.find(
+      (r) => r.uuid === reservationUuid,
+    )
+
+    if (!reservation) {
+      throw new ReservationNotFoundError()
+    }
+
+    reservation.assignCheckoutId(checkoutId)
   }
 
   private validateReservationFallsWithinOperatingIntervals(

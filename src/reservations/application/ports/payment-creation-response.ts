@@ -1,4 +1,4 @@
 export interface PaymentCreationResponse {
-  sessionId: string
+  checkoutId: string
   checkoutUrl: string
 }

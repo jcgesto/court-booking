@@ -1,6 +1,7 @@
 import { CancelledReservationCannotBeCompletedError } from './cancelled-reservation-cannot-be-completed.error.js'
 import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
 import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
+import { ReservationNotPendingError } from './reservation-not-pending.error.js'
 import { faker } from '@faker-js/faker'
 import {
   EXPIRATION_TIME_IN_MINUTES,
@@ -20,7 +21,7 @@ import {
   getReservationWithStatus,
 } from '../../testing/reservation.fixtures.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
-import { getPayment } from '../../testing/payment.fixtures.js'
+import { getCheckoutId, getPayment } from '../../testing/payment.fixtures.js'
 import { PaymentStatus } from '../payment/payment-status.enum.js'
 
 describe('Reservation', () => {
@@ -208,6 +209,32 @@ describe('Reservation', () => {
         CancelledReservationCannotBeCompletedError,
       )
       expect(reservation.status).toBe(ReservationStatus.CANCELLED)
+    })
+  })
+
+  describe('when assigning a checkout id', () => {
+    it('should assign it to the payment of a pending reservation', () => {
+      const reservation = getReservationWithStatus({
+        status: ReservationStatus.PENDING,
+      })
+      const checkoutId = getCheckoutId()
+
+      reservation.assignCheckoutId(checkoutId)
+
+      expect(reservation.payment.checkoutId).toBe(checkoutId)
+    })
+
+    it.each([
+      ReservationStatus.ACTIVE,
+      ReservationStatus.CANCELLED,
+      ReservationStatus.COMPLETED,
+    ])('should reject a reservation in status %s', (status) => {
+      const reservation = getReservationWithStatus({ status })
+
+      expect(() => reservation.assignCheckoutId(getCheckoutId())).toThrow(
+        ReservationNotPendingError,
+      )
+      expect(reservation.payment.checkoutId).toBeNull()
     })
   })
 })

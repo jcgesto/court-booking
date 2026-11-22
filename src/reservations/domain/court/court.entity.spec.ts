@@ -11,6 +11,9 @@ import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
 import { getCustomer } from '../../testing/customer.fixtures.js'
 import { getReservation } from '../../testing/reservation.fixtures.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
+import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
+import { ReservationNotFoundError } from './reservation-not-found.error.js'
 
 // Fixed dates so the weekday is known.
 const MONDAY = '2026-11-16'
@@ -340,6 +343,45 @@ describe('Court', () => {
       )
 
       expect(court.activeAndPendingReservations).toHaveLength(2)
+    })
+  })
+
+  describe('when assigning a checkout id to a reservation', () => {
+    const getMondayCourtWithReservation = () => {
+      const court = getCourt({
+        operatingIntervals: [
+          getOperatingInterval({
+            weekDay: Weekday.MONDAY,
+            start: '09:00',
+            end: '21:00',
+          }),
+        ],
+      })
+      const reservation = court.reserveCourt(
+        getCustomer(),
+        getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
+      )
+      return { court, reservation }
+    }
+
+    it('should assign it to the payment of the reservation', () => {
+      const { court, reservation } = getMondayCourtWithReservation()
+      const checkoutId = getCheckoutId()
+
+      court.assignReservationCheckoutId(reservation.uuid, checkoutId)
+
+      expect(reservation.payment.checkoutId).toBe(checkoutId)
+    })
+
+    it('should reject a reservation that is not active or pending in the court', () => {
+      const { court } = getMondayCourtWithReservation()
+
+      expect(() =>
+        court.assignReservationCheckoutId(
+          newUuid<ReservationUuid>(),
+          getCheckoutId(),
+        ),
+      ).toThrow(ReservationNotFoundError)
     })
   })
 })

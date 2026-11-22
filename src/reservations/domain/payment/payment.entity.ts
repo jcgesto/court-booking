@@ -1,5 +1,7 @@
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { NegativeAmountError } from './negative-amount.error.js'
+import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
+import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
 import { PaymentStatus } from './payment-status.enum.js'
 import { PaymentUuid } from './payment-uuid.type.js'
 
@@ -7,7 +9,8 @@ export class Payment {
   private constructor(
     readonly uuid: PaymentUuid,
     readonly amount: number,
-    readonly status: PaymentStatus,
+    private _status: PaymentStatus,
+    private _checkoutId: string | null,
   ) {}
 
   static create(amount: number) {
@@ -15,14 +18,44 @@ export class Payment {
       throw new NegativeAmountError()
     }
 
-    return new Payment(newUuid<PaymentUuid>(), amount, PaymentStatus.REGISTERED)
+    return new Payment(
+      newUuid<PaymentUuid>(),
+      amount,
+      PaymentStatus.REGISTERED,
+      null,
+    )
   }
 
-  static restore(uuid: PaymentUuid, amount: number, status: PaymentStatus) {
+  static restore(
+    uuid: PaymentUuid,
+    amount: number,
+    status: PaymentStatus,
+    checkoutId: string | null,
+  ) {
     if (amount < 0) {
       throw new NegativeAmountError()
     }
 
-    return new Payment(uuid, amount, status)
+    return new Payment(uuid, amount, status, checkoutId)
+  }
+
+  get status(): PaymentStatus {
+    return this._status
+  }
+
+  get checkoutId(): string | null {
+    return this._checkoutId
+  }
+
+  assignCheckoutId(checkoutId: string) {
+    if (this._status !== PaymentStatus.REGISTERED) {
+      throw new PaymentNotRegisteredError(this._status)
+    }
+
+    if (this.checkoutId !== null) {
+      throw new CheckoutAlreadyAssignedError()
+    }
+
+    this._checkoutId = checkoutId
   }
 }

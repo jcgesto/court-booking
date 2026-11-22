@@ -1,3 +1,4 @@
+import { createMock } from '@golevelup/ts-vitest'
 import type { TestingModule } from '@nestjs/testing'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { createTestModule } from '../../../../test/integration/test-module.js'
@@ -9,7 +10,9 @@ import { Weekday } from '../../domain/court/week-day.enum.js'
 import { ReservationsModule } from '../../reservations.module.js'
 import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
 import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
+import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
+import { PaymentGatewayPort } from '../ports/payment-gateway.port.js'
 import { ReserveCourtUseCase } from './reserve-court.use-case.js'
 
 // A Monday, so the reservation falls on the interval's weekday.
@@ -22,16 +25,29 @@ describe('ReserveCourtUseCase', () => {
   let useCase: ReserveCourtUseCase
   let courtRepository: CourtRepository
 
+  const paymentGateway = createMock<PaymentGatewayPort>()
+
   beforeAll(async () => {
-    moduleRef = await createTestModule([ReservationsModule])
+    moduleRef = await createTestModule(
+      [ReservationsModule],
+      [{ provide: PaymentGatewayPort, useValue: paymentGateway }],
+    )
     useCase = moduleRef.get(ReserveCourtUseCase)
     courtRepository = moduleRef.get(CourtRepository)
+  })
+
+  beforeEach(() => {
+    paymentGateway.createPayment.mockImplementation(async () => ({
+      checkoutId: getCheckoutId(),
+      checkoutUrl: 'https://checkout.example.com/pay',
+    }))
   })
 
   afterAll(async () => {
     await moduleRef.close()
   })
 
+  // TODO: setup pattern
   const saveMondayCourt = async () => {
     const court = getCourt({
       operatingIntervals: [
@@ -56,6 +72,24 @@ describe('ReserveCourtUseCase', () => {
 
     const found = await courtRepository.findByUuid(court.uuid)
     expect(found?.activeAndPendingReservations).toHaveLength(1)
+  })
+
+  it('should save the checkout id returned by the payment gateway in the payment', async () => {
+    const court = await saveMondayCourt()
+    const checkoutId = getCheckoutId()
+    paymentGateway.createPayment.mockResolvedValueOnce({
+      checkoutId,
+      checkoutUrl: 'https://checkout.example.com/pay',
+    })
+
+    await useCase.execute({
+      courtUuid: court.uuid,
+      ...getReserveCourtBody({ startTime: `${MONDAY}T10:00` }),
+    })
+
+    const found = await courtRepository.findByUuid(court.uuid)
+    const [reservation] = found?.activeAndPendingReservations ?? []
+    expect(reservation.payment.checkoutId).toBe(checkoutId)
   })
 
   it('should fail for a court that does not exist', async () => {
