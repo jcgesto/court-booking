@@ -4,11 +4,10 @@ import { PaymentGatewayPort } from '../../application/ports/payment-gateway.port
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { useTestApp } from '../../../../test/e2e/test-app.js'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
-import { Weekday } from '../../domain/court/week-day.enum.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
-import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
+import { buildCourt } from '../../testing/builders/court.builder.js'
 
 describe('CourtController (e2e)', () => {
   const db = useTestDatabase()
@@ -27,22 +26,14 @@ describe('CourtController (e2e)', () => {
 
   describe('POST /court/:courtUuid/reservation', () => {
     it('should reserve the court', async () => {
-      // A Monday, so the reservation falls on the court's operating weekday.
-      const MONDAY = '2026-11-16'
+      // The built court is open every day, so any day works.
+      const DAY = '2026-11-16'
 
-      const court = getCourt({
-        operatingIntervals: [
-          getOperatingInterval({
-            weekDay: Weekday.MONDAY,
-            start: '09:00',
-            end: '21:00',
-          }),
-        ],
-      })
+      const court = buildCourt().build()
       await testApp.app.get(CourtRepository).save(court)
       const body = getReserveCourtBody({
-        startTime: `${MONDAY}T10:00`,
-        endTime: `${MONDAY}T11:00`,
+        startTime: `${DAY}T10:00`,
+        endTime: `${DAY}T11:00`,
       })
 
       await request(testApp.app.getHttpServer())
@@ -55,8 +46,8 @@ describe('CourtController (e2e)', () => {
         with: { customer: true },
       })
       expect(reservation).toMatchObject({
-        startTime: `${MONDAY} 10:00:00`,
-        endTime: `${MONDAY} 11:00:00`,
+        startTime: `${DAY} 10:00:00`,
+        endTime: `${DAY} 11:00:00`,
         status: ReservationStatus.PENDING,
         customer: body.customer,
       })

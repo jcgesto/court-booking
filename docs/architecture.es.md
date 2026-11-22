@@ -282,7 +282,8 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.spec.ts` | Test que no necesita nada externo (dominio, controllers con los casos de uso como mocks), junto al fichero que prueba. `pnpm test` |
 | `.int-spec.ts` | Test de integración contra la base de datos de test, junto al fichero que prueba (ver `docs/database.es.md`). `pnpm test:int` |
 | `.e2e-spec.ts` | Test de la aplicación entera y la base de datos de test, junto al controller cuyos endpoints llama. `pnpm test:e2e` |
-| `.fixtures.ts` | Constructores de datos de prueba compartidos por los tests de un contexto, en `<contexto>/testing/` (excluidos del build) |
+| `.fixtures.ts` | Funciones que crean datos de prueba compartidos por los tests de un contexto, en `<contexto>/testing/` (excluidas del build) |
+| `.builder.ts` | Builder de datos de prueba de una entidad, con sus hijas añadidas con métodos `with…` (`buildCourt().withReservation(…)`), en `<contexto>/testing/builders/` (excluidos del build) |
 
 - **El sufijo dice qué necesita un test para ejecutarse, no qué capa prueba**, y todo test vive junto al fichero que prueba. Los tests no se replican en un árbol aparte: una segunda estructura hay que mantenerla al paso de `src/`, y un test que se queda atrás tras mover algo pasa desapercibido. La carpeta `test/` de la raíz solo contiene infraestructura compartida de tests, como `test/integration/` (base de datos de test) y `test/e2e/` (arranque de la aplicación).
 

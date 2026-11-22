@@ -3,15 +3,9 @@ import { DrizzleTransactionManager } from '../../../database/drizzle-transaction
 import { DrizzleCourtRepository } from './drizzle-court.repository.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../../domain/court/court-uuid.type.js'
-import { Weekday } from '../../domain/court/week-day.enum.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
-import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
-import { getCustomer } from '../../testing/customer.fixtures.js'
-import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
+import { buildCourt } from '../../testing/builders/court.builder.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
-
-// A Monday, so the reservation falls on the interval's weekday.
-const MONDAY = '2026-11-16'
 
 describe('DrizzleCourtRepository', () => {
   const db = useTestDatabase()
@@ -19,20 +13,9 @@ describe('DrizzleCourtRepository', () => {
     new DrizzleTransactionManager(db),
   )
 
-  const getMondayCourt = () =>
-    getCourt({
-      operatingIntervals: [
-        getOperatingInterval({
-          weekDay: Weekday.MONDAY,
-          start: '09:00',
-          end: '21:00',
-        }),
-      ],
-    })
-
   describe('when saving and finding a court', () => {
     it('should find a saved court with its operating intervals', async () => {
-      const court = getMondayCourt()
+      const court = buildCourt().build()
 
       await repository.save(court)
       const found = await repository.findByUuid(court.uuid)
@@ -46,11 +29,9 @@ describe('DrizzleCourtRepository', () => {
     })
 
     it('should find a saved court with its reservations, their customers and payments', async () => {
-      const court = getMondayCourt()
-      court.reserveCourt(
-        getCustomer(),
-        getReservationRange({ day: MONDAY, start: '10:00', end: '11:30' }),
-      )
+      const court = buildCourt()
+        .withReservation({ day: '2026-11-16', start: '10:00', end: '11:30' })
+        .build()
       const [reservation] = court.activeAndPendingReservations
 
       await repository.save(court)
@@ -76,11 +57,8 @@ describe('DrizzleCourtRepository', () => {
     })
 
     it('should update the checkout id of a payment already saved', async () => {
-      const court = getMondayCourt()
-      const reservation = court.reserveCourt(
-        getCustomer(),
-        getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
-      )
+      const court = buildCourt().withReservation().build()
+      const [reservation] = court.activeAndPendingReservations
       await repository.save(court)
       const checkoutId = getCheckoutId()
 
@@ -93,11 +71,7 @@ describe('DrizzleCourtRepository', () => {
     })
 
     it('should not load reservations that are no longer active or pending', async () => {
-      const court = getMondayCourt()
-      court.reserveCourt(
-        getCustomer(),
-        getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
-      )
+      const court = buildCourt().withReservation().build()
       const [reservation] = court.activeAndPendingReservations
       await repository.save(court)
 
@@ -117,7 +91,7 @@ describe('DrizzleCourtRepository', () => {
 
   describe('when checking whether a name is taken', () => {
     it('should report a name that is taken', async () => {
-      const court = getMondayCourt()
+      const court = buildCourt().build()
       await repository.save(court)
 
       expect(await repository.existsByName(court.name)).toBe(true)

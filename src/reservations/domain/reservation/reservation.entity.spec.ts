@@ -16,12 +16,11 @@ import {
   getReservationDate,
   getRandomDay,
 } from '../../testing/reservation-date.fixtures.js'
-import {
-  getReservation,
-  getReservationWithStatus,
-} from '../../testing/reservation.fixtures.js'
+import { getReservation } from '../../testing/reservation.fixtures.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
-import { getCheckoutId, getPayment } from '../../testing/payment.fixtures.js'
+import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import { buildPayment } from '../../testing/builders/payment.builder.js'
+import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { PaymentStatus } from '../payment/payment-status.enum.js'
 
 describe('Reservation', () => {
@@ -89,7 +88,7 @@ describe('Reservation', () => {
   describe('when restoring a reservation', () => {
     it('should keep the stored uuid, payment, expiration and status', () => {
       const uuid = newUuid<ReservationUuid>()
-      const payment = getPayment()
+      const payment = buildPayment().build()
       const expiresAt = faker.date.past()
       const status = faker.helpers.enumValue(ReservationStatus)
       const day = getRandomDay()
@@ -119,7 +118,7 @@ describe('Reservation', () => {
           newUuid<ReservationUuid>(),
           newUuid<CourtUuid>(),
           getCustomer(),
-          getPayment(),
+          buildPayment().build(),
           getReservationDate({ day, time: '11:00' }),
           getReservationDate({ day, time: '10:00' }),
           faker.date.past(),
@@ -134,7 +133,7 @@ describe('Reservation', () => {
           newUuid<ReservationUuid>(),
           newUuid<CourtUuid>(),
           getCustomer(),
-          getPayment(),
+          buildPayment().build(),
           getReservationDate({ day: '2026-04-20', time: '23:00' }),
           getReservationDate({ day: '2026-04-21', time: '00:30' }),
           faker.date.past(),
@@ -148,7 +147,7 @@ describe('Reservation', () => {
     it.each([ReservationStatus.PENDING, ReservationStatus.ACTIVE])(
       'should cancel a %s reservation',
       (status) => {
-        const reservation = getReservationWithStatus({ status: status })
+        const reservation = buildReservation({ status }).build()
 
         reservation.cancel()
 
@@ -157,9 +156,9 @@ describe('Reservation', () => {
     )
 
     it('should reject cancelling a reservation that is already cancelled', () => {
-      const reservation = getReservationWithStatus({
+      const reservation = buildReservation({
         status: ReservationStatus.CANCELLED,
-      })
+      }).build()
 
       expect(() => reservation.cancel()).toThrow(
         ReservationAlreadyCancelledError,
@@ -167,9 +166,9 @@ describe('Reservation', () => {
     })
 
     it('should reject cancelling a reservation that is already completed', () => {
-      const reservation = getReservationWithStatus({
+      const reservation = buildReservation({
         status: ReservationStatus.COMPLETED,
-      })
+      }).build()
 
       expect(() => reservation.cancel()).toThrow(
         ReservationAlreadyCompletedError,
@@ -182,7 +181,7 @@ describe('Reservation', () => {
     it.each([ReservationStatus.PENDING, ReservationStatus.ACTIVE])(
       'should complete a %s reservation',
       (status) => {
-        const reservation = getReservationWithStatus({ status: status })
+        const reservation = buildReservation({ status }).build()
 
         reservation.complete()
 
@@ -191,9 +190,9 @@ describe('Reservation', () => {
     )
 
     it('should leave a completed reservation completed', () => {
-      const reservation = getReservationWithStatus({
+      const reservation = buildReservation({
         status: ReservationStatus.COMPLETED,
-      })
+      }).build()
 
       reservation.complete()
 
@@ -201,9 +200,9 @@ describe('Reservation', () => {
     })
 
     it('should reject completing a cancelled reservation', () => {
-      const reservation = getReservationWithStatus({
+      const reservation = buildReservation({
         status: ReservationStatus.CANCELLED,
-      })
+      }).build()
 
       expect(() => reservation.complete()).toThrow(
         CancelledReservationCannotBeCompletedError,
@@ -214,9 +213,7 @@ describe('Reservation', () => {
 
   describe('when assigning a checkout id', () => {
     it('should assign it to the payment of a pending reservation', () => {
-      const reservation = getReservationWithStatus({
-        status: ReservationStatus.PENDING,
-      })
+      const reservation = buildReservation().build()
       const checkoutId = getCheckoutId()
 
       reservation.assignCheckoutId(checkoutId)
@@ -229,7 +226,7 @@ describe('Reservation', () => {
       ReservationStatus.CANCELLED,
       ReservationStatus.COMPLETED,
     ])('should reject a reservation in status %s', (status) => {
-      const reservation = getReservationWithStatus({ status })
+      const reservation = buildReservation({ status }).build()
 
       expect(() => reservation.assignCheckoutId(getCheckoutId())).toThrow(
         ReservationNotPendingError,

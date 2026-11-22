@@ -282,7 +282,8 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
 | `.int-spec.ts` | Integration test against the test database, next to the file it tests (see `docs/database.md`). `pnpm test:int` |
 | `.e2e-spec.ts` | Test of the whole application and the test database, next to the controller whose endpoints it calls. `pnpm test:e2e` |
-| `.fixtures.ts` | Test data builders shared by a context's tests, in `<context>/testing/` (excluded from the build) |
+| `.fixtures.ts` | Functions that create test data shared by a context's tests, in `<context>/testing/` (excluded from the build) |
+| `.builder.ts` | Test data builder of an entity, with its children added by `with…` methods (`buildCourt().withReservation(…)`), in `<context>/testing/builders/` (excluded from the build) |
 
 - **The suffix says what a test needs to run, not which layer it tests**, and every test lives next to the file it tests. Tests are not mirrored in a separate tree: a second structure has to be kept in step with `src/`, and a test left behind after a move goes unnoticed. The root `test/` folder only holds shared test infrastructure, such as `test/integration/` (test database) and `test/e2e/` (starting the application).
 

@@ -9,7 +9,8 @@ import { Weekday } from './week-day.enum.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
 import { getCustomer } from '../../testing/customer.fixtures.js'
-import { getReservation } from '../../testing/reservation.fixtures.js'
+import { buildCourt } from '../../testing/builders/court.builder.js'
+import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
@@ -134,7 +135,7 @@ describe('Court', () => {
           end: '21:00',
         }),
       ]
-      const reservations = [getReservation({ start: '10:00', end: '11:00' })]
+      const reservations = [buildReservation().build()]
 
       const court = Court.restore(
         uuid,
@@ -176,8 +177,8 @@ describe('Court', () => {
   })
 
   describe('when reserving a court', () => {
-    const getMondayCourt = (): Court =>
-      getCourt({
+    const buildMondayCourt = () =>
+      buildCourt({
         operatingIntervals: [
           getOperatingInterval({
             weekDay: Weekday.MONDAY,
@@ -186,6 +187,12 @@ describe('Court', () => {
           }),
         ],
       })
+    const getMondayCourt = (): Court => buildMondayCourt().build()
+    // A Monday court that already has a reservation from 10:00 to 11:00.
+    const getMondayCourtWithReservation = (): Court =>
+      buildMondayCourt()
+        .withReservation({ day: MONDAY, start: '10:00', end: '11:00' })
+        .build()
 
     it('should add a reservation that fits an interval of its weekday', () => {
       const court = getMondayCourt()
@@ -292,11 +299,7 @@ describe('Court', () => {
     ])(
       'should reject a reservation that %s of an existing one',
       (_case, start, end) => {
-        const court = getMondayCourt()
-        court.reserveCourt(
-          getCustomer(),
-          getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
-        )
+        const court = getMondayCourtWithReservation()
         const [existing] = court.activeAndPendingReservations
 
         expect(() =>
@@ -315,11 +318,7 @@ describe('Court', () => {
     ])(
       'should accept a reservation that ends or starts %s an existing one',
       (_case, start, end) => {
-        const court = getMondayCourt()
-        court.reserveCourt(
-          getCustomer(),
-          getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
-        )
+        const court = getMondayCourtWithReservation()
 
         court.reserveCourt(
           getCustomer(),
@@ -331,11 +330,7 @@ describe('Court', () => {
     )
 
     it('should accept the same hours on a different date', () => {
-      const court = getMondayCourt()
-      court.reserveCourt(
-        getCustomer(),
-        getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
-      )
+      const court = getMondayCourtWithReservation()
 
       court.reserveCourt(
         getCustomer(),
@@ -347,25 +342,9 @@ describe('Court', () => {
   })
 
   describe('when assigning a checkout id to a reservation', () => {
-    const getMondayCourtWithReservation = () => {
-      const court = getCourt({
-        operatingIntervals: [
-          getOperatingInterval({
-            weekDay: Weekday.MONDAY,
-            start: '09:00',
-            end: '21:00',
-          }),
-        ],
-      })
-      const reservation = court.reserveCourt(
-        getCustomer(),
-        getReservationRange({ day: MONDAY, start: '10:00', end: '11:00' }),
-      )
-      return { court, reservation }
-    }
-
     it('should assign it to the payment of the reservation', () => {
-      const { court, reservation } = getMondayCourtWithReservation()
+      const court = buildCourt().withReservation().build()
+      const [reservation] = court.activeAndPendingReservations
       const checkoutId = getCheckoutId()
 
       court.assignReservationCheckoutId(reservation.uuid, checkoutId)
@@ -374,7 +353,7 @@ describe('Court', () => {
     })
 
     it('should reject a reservation that is not active or pending in the court', () => {
-      const { court } = getMondayCourtWithReservation()
+      const court = buildCourt().withReservation().build()
 
       expect(() =>
         court.assignReservationCheckoutId(

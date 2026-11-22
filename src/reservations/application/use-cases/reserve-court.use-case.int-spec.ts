@@ -6,17 +6,16 @@ import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { ReservationOverlapError } from '../../domain/court/reservation-overlap.error.js'
-import { Weekday } from '../../domain/court/week-day.enum.js'
 import { ReservationsModule } from '../../reservations.module.js'
-import { getCourt, getOperatingInterval } from '../../testing/court.fixtures.js'
+import { buildCourt } from '../../testing/builders/court.builder.js'
 import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 import { PaymentGatewayPort } from '../ports/payment-gateway.port.js'
 import { ReserveCourtUseCase } from './reserve-court.use-case.js'
 
-// A Monday, so the reservation falls on the interval's weekday.
-const MONDAY = '2026-11-16'
+// The built court is open every day, so any day works.
+const DAY = '2026-11-16'
 
 describe('ReserveCourtUseCase', () => {
   // Only empties the tables before each test: the use case uses the module's pool.
@@ -47,27 +46,18 @@ describe('ReserveCourtUseCase', () => {
     await moduleRef.close()
   })
 
-  // TODO: setup pattern
-  const saveMondayCourt = async () => {
-    const court = getCourt({
-      operatingIntervals: [
-        getOperatingInterval({
-          weekDay: Weekday.MONDAY,
-          start: '09:00',
-          end: '21:00',
-        }),
-      ],
-    })
+  const saveCourt = async () => {
+    const court = buildCourt().build()
     await courtRepository.save(court)
     return court
   }
 
   it('should save the reservation in the court', async () => {
-    const court = await saveMondayCourt()
+    const court = await saveCourt()
 
     await useCase.execute({
       courtUuid: court.uuid,
-      ...getReserveCourtBody({ startTime: `${MONDAY}T10:00` }),
+      ...getReserveCourtBody({ startTime: `${DAY}T10:00` }),
     })
 
     const found = await courtRepository.findByUuid(court.uuid)
@@ -75,7 +65,7 @@ describe('ReserveCourtUseCase', () => {
   })
 
   it('should save the checkout id returned by the payment gateway in the payment', async () => {
-    const court = await saveMondayCourt()
+    const court = await saveCourt()
     const checkoutId = getCheckoutId()
     paymentGateway.createPayment.mockResolvedValueOnce({
       checkoutId,
@@ -84,7 +74,7 @@ describe('ReserveCourtUseCase', () => {
 
     await useCase.execute({
       courtUuid: court.uuid,
-      ...getReserveCourtBody({ startTime: `${MONDAY}T10:00` }),
+      ...getReserveCourtBody({ startTime: `${DAY}T10:00` }),
     })
 
     const found = await courtRepository.findByUuid(court.uuid)
@@ -96,17 +86,17 @@ describe('ReserveCourtUseCase', () => {
     await expect(
       useCase.execute({
         courtUuid: newUuid<CourtUuid>(),
-        ...getReserveCourtBody({ startTime: `${MONDAY}T10:00` }),
+        ...getReserveCourtBody({ startTime: `${DAY}T10:00` }),
       }),
     ).rejects.toThrow(CourtNotFoundError)
   })
 
   it('should let only one of two simultaneous reservations of the same slot in', async () => {
-    const court = await saveMondayCourt()
+    const court = await saveCourt()
     const reserveTheSlot = () =>
       useCase.execute({
         courtUuid: court.uuid,
-        ...getReserveCourtBody({ startTime: `${MONDAY}T10:00` }),
+        ...getReserveCourtBody({ startTime: `${DAY}T10:00` }),
       })
     // Not a mock: the real read plus a pause, so that without the lock both
     // calls read the court before either saves. Otherwise the first call can

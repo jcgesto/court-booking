@@ -1,16 +1,69 @@
-import {
-  getCheckoutId,
-  getPayment,
-  getPaymentWithStatus,
-} from '../../testing/payment.fixtures.js'
+import { faker } from '@faker-js/faker'
+import { newUuid } from '../../../shared/domain/uuid.type.js'
+import { buildPayment } from '../../testing/builders/payment.builder.js'
+import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import { NegativeAmountError } from './negative-amount.error.js'
+import { Payment } from './payment.entity.js'
 import { PaymentStatus } from './payment-status.enum.js'
+import { PaymentUuid } from './payment-uuid.type.js'
 import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
 import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
 
 describe('Payment', () => {
+  describe('when creating a payment', () => {
+    it('should create a registered payment without a checkout id', () => {
+      const amount = faker.number.int({ min: 1, max: 50000 })
+
+      const payment = Payment.create(amount)
+
+      expect(payment.uuid).toBeDefined()
+      expect(payment.amount).toBe(amount)
+      expect(payment.status).toBe(PaymentStatus.REGISTERED)
+      expect(payment.checkoutId).toBeNull()
+    })
+
+    // A discount or coupon, not modelled yet, may cover the whole price.
+    it('should accept a payment of 0', () => {
+      const payment = Payment.create(0)
+
+      expect(payment.amount).toBe(0)
+    })
+
+    it('should reject a negative amount', () => {
+      expect(() => Payment.create(-1)).toThrow(NegativeAmountError)
+    })
+  })
+
+  describe('when restoring a payment', () => {
+    it('should keep the stored uuid, amount, status and checkout id', () => {
+      const uuid = newUuid<PaymentUuid>()
+      const amount = faker.number.int({ min: 1, max: 50000 })
+      const status = faker.helpers.enumValue(PaymentStatus)
+      const checkoutId = getCheckoutId()
+
+      const payment = Payment.restore(uuid, amount, status, checkoutId)
+
+      expect(payment.uuid).toBe(uuid)
+      expect(payment.amount).toBe(amount)
+      expect(payment.status).toBe(status)
+      expect(payment.checkoutId).toBe(checkoutId)
+    })
+
+    it('should reject a negative amount', () => {
+      expect(() =>
+        Payment.restore(
+          newUuid<PaymentUuid>(),
+          -1,
+          PaymentStatus.REGISTERED,
+          null,
+        ),
+      ).toThrow(NegativeAmountError)
+    })
+  })
+
   describe('when assigning a checkout id', () => {
     it('should keep the checkout id of a registered payment', () => {
-      const payment = getPayment()
+      const payment = buildPayment().build()
       const checkoutId = getCheckoutId()
 
       payment.assignCheckoutId(checkoutId)
@@ -20,10 +73,7 @@ describe('Payment', () => {
 
     it('should reject a payment that already has a checkout id', () => {
       const checkoutId = getCheckoutId()
-      const payment = getPaymentWithStatus({
-        status: PaymentStatus.REGISTERED,
-        checkoutId,
-      })
+      const payment = buildPayment({ checkoutId }).build()
 
       expect(() => payment.assignCheckoutId(getCheckoutId())).toThrow(
         CheckoutAlreadyAssignedError,
@@ -37,7 +87,7 @@ describe('Payment', () => {
       PaymentStatus.REFUND_CONFIRMED,
       PaymentStatus.EXPIRED,
     ])('should reject a payment in status %s', (status) => {
-      const payment = getPaymentWithStatus({ status })
+      const payment = buildPayment({ status }).build()
 
       expect(() => payment.assignCheckoutId(getCheckoutId())).toThrow(
         PaymentNotRegisteredError,
