@@ -17,6 +17,8 @@ import { ReservationNotFoundError } from '../../domain/court/reservation-not-fou
 import { ReservationNotPendingError } from '../../domain/reservation/reservation-not-pending.error.js'
 import { PaymentNotRegisteredError } from '../../domain/payment/payment-not-registered.error.js'
 import { CheckoutAlreadyAssignedError } from '../../domain/payment/checkout-already-assigned.error.js'
+import { InvalidStatusForExpirationError } from '../../domain/payment/invalid-status-for-expiration.error.js'
+import { ReservationStatusNotValidForExpirationError } from '../../domain/reservation/reservation-status-not-valid-for-expiration.error.js'
 
 /** What the API answers for each error of the reservations context. */
 export const reservationsHttpStatus: HttpStatusByError = [
@@ -42,4 +44,6 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [ReservationNotPendingError, HttpStatus.CONFLICT],
   [PaymentNotRegisteredError, HttpStatus.CONFLICT],
   [CheckoutAlreadyAssignedError, HttpStatus.CONFLICT],
+  [ReservationStatusNotValidForExpirationError, HttpStatus.CONFLICT],
+  [InvalidStatusForExpirationError, HttpStatus.CONFLICT],
 ]

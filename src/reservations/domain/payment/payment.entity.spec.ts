@@ -2,6 +2,7 @@ import { faker } from '@faker-js/faker'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { buildPayment } from '../../testing/builders/payment.builder.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import { InvalidStatusForExpirationError } from './invalid-status-for-expiration.error.js'
 import { NegativeAmountError } from './negative-amount.error.js'
 import { Payment } from './payment.entity.js'
 import { PaymentStatus } from './payment-status.enum.js'
@@ -93,6 +94,28 @@ describe('Payment', () => {
         PaymentNotRegisteredError,
       )
       expect(payment.checkoutId).toBeNull()
+    })
+  })
+
+  describe('when expiring a payment', () => {
+    it('should expire a registered payment', () => {
+      const payment = buildPayment().build()
+
+      payment.expire()
+
+      expect(payment.status).toBe(PaymentStatus.EXPIRED)
+    })
+
+    it.each([
+      PaymentStatus.COMPLETED,
+      PaymentStatus.REFUND_REQUESTED,
+      PaymentStatus.REFUND_CONFIRMED,
+      PaymentStatus.EXPIRED,
+    ])('should reject a payment in status %s', (status) => {
+      const payment = buildPayment({ status }).build()
+
+      expect(() => payment.expire()).toThrow(InvalidStatusForExpirationError)
+      expect(payment.status).toBe(status)
     })
   })
 })

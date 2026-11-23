@@ -166,4 +166,16 @@ export class Court {
       }
     }
   }
+
+  expireReservation(reservationUuid: ReservationUuid): void {
+    const reservation = this.activeAndPendingReservations.find(
+      (r) => r.uuid === reservationUuid,
+    )
+
+    if (!reservation) {
+      throw new ReservationNotFoundError()
+    }
+
+    reservation.expire()
+  }
 }

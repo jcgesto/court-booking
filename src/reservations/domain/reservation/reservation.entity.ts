@@ -2,6 +2,7 @@ import { CancelledReservationCannotBeCompletedError } from './cancelled-reservat
 import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
 import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
 import { ReservationNotPendingError } from './reservation-not-pending.error.js'
+import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
 import { Customer } from '../customer/customer.entity.js'
@@ -77,6 +78,16 @@ export class Reservation {
 
   get status(): ReservationStatus {
     return this._status
+  }
+
+  expire(): void {
+    if (this._status !== ReservationStatus.PENDING) {
+      throw new ReservationStatusNotValidForExpirationError(this._status)
+    }
+
+    this.payment.expire()
+
+    this._status = ReservationStatus.EXPIRED
   }
 
   cancel(): void {

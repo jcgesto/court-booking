@@ -1,0 +1,1 @@
+ALTER TYPE "reservations"."reservation_status" ADD VALUE 'EXPIRED';

@@ -2,6 +2,7 @@ import { CancelledReservationCannotBeCompletedError } from './cancelled-reservat
 import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
 import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
 import { ReservationNotPendingError } from './reservation-not-pending.error.js'
+import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
 import { faker } from '@faker-js/faker'
 import {
   EXPIRATION_TIME_IN_MINUTES,
@@ -232,6 +233,32 @@ describe('Reservation', () => {
         ReservationNotPendingError,
       )
       expect(reservation.payment.checkoutId).toBeNull()
+    })
+  })
+
+  describe('when expiring a reservation', () => {
+    it('should expire a pending reservation and its payment', () => {
+      const reservation = buildReservation().build()
+
+      reservation.expire()
+
+      expect(reservation.status).toBe(ReservationStatus.EXPIRED)
+      expect(reservation.payment.status).toBe(PaymentStatus.EXPIRED)
+    })
+
+    it.each([
+      ReservationStatus.ACTIVE,
+      ReservationStatus.CANCELLED,
+      ReservationStatus.COMPLETED,
+      ReservationStatus.EXPIRED,
+    ])('should reject a reservation in status %s', (status) => {
+      const reservation = buildReservation({ status }).build()
+
+      expect(() => reservation.expire()).toThrow(
+        ReservationStatusNotValidForExpirationError,
+      )
+      expect(reservation.status).toBe(status)
+      expect(reservation.payment.status).toBe(PaymentStatus.REGISTERED)
     })
   })
 })

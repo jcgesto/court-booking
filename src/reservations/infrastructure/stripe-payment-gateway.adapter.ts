@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config'
 import Stripe from 'stripe'
 import { PaymentCreationResponse } from '../application/ports/payment-creation-response.js'
 import { Injectable } from '@nestjs/common'
+import { CheckoutExpirationResult } from '../application/ports/checkout-expiration-result.enum.js'
 
 const STRIPE_API_VERSION = '2026-11-18.endive'
 
@@ -69,6 +70,30 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
     return {
       checkoutId: session.id,
       checkoutUrl: url,
+    }
+  }
+
+  async expireCheckout(checkoutId: string): Promise<CheckoutExpirationResult> {
+    try {
+      await this.stripe.checkout.sessions.expire(checkoutId)
+      return CheckoutExpirationResult.EXPIRATION_COMPLETED
+    } catch (error) {
+      // Stripe only expires an `open` session and does not document the error
+      // code for the rest, so on a rejected request read the session's status.
+      if (!(error instanceof Stripe.errors.StripeInvalidRequestError)) {
+        throw error // network, rate limit, auth: the next run retries
+      }
+
+      const session = await this.stripe.checkout.sessions.retrieve(checkoutId)
+
+      switch (session.status) {
+        case 'expired':
+          return CheckoutExpirationResult.ALREADY_EXPIRED // already expired: by an earlier run, or by `expires_at`
+        case 'complete':
+          return CheckoutExpirationResult.ALREADY_PAID // the customer paid in time: leave it to the webhook
+        default:
+          throw error // still `open` and Stripe refused anyway: unexpected
+      }
     }
   }
 

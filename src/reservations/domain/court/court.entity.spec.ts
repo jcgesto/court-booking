@@ -14,6 +14,7 @@ import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
+import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
 
 // Fixed dates so the weekday is known.
@@ -352,7 +353,7 @@ describe('Court', () => {
       expect(reservation.payment.checkoutId).toBe(checkoutId)
     })
 
-    it('should reject a reservation that is not active or pending in the court', () => {
+    it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
       const court = buildCourt().withReservation().build()
 
       expect(() =>
@@ -361,6 +362,25 @@ describe('Court', () => {
           getCheckoutId(),
         ),
       ).toThrow(ReservationNotFoundError)
+    })
+  })
+
+  describe('when expiring a reservation', () => {
+    it('should expire the reservation', () => {
+      const court = buildCourt().withReservation().build()
+      const [reservation] = court.activeAndPendingReservations
+
+      court.expireReservation(reservation.uuid)
+
+      expect(reservation.status).toBe(ReservationStatus.EXPIRED)
+    })
+
+    it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
+      const court = buildCourt().withReservation().build()
+
+      expect(() => court.expireReservation(newUuid<ReservationUuid>())).toThrow(
+        ReservationNotFoundError,
+      )
     })
   })
 })

@@ -68,7 +68,7 @@ Un job programado se ejecuta cada minuto en una sola instancia. Para cada reserv
     - `expired`: la reserva pasa a `EXPIRED`. Esto cubre también una ejecución anterior que expiró la sesión pero no llegó a guardar.
     - `complete`: el cliente pagó a tiempo. La reserva se deja `PENDING` para que la confirme el webhook.
 
-La reserva se marca `EXPIRED` con el bloqueo de la pista, y solo si sigue `PENDING`.
+La llamada a Stripe se hace sin el bloqueo de la pista, para que una petición HTTP nunca bloquee las reservas nuevas de esa pista. Después, con el bloqueo, el job recarga la pista y marca la reserva `EXPIRED`, junto con su pago, solo si sigue `PENDING`. Si ya no lo está (el webhook la confirmó entre medias), el dominio rechaza el cambio y el job registra el error solo con los ids. Cada reserva se procesa por separado: un fallo se registra y el job sigue con la siguiente; la siguiente pasada la vuelve a coger si sigue `PENDING`.
 
 ### 6. El cliente vuelve
 
@@ -102,17 +102,17 @@ Transiciones: `PENDING` → `ACTIVE`, `EXPIRED` o `CANCELLED`; `ACTIVE` → `COM
 | --- | --- |
 | `REGISTERED` | Creado con la reserva; el cliente aún no ha pagado |
 | `COMPLETED` | El importe se ha cobrado |
+| `EXPIRED` | Su reserva caducó antes de que el cliente pagara; no se movió dinero |
 | `REFUND_REQUESTED` | Se ha pedido el reembolso de un pago completado |
 | `REFUND_CONFIRMED` | Stripe ha confirmado el reembolso |
 
-Transiciones: `REGISTERED` → `COMPLETED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`. Un pago cuya reserva caducó se queda `REGISTERED`: no se movió dinero.
+Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`. Cuando una reserva caduca, su pago caduca con ella.
 
 ### Diferencias con el código actual
 
-- `ReservationStatus` no tiene `EXPIRED`, y `Reservation.expire()` marca la reserva como `CANCELLED`.
-- `PaymentStatus` tiene `EXPIRED`, y una reserva caducada pasa su pago a ese estado en lugar de dejarlo `REGISTERED`.
-- La URL de la página de pago no se devuelve al cliente, y `success_url` es un valor provisional.
-- No hay webhook. El job programado no está terminado y todavía no sigue el paso 5.
+- No hay webhook, así que todavía ninguna reserva pasa a `ACTIVE` ni ningún pago a `COMPLETED`.
+- El job programado se ejecuta en todas las instancias de la aplicación: todavía nada hace que se ejecute en una sola. `waitForCompletion` solo evita que una pasada se solape con la anterior dentro de la misma instancia. Que dos instancias lo ejecuten a la vez es seguro, porque cada reserva solo se expira si sigue `PENDING`, pero se hace el trabajo dos veces.
+- Una expiración fallida se registra con el objeto de error entero, no solo con los ids, y un error de base de datos puede llevar datos personales. Ver "Registrar errores sin datos personales" en `docs/roadmap.md`.
 
 ## Decisiones pendientes
 

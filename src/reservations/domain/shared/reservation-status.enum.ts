@@ -12,4 +12,5 @@ export enum ReservationStatus {
    */
   COMPLETED = 'COMPLETED',
   CANCELLED = 'CANCELLED',
+  EXPIRED = 'EXPIRED',
 }

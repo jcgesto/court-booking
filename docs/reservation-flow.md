@@ -68,7 +68,7 @@ A scheduled job runs every minute on a single instance. For each `PENDING` reser
     - `expired`: the reservation becomes `EXPIRED`. This also covers a previous run that expired the session but failed to save.
     - `complete`: the customer paid in time. The reservation is left `PENDING` for the webhook to confirm it.
 
-The reservation is marked `EXPIRED` holding the court's lock, and only if it is still `PENDING`.
+The call to Stripe is made without holding the court's lock, so an HTTP request never blocks new reservations of that court. Then, holding the lock, the job reloads the court and marks the reservation `EXPIRED`, with its payment, only if it is still `PENDING`. If it no longer is (the webhook confirmed it in between), the domain rejects the change and the job logs the error with the ids only. Each reservation is handled on its own: a failure is logged and the job moves on to the next one, which picks it up again on the following run if it is still `PENDING`.
 
 ### 6. The customer comes back
 
@@ -102,17 +102,17 @@ Transitions: `PENDING` → `ACTIVE`, `EXPIRED` or `CANCELLED`; `ACTIVE` → `COM
 | --- | --- |
 | `REGISTERED` | Created with the reservation; the customer has not paid yet |
 | `COMPLETED` | The amount has been charged |
+| `EXPIRED` | Its reservation expired before the customer paid; no money was moved |
 | `REFUND_REQUESTED` | A refund of a completed payment has been requested |
 | `REFUND_CONFIRMED` | Stripe has confirmed the refund |
 
-Transitions: `REGISTERED` → `COMPLETED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`. A payment whose reservation expired stays `REGISTERED`: no money was moved.
+Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`. When a reservation expires, its payment expires with it.
 
 ### Differences from the current code
 
-- `ReservationStatus` has no `EXPIRED`, and `Reservation.expire()` marks the reservation as `CANCELLED`.
-- `PaymentStatus` has `EXPIRED`, and an expired reservation moves its payment to it instead of leaving it `REGISTERED`.
-- The payment page URL is not returned to the customer, and `success_url` is a placeholder.
-- There is no webhook. The scheduled job is not finished and does not follow step 5 yet.
+- There is no webhook, so reservations never become `ACTIVE` and payments never become `COMPLETED` yet.
+- The scheduled job runs on every instance of the application: nothing makes it run on a single one yet. `waitForCompletion` only stops a run from overlapping the previous one within the same instance. Two instances running it at once is safe, because each reservation is expired only if it is still `PENDING`, but it does the work twice.
+- A failed expiration is logged with the whole error object, not with the ids only, and a database error can carry personal data. See "Log errors without personal data" in `docs/roadmap.md`.
 
 ## Pending decisions
 
