@@ -63,4 +63,10 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 ## Low
 
-Nothing yet.
+### Review that test names say clearly what is being tested
+
+**Problem.** Some test names describe something other than what the test sets up. In `court.entity.spec.ts`, two tests were named *should reject a reservation that is not active or pending in the court*: the name speaks of statuses, but the test passes a uuid the court does not have. The wording came from how the repository loads reservations, not from the test. Next to the reservation test that rejects the statuses that cannot expire, the two looked like they tested the same thing. Both have been renamed; the rest of the tests have not been reviewed.
+
+**Criterion.** The name says what goes in (the state or input the test prepares) and what comes out (the expected result or the specific error). It does not describe how the data is loaded or other details the test does not set up.
+
+**Done when** every test name in `src/` (`*.spec.ts`, `*.int-spec.ts`, `*.e2e-spec.ts`) has been reviewed against the criterion and the misleading ones renamed. Whether to also write the criterion down as a rule (in "Testing strategy" in `docs/architecture.md` or in `.claude/rules/`) is to be decided.

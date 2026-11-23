@@ -63,4 +63,10 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 ## Baja
 
-Nada todavía.
+### Revisar que los nombres de los tests digan con claridad qué se prueba
+
+**Problema.** Algunos nombres de test describen algo distinto de lo que prepara el test. En `court.entity.spec.ts`, dos tests se llamaban *should reject a reservation that is not active or pending in the court*: el nombre habla de estados, pero el test pasa un uuid que la pista no tiene. La redacción venía de cómo carga las reservas el repositorio, no del test. Junto al test de la reserva que rechaza los estados que no pueden expirar, parecía que los dos probaban lo mismo. Los dos se han renombrado; el resto de los tests no se ha revisado.
+
+**Criterio.** El nombre dice qué entra (el estado o la entrada que prepara el test) y qué sale (el resultado esperado o el error concreto). No describe cómo se cargan los datos ni otros detalles que el test no prepara.
+
+**Hecho cuando** se hayan revisado todos los nombres de test de `src/` (`*.spec.ts`, `*.int-spec.ts`, `*.e2e-spec.ts`) con este criterio y se hayan renombrado los que confunden. Está por decidir si el criterio se escribe además como regla (en "Testing strategy" de `docs/architecture.md` o en `.claude/rules/`).
