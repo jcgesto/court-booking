@@ -6,9 +6,35 @@ Trabajo pendiente, agrupado por prioridad. Cada item resume el análisis que hay
 - **Media**: hoy no rompe nada, pero conviene hacerlo antes de que crezca lo que protege.
 - **Baja**: mejoras sin urgencia.
 
+Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene que estar hecho antes de que la aplicación pase a producción. Para listarlos, busca la etiqueta.
+
 ## Alta
 
-Nada todavía.
+### Registrar errores sin datos personales (`toLoggableError`) `[blocks production]`
+
+**Problema.** `ReservationExpirationUseCase` registra cada expiración fallida con el objeto de error entero (`{ ...expiredReservation, error }`). Cuando el error viene de la base de datos, al serializarlo se incluye su `cause`, que puede llevar datos personales. Todos los casos de uso que registren errores se van a encontrar con lo mismo, y hoy cada uno lo resolvería a su manera.
+
+**Qué lleva cada tipo de error.** Dentro del caso de uso de expiración, un error puede venir de:
+
+- **La base de datos** (`findByUuid`, `save`, el bloqueo de `withLock`). Aquí está el riesgo. Según lo verificado en "Verified behaviour" de `docs/database.md`:
+  - el `DrizzleQueryError` de primer nivel es seguro: su mensaje lleva el SQL con marcadores y sin valores, su `stack` tampoco los lleva, y `params` está vacío;
+  - el error original de PostgreSQL en `error.cause` puede incluir valores: en `message` cuando un tipo no es válido (`invalid input syntax for type integer: "<valor>"`) y en `detail` cuando se viola una restricción única (`Key (email)=(<valor>) already exists.`);
+  - guardar una pista también hace *upsert* de sus clientes (nombre, email, teléfono), así que un `save` fallido es justo el caso en que `detail` lleva datos personales.
+- **Stripe** (`expireCheckout`). Riesgo bajo: expirar y consultar una sesión no debería devolver datos del cliente. Pero el error del SDK guarda la respuesta original (`raw`) y las cabeceras, y no se ha comprobado qué contienen en todos los casos.
+- **El dominio** (`CourtNotFoundError`, `ReservationNotFoundError`, `ReservationNotPendingError`…). Seguros: sus mensajes los escribe el proyecto, y `.claude/rules/personal-data.md` prohíbe meter datos personales en ellos.
+- **Cualquier otro** (un `TypeError`, por ejemplo). No lleva datos de consultas, pero su contenido no se conoce de antemano.
+
+**Qué basta para depurar.**
+
+- Siempre: los ids de lo que se estaba procesando (en la expiración, `reservationUuid`, `courtUuid` y `checkoutId`) y el nombre del error.
+- Base de datos: el mensaje del `DrizzleQueryError` (el SQL sin valores) y, de `cause`, solo `code` (SQLSTATE, por ejemplo `23505`, o `55P03` cuando se agota el `lock_timeout`), `constraint` y `table`.
+- Stripe: `type`, `code`, `statusCode` y `requestId`. Con el `requestId` se encuentra la petición completa en el panel de Stripe sin que sus datos pasen por los logs.
+- Dominio: nombre y mensaje.
+- El `stack` del error de primer nivel, nunca nada de `cause`.
+
+**Propuesta.** Una función compartida, `toLoggableError(error)`, que convierta cualquier error en un objeto seguro para el log, con una rama por cada tipo de error de arriba. Sería el único sitio donde vive la regla de privacidad para los logs, y se probaría con datos inventados para cada rama, incluido un error de PostgreSQL cuyo `detail` lleve un valor que no debe aparecer en la salida. Dónde vive (`shared/`, o `src/database/` para la rama de base de datos) está por decidir.
+
+**Hecho cuando** la función exista con sus tests, el caso de uso de expiración la use y `.claude/rules/personal-data.md` diga que los errores se registran a través de ella.
 
 ## Media
 
