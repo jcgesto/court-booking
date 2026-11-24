@@ -37,6 +37,7 @@ El caso de uso de reservar valida la petición y, con el bloqueo de la pista (ve
 Después del commit, nunca con el bloqueo puesto:
 
 - Se crea la Checkout Session de Stripe con `expires_at` a 31 minutos y el uuid de la reserva como `client_reference_id` y como `bookingId` en la `metadata` de la sesión. Es el único valor que va en la `metadata` (ver `docs/privacy.md`).
+- **Solo se ofrecen métodos de pago que se confirman al momento.** La sesión excluye, con `excluded_payment_method_types`, los métodos cuyo pago se confirma horas o días después: adeudos bancarios (SEPA y otros), transferencias bancarias (`customer_balance`) y vales, según los agrupa la página de métodos de pago de Stripe. La pista se retiene 10 minutos, no días. La lista está en `DELAYED_PAYMENT_METHOD_TYPES`, en el adaptador de Stripe; el resto de métodos se gestionan en el Dashboard de Stripe. Es una lista de exclusiones: un método diferido nuevo que se active en el Dashboard no queda excluido hasta que se añada ahí.
 - Se guarda el id de la sesión con el pago.
 - Solo entonces se devuelve al cliente la URL de la página de pago de la sesión, a la que se le redirige. Un cliente nunca puede pagar una sesión cuyo id el sistema no tenga, así que el job siempre puede expirarla.
 - **Si Stripe falla, o falla guardar el id de la sesión**, el cliente ve "no hemos podido iniciar el pago, inténtalo de nuevo" y nunca recibe la URL. La reserva se queda `PENDING` hasta que termine su retención. Si la sesión llegó a crearse, nadie tiene su URL y Stripe la expira a los 31 minutos.
@@ -50,10 +51,10 @@ En la página de Stripe. El pago se cobra directamente; no hay autorización y c
 El webhook comprueba que el aviso viene de Stripe y procesa `checkout.session.completed`. Busca la reserva por su `bookingId` y, con el bloqueo de la pista:
 
 - **La reserva está `PENDING`.** Pasa a `ACTIVE` y el pago a `COMPLETED`, y se guardan.
-- **La reserva ya está `ACTIVE`** (un aviso repetido). No cambia nada.
-- **Cualquier otro caso** no debería ocurrir, porque el job expira la sesión antes de que la reserva salga de `PENDING`. Se registra como error, solo con los ids, y se resuelve a mano.
+- **La reserva ya está `ACTIVE` o `COMPLETED`** (un aviso repetido: una reserva `COMPLETED` estuvo antes `ACTIVE`, así que su pago ya se aplicó). No cambia nada.
+- **Cualquier otro caso** (la reserva está `EXPIRED` o `CANCELLED`, o no existe) no debería ocurrir, porque el job expira la sesión antes de que la reserva salga de `PENDING`. Se registra como error, solo con los ids, el webhook responde 200 para que Stripe no reintente un aviso que nunca va a funcionar, y se resuelve a mano. No hay reembolso automático.
 
-La reserva solo se confirma cuando el `payment_status` de la sesión es `paid`. Con métodos de pago asíncronos, una sesión puede estar `complete` sin que el dinero haya llegado todavía (ver "Decisiones pendientes").
+La reserva solo se confirma cuando el `payment_status` de la sesión es `paid`. Con métodos de pago asíncronos, una sesión puede estar `complete` sin que el dinero haya llegado todavía; se excluyen al crear la sesión (paso 2), así que no se procesan `checkout.session.async_payment_succeeded` ni `checkout.session.async_payment_failed`.
 
 El resto de avisos se aceptan y se ignoran. Si falla el guardado, el webhook no responde con un 2xx, así que Stripe vuelve a mandar el aviso más tarde.
 
@@ -116,7 +117,6 @@ Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_
 
 ## Decisiones pendientes
 
-- Métodos de pago asíncronos (SEPA y similares): aceptar solo los síncronos (tarjetas, wallets), o procesar también `checkout.session.async_payment_succeeded` y `checkout.session.async_payment_failed`, manteniendo la pista retenida mientras el pago se procesa.
 - Si se procesa también `checkout.session.expired`, o solo el job marca las reservas como `EXPIRED`.
 - Cómo se descartan los eventos repetidos del webhook (guardando `event.id`, o confiando en que las transiciones sean idempotentes).
 - Qué hace el job cuando encuentra una sesión `complete` cuyo webhook nunca llegó: esperar, o confirmar él mismo la reserva.

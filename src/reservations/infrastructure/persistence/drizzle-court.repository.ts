@@ -12,6 +12,7 @@ import { DrizzleTransactionManager } from '../../../database/drizzle-transaction
 import { Court } from '../../domain/court/court.entity.js'
 import { customer } from './customer.table.js'
 import { payment } from './payment.table.js'
+import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 
 @Injectable()
 export class DrizzleCourtRepository implements CourtRepository {
@@ -20,6 +21,26 @@ export class DrizzleCourtRepository implements CourtRepository {
   async findByUuid(uuid: CourtUuid): Promise<Court | null> {
     const row = await this.transactions.executor.query.court.findFirst({
       where: { uuid },
+      with: {
+        reservations: {
+          with: {
+            customer: true,
+            payment: true,
+          },
+        },
+      },
+    })
+
+    return row ? courtMapper.toDomain(row) : null
+  }
+
+  async findByReservationUuid(uuid: ReservationUuid): Promise<Court | null> {
+    const row = await this.transactions.executor.query.court.findFirst({
+      where: {
+        reservations: {
+          uuid,
+        },
+      },
       with: {
         reservations: {
           with: {

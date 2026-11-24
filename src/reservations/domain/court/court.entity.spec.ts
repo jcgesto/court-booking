@@ -383,4 +383,23 @@ describe('Court', () => {
       )
     })
   })
+
+  describe('when activating a reservation', () => {
+    it('should activate the reservation', () => {
+      const court = buildCourt().withReservation().build()
+      const [reservation] = court.activeAndPendingReservations
+
+      court.activateReservation(reservation.uuid)
+
+      expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+    })
+
+    it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
+      const court = buildCourt().withReservation().build()
+
+      expect(() =>
+        court.activateReservation(newUuid<ReservationUuid>()),
+      ).toThrow(ReservationNotFoundError)
+    })
+  })
 })

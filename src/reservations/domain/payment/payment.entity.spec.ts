@@ -3,6 +3,7 @@ import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { buildPayment } from '../../testing/builders/payment.builder.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { InvalidStatusForExpirationError } from './invalid-status-for-expiration.error.js'
+import { InvalidStatusForCompletionError } from './invalid-status-for-completion.error.js'
 import { NegativeAmountError } from './negative-amount.error.js'
 import { Payment } from './payment.entity.js'
 import { PaymentStatus } from './payment-status.enum.js'
@@ -117,5 +118,39 @@ describe('Payment', () => {
       expect(() => payment.expire()).toThrow(InvalidStatusForExpirationError)
       expect(payment.status).toBe(status)
     })
+  })
+
+  describe('when completing a payment', () => {
+    it('should complete a registered payment', () => {
+      const payment = buildPayment().build()
+
+      payment.complete()
+
+      expect(payment.status).toBe(PaymentStatus.COMPLETED)
+    })
+
+    it('should leave a completed payment unchanged', () => {
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED }).build()
+
+      payment.complete()
+
+      expect(payment.status).toBe(PaymentStatus.COMPLETED)
+    })
+
+    it.each([
+      PaymentStatus.REFUND_REQUESTED,
+      PaymentStatus.REFUND_CONFIRMED,
+      PaymentStatus.EXPIRED,
+    ])(
+      'should throw InvalidStatusForCompletionError for a payment in status %s',
+      (status) => {
+        const payment = buildPayment({ status }).build()
+
+        expect(() => payment.complete()).toThrow(
+          InvalidStatusForCompletionError,
+        )
+        expect(payment.status).toBe(status)
+      },
+    )
   })
 })

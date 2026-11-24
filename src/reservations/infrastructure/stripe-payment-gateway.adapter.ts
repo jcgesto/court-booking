@@ -25,6 +25,30 @@ const PAYMENT_MODE = 'payment'
 const CURRENCY = 'EUR'
 
 /**
+ * Payment methods whose payment is confirmed later, hours or days after the
+ * customer finishes the checkout: bank debits, bank transfers
+ * (customer_balance) and vouchers, as grouped in Stripe's payment methods
+ * overview (https://docs.stripe.com/payments/payment-methods/overview). The
+ * court is only held for minutes (EXPIRATION_TIME_IN_MINUTES in Reservation),
+ * so they are excluded (see "Steps" in docs/reservation-flow.md). The rest are
+ * managed in the Stripe Dashboard.
+ */
+const DELAYED_PAYMENT_METHOD_TYPES: Stripe.Checkout.SessionCreateParams.ExcludedPaymentMethodType[] =
+  [
+    'acss_debit',
+    'au_becs_debit',
+    'bacs_debit',
+    'boleto',
+    'customer_balance',
+    'konbini',
+    'multibanco',
+    'nz_bank_account',
+    'oxxo',
+    'sepa_debit',
+    'us_bank_account',
+  ]
+
+/**
  * The timeout to be applied to the checkout session. By Stripe definition the miminum value is 30, and one additional minute is added for covering slowness in the infrastructure
  */
 const CHECKOUT_EXPIRATION_TIME = 31
@@ -62,6 +86,7 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
             tax_rates: [taxRateId],
           },
         ],
+        excluded_payment_method_types: DELAYED_PAYMENT_METHOD_TYPES,
         client_reference_id: params.reservationUuid,
         metadata: { bookingId: params.reservationUuid },
         expires_at: Math.floor(expiresAt / 1000),

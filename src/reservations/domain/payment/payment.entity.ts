@@ -1,5 +1,6 @@
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { InvalidStatusForExpirationError } from './invalid-status-for-expiration.error.js'
+import { InvalidStatusForCompletionError } from './invalid-status-for-completion.error.js'
 import { NegativeAmountError } from './negative-amount.error.js'
 import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
 import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
@@ -54,6 +55,18 @@ export class Payment {
     }
 
     this._status = PaymentStatus.EXPIRED
+  }
+
+  complete(): void {
+    if (this._status === PaymentStatus.COMPLETED) {
+      return
+    }
+
+    if (this.status !== PaymentStatus.REGISTERED) {
+      throw new InvalidStatusForCompletionError(this.status)
+    }
+
+    this._status = PaymentStatus.COMPLETED
   }
 
   assignCheckoutId(checkoutId: string) {

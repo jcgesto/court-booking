@@ -11,6 +11,7 @@ import { HandlePaymentCompletedUseCase } from '../../application/use-cases/handl
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { InboundPaymentEventType } from '../../application/ports/inbound-payment-event.js'
+import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
 
 describe('StripeWebhookController', () => {
   let app: INestApplication<App>
@@ -102,6 +103,18 @@ describe('StripeWebhookController', () => {
       })
 
       await postWebhook(faker.string.alphanumeric(64)).expect(500)
+    })
+
+    it('should answer 200, so Stripe does not send the event again, when the completed payment can never be applied', async () => {
+      paymentGatewayPort.parseIncomingWebhookEvent.mockReturnValue({
+        action: InboundPaymentEventType.PAYMENT_COMPLETE,
+        reservationUuid: newUuid<ReservationUuid>(),
+      })
+      handlePaymentCompletedUseCase.execute.mockImplementation(() => {
+        throw new ReservationNotFoundError()
+      })
+
+      await postWebhook(faker.string.alphanumeric(64)).expect(200)
     })
   })
 })

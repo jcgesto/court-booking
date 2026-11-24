@@ -1,8 +1,6 @@
-import { CancelledReservationCannotBeCompletedError } from './cancelled-reservation-cannot-be-completed.error.js'
-import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
-import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
 import { ReservationNotPendingError } from './reservation-not-pending.error.js'
 import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
+import { ReservationStatusNotValidForActivationError } from './reservation-status-not-valid-for-activation.error.js'
 import { faker } from '@faker-js/faker'
 import {
   EXPIRATION_TIME_IN_MINUTES,
@@ -144,74 +142,6 @@ describe('Reservation', () => {
     })
   })
 
-  describe('when cancelling a reservation', () => {
-    it.each([ReservationStatus.PENDING, ReservationStatus.ACTIVE])(
-      'should cancel a %s reservation',
-      (status) => {
-        const reservation = buildReservation({ status }).build()
-
-        reservation.cancel()
-
-        expect(reservation.status).toBe(ReservationStatus.CANCELLED)
-      },
-    )
-
-    it('should reject cancelling a reservation that is already cancelled', () => {
-      const reservation = buildReservation({
-        status: ReservationStatus.CANCELLED,
-      }).build()
-
-      expect(() => reservation.cancel()).toThrow(
-        ReservationAlreadyCancelledError,
-      )
-    })
-
-    it('should reject cancelling a reservation that is already completed', () => {
-      const reservation = buildReservation({
-        status: ReservationStatus.COMPLETED,
-      }).build()
-
-      expect(() => reservation.cancel()).toThrow(
-        ReservationAlreadyCompletedError,
-      )
-      expect(reservation.status).toBe(ReservationStatus.COMPLETED)
-    })
-  })
-
-  describe('when completing a reservation', () => {
-    it.each([ReservationStatus.PENDING, ReservationStatus.ACTIVE])(
-      'should complete a %s reservation',
-      (status) => {
-        const reservation = buildReservation({ status }).build()
-
-        reservation.complete()
-
-        expect(reservation.status).toBe(ReservationStatus.COMPLETED)
-      },
-    )
-
-    it('should leave a completed reservation completed', () => {
-      const reservation = buildReservation({
-        status: ReservationStatus.COMPLETED,
-      }).build()
-
-      reservation.complete()
-
-      expect(reservation.status).toBe(ReservationStatus.COMPLETED)
-    })
-
-    it('should reject completing a cancelled reservation', () => {
-      const reservation = buildReservation({
-        status: ReservationStatus.CANCELLED,
-      }).build()
-
-      expect(() => reservation.complete()).toThrow(
-        CancelledReservationCannotBeCompletedError,
-      )
-      expect(reservation.status).toBe(ReservationStatus.CANCELLED)
-    })
-  })
-
   describe('when assigning a checkout id', () => {
     it('should assign it to the payment of a pending reservation', () => {
       const reservation = buildReservation().build()
@@ -260,5 +190,43 @@ describe('Reservation', () => {
       expect(reservation.status).toBe(status)
       expect(reservation.payment.status).toBe(PaymentStatus.REGISTERED)
     })
+  })
+
+  describe('when activating a reservation', () => {
+    it('should activate a pending reservation and complete its payment', () => {
+      const reservation = buildReservation().build()
+
+      reservation.activate()
+
+      expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+      expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
+    })
+
+    it.each([ReservationStatus.ACTIVE, ReservationStatus.COMPLETED])(
+      'should leave a reservation in status %s and its payment unchanged',
+      (status) => {
+        const reservation = buildReservation({ status })
+          .withPayment({ status: PaymentStatus.COMPLETED })
+          .build()
+
+        reservation.activate()
+
+        expect(reservation.status).toBe(status)
+        expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
+      },
+    )
+
+    it.each([ReservationStatus.EXPIRED, ReservationStatus.CANCELLED])(
+      'should throw ReservationStatusNotValidForActivationError for a reservation in status %s',
+      (status) => {
+        const reservation = buildReservation({ status }).build()
+
+        expect(() => reservation.activate()).toThrow(
+          ReservationStatusNotValidForActivationError,
+        )
+        expect(reservation.status).toBe(status)
+        expect(reservation.payment.status).toBe(PaymentStatus.REGISTERED)
+      },
+    )
   })
 })

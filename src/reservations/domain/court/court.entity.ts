@@ -178,4 +178,16 @@ export class Court {
 
     reservation.expire()
   }
+
+  activateReservation(reservationUuid: ReservationUuid): void {
+    const reservation = this.activeAndPendingReservations.find(
+      (r) => r.uuid === reservationUuid,
+    )
+
+    if (!reservation) {
+      throw new ReservationNotFoundError()
+    }
+
+    reservation.activate()
+  }
 }

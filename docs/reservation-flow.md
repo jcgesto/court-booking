@@ -37,6 +37,7 @@ The reserve use case validates the request and, holding the court's lock (see "C
 After the commit, never while holding the lock:
 
 - The Stripe Checkout Session is created with `expires_at` 31 minutes away and the reservation uuid as `client_reference_id` and as `bookingId` in the `metadata` of the session. It is the only value sent in `metadata` (see `docs/privacy.md`).
+- **Only payment methods confirmed at once are offered.** The session excludes, with `excluded_payment_method_types`, the methods whose payment is confirmed hours or days later: bank debits (SEPA and others), bank transfers (`customer_balance`) and vouchers, as grouped in Stripe's payment methods overview. The court is held for 10 minutes, not for days. The list is in `DELAYED_PAYMENT_METHOD_TYPES` in the Stripe adapter; the other methods are managed in the Stripe Dashboard. It is a list of exclusions: a new delayed method enabled in the Dashboard is not excluded until it is added there.
 - The session id is saved with the payment.
 - Only then is the session's payment page URL returned to the customer, who is redirected to it. A customer can never pay a session whose id the system does not have, so the job can always expire it.
 - **If Stripe fails, or saving the session id fails**, the customer sees "we could not start the payment, try again" and never gets the URL. The reservation stays `PENDING` until its hold ends. If the session was created anyway, nobody has its URL and Stripe expires it after 31 minutes.
@@ -50,10 +51,10 @@ On Stripe's page. The payment is charged directly; there is no separate authoriz
 The webhook verifies that the notification comes from Stripe and handles `checkout.session.completed`. It finds the reservation by its `bookingId` and, holding the court's lock:
 
 - **The reservation is `PENDING`.** It becomes `ACTIVE` and the payment `COMPLETED`, and they are saved.
-- **The reservation is already `ACTIVE`** (a repeated notification). Nothing changes.
-- **Any other case** should not happen, because the job expires the session before the reservation leaves `PENDING`. It is logged as an error with the ids only, and resolved by hand.
+- **The reservation is already `ACTIVE` or `COMPLETED`** (a repeated notification: a `COMPLETED` reservation was `ACTIVE` before, so its payment was already applied). Nothing changes.
+- **Any other case** (the reservation is `EXPIRED` or `CANCELLED`, or does not exist) should not happen, because the job expires the session before the reservation leaves `PENDING`. It is logged as an error with the ids only, the webhook answers 200 so Stripe does not retry a notification that can never succeed, and it is resolved by hand. There is no automatic refund.
 
-The reservation is only confirmed when the session's `payment_status` is `paid`. With asynchronous payment methods a session can be `complete` while the money has not arrived yet (see "Pending decisions").
+The reservation is only confirmed when the session's `payment_status` is `paid`. With asynchronous payment methods a session can be `complete` while the money has not arrived yet; they are excluded when the session is created (step 2), so `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed` are not handled.
 
 Other notifications are acknowledged and ignored. If saving fails, the webhook does not answer with a 2xx, so Stripe sends the notification again later.
 
@@ -116,7 +117,6 @@ Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_
 
 ## Pending decisions
 
-- Asynchronous payment methods (SEPA and similar): accept only synchronous ones (cards, wallets), or also handle `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed`, keeping the court held while the payment is processing.
 - Whether `checkout.session.expired` is also processed, or the job alone marks reservations as `EXPIRED`.
 - How repeated webhook events are discarded (storing `event.id`, or relying on the transitions being idempotent).
 - What the job does when it finds a session `complete` whose webhook never arrived: wait, or confirm the reservation itself.

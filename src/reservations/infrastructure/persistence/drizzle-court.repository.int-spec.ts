@@ -3,6 +3,7 @@ import { DrizzleTransactionManager } from '../../../database/drizzle-transaction
 import { DrizzleCourtRepository } from './drizzle-court.repository.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../../domain/court/court-uuid.type.js'
+import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
@@ -75,7 +76,7 @@ describe('DrizzleCourtRepository', () => {
       const [reservation] = court.activeAndPendingReservations
       await repository.save(court)
 
-      reservation.cancel()
+      court.expireReservation(reservation.uuid)
       await repository.save(court)
       const found = await repository.findByUuid(court.uuid)
 
@@ -84,6 +85,46 @@ describe('DrizzleCourtRepository', () => {
 
     it('should return null for a court that does not exist', async () => {
       const found = await repository.findByUuid(newUuid<CourtUuid>())
+
+      expect(found).toBeNull()
+    })
+  })
+
+  describe('when finding a court by the uuid of one of its reservations', () => {
+    it('should find the court with all its reservations, not only the one searched for', async () => {
+      const court = buildCourt()
+        .withReservation({ start: '10:00', end: '11:00' })
+        .withReservation({ start: '12:00', end: '13:00' })
+        .build()
+      const [searched, other] = court.activeAndPendingReservations
+      await repository.save(court)
+
+      const found = await repository.findByReservationUuid(searched.uuid)
+
+      expect(found?.uuid).toBe(court.uuid)
+      expect(
+        found?.activeAndPendingReservations.map((r) => r.uuid).toSorted(),
+      ).toEqual([searched.uuid, other.uuid].toSorted())
+    })
+
+    it('should find the court of an expired reservation, without loading that reservation', async () => {
+      const court = buildCourt().withReservation().build()
+      const [reservation] = court.activeAndPendingReservations
+      await repository.save(court)
+
+      court.expireReservation(reservation.uuid)
+      await repository.save(court)
+      const found = await repository.findByReservationUuid(reservation.uuid)
+
+      expect(found?.uuid).toBe(court.uuid)
+      expect(found?.activeAndPendingReservations).toEqual([])
+    })
+
+    it('should return null for a reservation uuid that does not exist', async () => {
+      await repository.save(buildCourt().withReservation().build())
+
+      const found =
+        await repository.findByReservationUuid(newUuid<ReservationUuid>())
 
       expect(found).toBeNull()
     })

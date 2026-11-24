@@ -1,8 +1,6 @@
-import { CancelledReservationCannotBeCompletedError } from './cancelled-reservation-cannot-be-completed.error.js'
-import { ReservationAlreadyCompletedError } from './reservation-already-completed.error.js'
-import { ReservationAlreadyCancelledError } from './reservation-already-cancelled.error.js'
 import { ReservationNotPendingError } from './reservation-not-pending.error.js'
 import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
+import { ReservationStatusNotValidForActivationError } from './reservation-status-not-valid-for-activation.error.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
 import { Customer } from '../customer/customer.entity.js'
@@ -90,28 +88,24 @@ export class Reservation {
     this._status = ReservationStatus.EXPIRED
   }
 
-  cancel(): void {
-    if (this.status === ReservationStatus.CANCELLED) {
-      throw new ReservationAlreadyCancelledError()
-    }
-
-    if (this.status === ReservationStatus.COMPLETED) {
-      throw new ReservationAlreadyCompletedError()
-    }
-
-    this._status = ReservationStatus.CANCELLED
-  }
-
-  complete(): void {
-    if (this.status === ReservationStatus.CANCELLED) {
-      throw new CancelledReservationCannotBeCompletedError()
-    }
-
-    if (this.status === ReservationStatus.COMPLETED) {
+  activate(): void {
+    if (
+      this._status === ReservationStatus.ACTIVE ||
+      this._status === ReservationStatus.COMPLETED
+    ) {
       return
     }
 
-    this._status = ReservationStatus.COMPLETED
+    if (
+      this._status === ReservationStatus.EXPIRED ||
+      this._status === ReservationStatus.CANCELLED
+    ) {
+      throw new ReservationStatusNotValidForActivationError(this._status)
+    }
+
+    this.payment.complete()
+
+    this._status = ReservationStatus.ACTIVE
   }
 
   assignCheckoutId(checkoutId: string) {
