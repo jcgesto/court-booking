@@ -3,7 +3,8 @@ import { AppModule } from './app.module.js'
 import { configureApp } from './app.setup.js'
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule)
+  // Raw body is required for the payments webhook message validation
+  const app = await NestFactory.create(AppModule, { rawBody: true })
   configureApp(app)
   // Closes the database pool (and other resources) on SIGTERM/SIGINT.
   app.enableShutdownHooks()

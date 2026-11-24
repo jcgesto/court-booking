@@ -5,8 +5,16 @@ import {
 import { ConfigService } from '@nestjs/config'
 import Stripe from 'stripe'
 import { PaymentCreationResponse } from '../application/ports/payment-creation-response.js'
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import { CheckoutExpirationResult } from '../application/ports/checkout-expiration-result.enum.js'
+import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
+import { parseUuid } from '../../shared/domain/uuid.type.js'
+import { InvalidUuidError } from '../../shared/domain/invalid-uuid.error.js'
+import {
+  InboundPaymentEvent,
+  InboundPaymentEventType,
+} from '../application/ports/inbound-payment-event.js'
+import { InvalidWebhookSignatureError } from '../application/errors/invalid-webhook-signature.error.js'
 
 const STRIPE_API_VERSION = '2026-11-18.endive'
 
@@ -23,6 +31,7 @@ const CHECKOUT_EXPIRATION_TIME = 31
 
 @Injectable()
 export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
+  private readonly logger = new Logger(StripePaymentGatewayAdapter.name)
   private readonly stripe: Stripe
 
   constructor(private readonly config: ConfigService) {
@@ -88,20 +97,78 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
 
       switch (session.status) {
         case 'expired':
-          return CheckoutExpirationResult.ALREADY_EXPIRED // already expired: by an earlier run, or by `expires_at`
+          return CheckoutExpirationResult.ALREADY_EXPIRED
         case 'complete':
-          return CheckoutExpirationResult.ALREADY_PAID // the customer paid in time: leave it to the webhook
+          return CheckoutExpirationResult.ALREADY_PAID
         default:
           throw error // still `open` and Stripe refused anyway: unexpected
       }
     }
   }
 
-  completePayment(): boolean {
-    throw new Error('Method not implemented.')
+  parseIncomingWebhookEvent(
+    rawBody: Buffer,
+    signature: string,
+  ): InboundPaymentEvent {
+    const webhookSecret = this.config.getOrThrow('STRIPE_WEBHOOK_SECRET')
+
+    let event: Stripe.Event
+    try {
+      // Verifies the HMAC over the raw bytes and that the timestamp is less than 5 minutes old (the default).
+      event = this.stripe.webhooks.constructEvent(
+        rawBody,
+        signature,
+        webhookSecret,
+      )
+    } catch (error) {
+      if (error instanceof Stripe.errors.StripeSignatureVerificationError) {
+        throw new InvalidWebhookSignatureError()
+      }
+      throw error
+    }
+
+    if (event.type !== 'checkout.session.completed') {
+      return { action: InboundPaymentEventType.IGNORE }
+    }
+
+    const session = event.data.object
+    if (session.payment_status !== 'paid') {
+      return { action: InboundPaymentEventType.IGNORE } // asynchronous methods: a pending decision in reservation-flow.md
+    }
+
+    const bookingId = session.metadata?.bookingId
+    const reservationUuid = this.toReservationUuid(bookingId)
+    if (!reservationUuid) {
+      this.logger.warn(
+        'Checkout session without valid reservationUuid (bookingId)',
+        {
+          bookingId,
+          eventId: event.id,
+          sessionId: session.id,
+        },
+      )
+      return { action: InboundPaymentEventType.IGNORE }
+    }
+
+    return {
+      action: InboundPaymentEventType.PAYMENT_COMPLETE,
+      reservationUuid,
+    }
   }
 
-  createRefund(): boolean {
-    throw new Error('Method not implemented.')
+  private toReservationUuid(
+    bookingId: string | undefined,
+  ): ReservationUuid | null {
+    if (!bookingId) {
+      return null
+    }
+    try {
+      return parseUuid<ReservationUuid>(bookingId)
+    } catch (error) {
+      if (error instanceof InvalidUuidError) {
+        return null
+      }
+      throw error
+    }
   }
 }

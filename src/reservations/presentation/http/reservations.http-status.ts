@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common'
 import type { HttpStatusByError } from '../../../shared/presentation/http/domain-error.filter.js'
 import { CourtNameAlreadyTakenError } from '../../application/errors/court-name-already-taken.error.js'
 import { CourtNotFoundError } from '../../application/errors/court-not-found.error.js'
+import { InvalidWebhookSignatureError } from '../../application/errors/invalid-webhook-signature.error.js'
 import { InvalidOperatingIntervalError } from '../../domain/court/invalid-operating-interval.error.js'
 import { OverlappingOperatingIntervalsError } from '../../domain/court/overlapping-operating-intervals.error.js'
 import { ReservationOutsideOperatingHoursError } from '../../domain/court/reservation-outside-operating-hours.error.js'
@@ -29,6 +30,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [InvalidOperatingIntervalError, HttpStatus.BAD_REQUEST],
   [InvalidReservationRangeError, HttpStatus.BAD_REQUEST],
   [OverlappingOperatingIntervalsError, HttpStatus.BAD_REQUEST],
+  [InvalidWebhookSignatureError, HttpStatus.BAD_REQUEST],
 
   // Not found
   [CourtNotFoundError, HttpStatus.NOT_FOUND],
