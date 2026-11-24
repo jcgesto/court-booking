@@ -70,3 +70,17 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 **Criterio.** El nombre dice qué entra (el estado o la entrada que prepara el test) y qué sale (el resultado esperado o el error concreto). No describe cómo se cargan los datos ni otros detalles que el test no prepara.
 
 **Hecho cuando** se hayan revisado todos los nombres de test de `src/` (`*.spec.ts`, `*.int-spec.ts`, `*.e2e-spec.ts`) con este criterio y se hayan renombrado los que confunden. Está por decidir si el criterio se escribe además como regla (en "Testing strategy" de `docs/architecture.md` o en `.claude/rules/`).
+
+### Sustituir los códigos de estado HTTP escritos a mano por `HttpStatus`
+
+**Problema.** Los controllers escriben los códigos de estado como números: `@HttpCode(201)` en `admin-court.controller.ts` y `court.controller.ts`, `@HttpCode(200)` en `stripe-webhook.controller.ts`. Un número no dice qué significa, y `reservations.http-status.ts` ya usa las constantes con nombre, así que hoy conviven dos estilos.
+
+**Propuesta.** Usar el enum `HttpStatus` de `@nestjs/common`, que ya está instalado y en uso (`HttpStatus.OK`, `HttpStatus.CREATED`…). No hace falta ningún paquete nuevo. Nest responde 201 por defecto en los `POST`, así que en los endpoints `POST` también se podría quitar `@HttpCode(201)` en lugar de reescribirlo.
+
+**Decisiones.**
+
+- **Los tests entran en el cambio.** Hoy 7 ficheros de test comprueban los estados como números (`.expect(201)`, `.expect(400)`…); pasan a `.expect(HttpStatus.CREATED)`, `.expect(HttpStatus.BAD_REQUEST)`…
+- **Los nombres de los tests tampoco llevan el número.** *should answer 400…* nombra el estado a través del enum. Detalle a resolver al hacerlo: `HttpStatus` es un enum numérico, así que `` `${HttpStatus.BAD_REQUEST}` `` se lee bien en el código, pero en la salida de los tests sigue apareciendo `400`. Para que salga `BAD_REQUEST`, hay que usar el mapeo inverso, `` `${HttpStatus[HttpStatus.BAD_REQUEST]}` ``, o escribir el nombre en el texto.
+- **Una regla de lint impide que el estilo vuelva**: rechaza un número literal en `@HttpCode(…)` y en el `.expect(…)` de los tests. No se ha verificado si oxlint 1.93 admite `no-restricted-syntax`, que es lo que sugería este item al principio: no se usa en ningún sitio de `.oxlintrc.json`. El proyecto ya tiene su propio plugin de oxlint (`tools/oxlint/architecture.plugin.js`, con la regla `value-object-extends-base`), así que la regla puede ir ahí.
+
+**Hecho cuando** ningún controller de `src/` pase un número literal a `@HttpCode`, ningún test compruebe un estado ni lo nombre por su número, y la regla de lint rechace las dos cosas, con un fichero de prueba que lo demuestre.
