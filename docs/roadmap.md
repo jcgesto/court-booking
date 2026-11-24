@@ -34,7 +34,7 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 **Proposal.** A shared function, `toLoggableError(error)`, that turns any error into an object safe to log, with one branch per kind of error above. It would be the single place where the privacy rule for logs lives, and it would be tested with made-up data for each branch, including a PostgreSQL error whose `detail` carries a value that must not appear in the output. Where it lives (`shared/`, or `src/database/` for the database branch) is to be decided.
 
-**Done when** the function exists with its tests, the expiration use case uses it, and `.claude/rules/personal-data.md` says to log errors through it.
+**Done when** the function exists with its tests, every place in the code that logs a whole error object has been reviewed and uses it instead, and `.claude/rules/personal-data.md` says to log errors through it.
 
 ## Medium
 

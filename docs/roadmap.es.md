@@ -34,7 +34,7 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 **Propuesta.** Una función compartida, `toLoggableError(error)`, que convierta cualquier error en un objeto seguro para el log, con una rama por cada tipo de error de arriba. Sería el único sitio donde vive la regla de privacidad para los logs, y se probaría con datos inventados para cada rama, incluido un error de PostgreSQL cuyo `detail` lleve un valor que no debe aparecer en la salida. Dónde vive (`shared/`, o `src/database/` para la rama de base de datos) está por decidir.
 
-**Hecho cuando** la función exista con sus tests, el caso de uso de expiración la use y `.claude/rules/personal-data.md` diga que los errores se registran a través de ella.
+**Hecho cuando** la función exista con sus tests, se hayan revisado todos los sitios del código que registran un objeto de error entero y usen la función en su lugar, y `.claude/rules/personal-data.md` diga que los errores se registran a través de ella.
 
 ## Media
 
