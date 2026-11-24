@@ -2,6 +2,18 @@ import { existsSync } from 'node:fs'
 import { readRequiredProcessVariable } from '../src/database/database.config.js'
 
 /**
+ * Variables every test suite gets in its workers, through `env` in the three
+ * Vitest configs, so no test has to set them. They win over .env. The values
+ * are made up, never real keys: no test calls Stripe, which is always mocked
+ * behind its port, but the Stripe adapter reads them when it is built.
+ */
+export const testEnvironmentVariables = {
+  STRIPE_SECRET_KEY: 'sk_test_made_up',
+  STRIPE_TAX_RATE_ID: 'txr_made_up',
+  STRIPE_WEBHOOK_SECRET: 'whsec_made_up',
+} as const
+
+/**
  * Called by the Vitest configs of the suites that use the database. Loads .env
  * (without it, for example in CI, the variables must come from the environment)
  * and names the test database after the development one. Test workers inherit

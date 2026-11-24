@@ -312,6 +312,7 @@ Why:
 - **No dedicated tests for mappers or input schemas.** Mappers are covered by the repository round trips; a mapping function with delicate logic of its own may get a unit test. Schemas are tested through the endpoint (see "Entities and value objects").
 - **An expected error is checked by its class, not its message**: `toThrow(ReservationOverlapError)`. The class identifies the rule, and rewording a message does not break the test. The exception is a class with several messages (one per value object or entity, see "Errors"): there the class does not say which rule failed, so the test checks the message.
 - **Mocks only at the boundaries the project does not control**: Stripe, email and the clock. The clock is controlled with `vi.useFakeTimers`; external services, with fake adapters behind their ports.
+- **Environment variables come from one place.** `testEnvironmentVariables` (`test/test-environment.ts`) is passed with `env` by the three Vitest configs, so every worker has them and no test sets them by hand; they win over `.env`. Its values are made up, never real keys: no test calls Stripe, but its adapter reads them when it is built. A new variable that the application reads is added there.
 - The resulting shape is a pyramid: a wide base of domain tests, a middle band of integration tests and few e2e tests. It follows from keeping almost all the logic in the domain.
 
 ## Pending decisions

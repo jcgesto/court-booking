@@ -312,6 +312,7 @@ Por qué:
 - **Sin tests propios para mappers ni esquemas de entrada.** Los mappers quedan cubiertos por las idas y vueltas del repositorio; una función de conversión con lógica delicada propia puede tener un test unitario. Los esquemas se prueban a través del endpoint (ver "Entidades y objetos valor").
 - **Un error esperado se comprueba por su clase, no por su mensaje**: `toThrow(ReservationOverlapError)`. La clase identifica la regla, y cambiar la redacción de un mensaje no rompe el test. La excepción es una clase con varios mensajes (una por objeto valor o entidad, ver "Errores"): ahí la clase no dice qué regla ha fallado, así que el test comprueba el mensaje.
 - **Mocks solo en las fronteras que el proyecto no controla**: Stripe, el email y el reloj. El reloj se controla con `vi.useFakeTimers`; los servicios externos, con adaptadores falsos detrás de sus puertos.
+- **Las variables de entorno salen de un solo sitio.** Las tres configs de Vitest pasan `testEnvironmentVariables` (`test/test-environment.ts`) con `env`, así que todos los workers las tienen y ningún test las asigna a mano; ganan a `.env`. Sus valores son inventados, nunca claves reales: ningún test llama a Stripe, pero su adaptador las lee al construirse. Una variable nueva que lea la aplicación se añade ahí.
 - La forma resultante es una pirámide: una base ancha de tests de dominio, una franja media de integración y pocos e2e. Es consecuencia de tener casi toda la lógica en el dominio.
 
 ## Pendiente de decidir

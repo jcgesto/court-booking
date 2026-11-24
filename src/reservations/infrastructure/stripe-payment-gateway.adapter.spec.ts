@@ -1,5 +1,4 @@
 import { faker } from '@faker-js/faker'
-import { createMock } from '@golevelup/ts-vitest'
 import { ConfigService } from '@nestjs/config'
 import Stripe from 'stripe'
 import { StripePaymentGatewayAdapter } from './stripe-payment-gateway.adapter.js'
@@ -7,23 +6,17 @@ import { InvalidWebhookSignatureError } from '../application/errors/invalid-webh
 import { InboundPaymentEventType } from '../application/ports/inbound-payment-event.js'
 import { newUuid } from '../../shared/domain/uuid.type.js'
 import type { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
+import { testEnvironmentVariables } from '../../../test/test-environment.js'
 
 // Signing and verifying a webhook is a local HMAC: these tests need no network.
 describe('StripePaymentGatewayAdapter', () => {
-  const webhookSecret = `whsec_${faker.string.alphanumeric(32)}`
-  const stripe = new Stripe(`sk_test_${faker.string.alphanumeric(24)}`)
+  // The adapter reads the variables the Vitest config sets for every test.
+  const webhookSecret = testEnvironmentVariables.STRIPE_WEBHOOK_SECRET
+  const stripe = new Stripe(testEnvironmentVariables.STRIPE_SECRET_KEY)
   let adapter: StripePaymentGatewayAdapter
 
   beforeAll(() => {
-    const configValues: Record<string, string> = {
-      STRIPE_SECRET_KEY: `sk_test_${faker.string.alphanumeric(24)}`,
-      STRIPE_WEBHOOK_SECRET: webhookSecret,
-    }
-    const config = createMock<ConfigService>({
-      getOrThrow: (key: string) => configValues[key],
-    })
-
-    adapter = new StripePaymentGatewayAdapter(config)
+    adapter = new StripePaymentGatewayAdapter(new ConfigService())
   })
 
   const buildEventPayload = ({
@@ -49,8 +42,11 @@ describe('StripePaymentGatewayAdapter', () => {
       },
     })
 
-  const sign = (payload: string, secret = webhookSecret, timestamp?: number) =>
-    stripe.webhooks.generateTestHeaderString({ payload, secret, timestamp })
+  const sign = (
+    payload: string,
+    secret: string = webhookSecret,
+    timestamp?: number,
+  ) => stripe.webhooks.generateTestHeaderString({ payload, secret, timestamp })
 
   describe('parseIncomingWebhookEvent', () => {
     it('should return a completed payment with the reservation uuid for a paid checkout session', () => {

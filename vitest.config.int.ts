@@ -1,6 +1,9 @@
 import { defineConfig } from 'vitest/config'
 import { readRequiredProcessVariable } from './src/database/database.config.js'
-import { loadTestEnvironment } from './test/test-environment.js'
+import {
+  loadTestEnvironment,
+  testEnvironmentVariables,
+} from './test/test-environment.js'
 
 loadTestEnvironment()
 
@@ -15,7 +18,10 @@ export default defineConfig({
     // Use case tests compile their modules with the real DatabaseModule, which
     // reads POSTGRES_DB, so in the workers it points at the test database.
     // Variables already in the environment win over .env.
-    env: { POSTGRES_DB: readRequiredProcessVariable('POSTGRES_TEST_DB') },
+    env: {
+      ...testEnvironmentVariables,
+      POSTGRES_DB: readRequiredProcessVariable('POSTGRES_TEST_DB'),
+    },
     // Every file shares one test database, so files run one at a time.
     fileParallelism: false,
   },
