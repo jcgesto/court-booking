@@ -122,4 +122,4 @@ Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_
 - What the job does when it finds a session `complete` whose webhook never arrived: wait, or confirm the reservation itself.
 - Emails: which ones are sent (confirmed, expired, refunded) and with which provider.
 - Return pages: URLs, whether `cancel_url` is used, and the endpoint that returns the status with the secret token.
-- Cancellation policy and refunds (also pending in `docs/payments.md`).
+- Cancellation policy and refunds (also pending in `docs/payments.md`; how a refund works in Stripe and its own pending decisions are in `docs/refund-flow.md`).

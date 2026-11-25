@@ -122,4 +122,4 @@ Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_
 - Qué hace el job cuando encuentra una sesión `complete` cuyo webhook nunca llegó: esperar, o confirmar él mismo la reserva.
 - Emails: cuáles se mandan (confirmada, caducada, reembolsada) y con qué proveedor.
 - Páginas de vuelta: URLs, si se usa `cancel_url`, y el endpoint que devuelve el estado con el token secreto.
-- Política de cancelación y reembolsos (también pendiente en `docs/payments.md`).
+- Política de cancelación y reembolsos (también pendiente en `docs/payments.md`; cómo funciona un reembolso en Stripe y sus propias decisiones pendientes están en `docs/refund-flow.md`).
