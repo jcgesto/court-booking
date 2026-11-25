@@ -1,7 +1,10 @@
 import { faker } from '@faker-js/faker'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { buildPayment } from '../../testing/builders/payment.builder.js'
-import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import {
+  getCheckoutId,
+  getGatewayPaymentId,
+} from '../../testing/payment.fixtures.js'
 import { InvalidStatusForExpirationError } from './invalid-status-for-expiration.error.js'
 import { InvalidStatusForCompletionError } from './invalid-status-for-completion.error.js'
 import { NegativeAmountError } from './negative-amount.error.js'
@@ -22,6 +25,7 @@ describe('Payment', () => {
       expect(payment.amount).toBe(amount)
       expect(payment.status).toBe(PaymentStatus.REGISTERED)
       expect(payment.checkoutId).toBeNull()
+      expect(payment.gatewayPaymentId).toBeNull()
     })
 
     // A discount or coupon, not modelled yet, may cover the whole price.
@@ -37,18 +41,26 @@ describe('Payment', () => {
   })
 
   describe('when restoring a payment', () => {
-    it('should keep the stored uuid, amount, status and checkout id', () => {
+    it('should keep the stored uuid, amount, status, checkout id and gateway payment id', () => {
       const uuid = newUuid<PaymentUuid>()
       const amount = faker.number.int({ min: 1, max: 50000 })
       const status = faker.helpers.enumValue(PaymentStatus)
       const checkoutId = getCheckoutId()
+      const gatewayPaymentId = getGatewayPaymentId()
 
-      const payment = Payment.restore(uuid, amount, status, checkoutId)
+      const payment = Payment.restore(
+        uuid,
+        amount,
+        status,
+        checkoutId,
+        gatewayPaymentId,
+      )
 
       expect(payment.uuid).toBe(uuid)
       expect(payment.amount).toBe(amount)
       expect(payment.status).toBe(status)
       expect(payment.checkoutId).toBe(checkoutId)
+      expect(payment.gatewayPaymentId).toBe(gatewayPaymentId)
     })
 
     it('should reject a negative amount', () => {
@@ -57,6 +69,7 @@ describe('Payment', () => {
           newUuid<PaymentUuid>(),
           -1,
           PaymentStatus.REGISTERED,
+          null,
           null,
         ),
       ).toThrow(NegativeAmountError)

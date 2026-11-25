@@ -1,0 +1,1 @@
+ALTER TABLE "reservations"."payment" ADD COLUMN "gateway_payment_id" varchar(255);

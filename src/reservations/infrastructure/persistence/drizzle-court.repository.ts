@@ -116,6 +116,7 @@ export class DrizzleCourtRepository implements CourtRepository {
             set: {
               status: sql.raw('excluded."status"'),
               checkoutId: sql.raw('excluded."checkout_id"'),
+              gatewayPaymentId: sql.raw('excluded."gateway_payment_id"'),
             },
           })
       }

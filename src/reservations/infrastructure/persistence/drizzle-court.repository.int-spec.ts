@@ -6,7 +6,12 @@ import { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
-import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import {
+  getCheckoutId,
+  getGatewayPaymentId,
+} from '../../testing/payment.fixtures.js'
+import { buildReservation } from '../../testing/builders/reservation.builder.js'
+import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 
 describe('DrizzleCourtRepository', () => {
   const db = useTestDatabase()
@@ -55,6 +60,26 @@ describe('DrizzleCourtRepository', () => {
       expect(foundReservation.payment.amount).toBe(reservation.payment.amount)
       expect(foundReservation.payment.status).toBe(reservation.payment.status)
       expect(foundReservation.payment.checkoutId).toBeNull()
+      expect(foundReservation.payment.gatewayPaymentId).toBeNull()
+    })
+
+    it('should find the gateway payment id of a saved payment', async () => {
+      const gatewayPaymentId = getGatewayPaymentId()
+      const court = buildCourt()
+        .withReservation(
+          buildReservation({ status: ReservationStatus.ACTIVE }).withPayment({
+            status: PaymentStatus.COMPLETED,
+            checkoutId: getCheckoutId(),
+            gatewayPaymentId,
+          }),
+        )
+        .build()
+
+      await repository.save(court)
+      const found = await repository.findByUuid(court.uuid)
+
+      const [foundReservation] = found?.activeAndPendingReservations ?? []
+      expect(foundReservation.payment.gatewayPaymentId).toBe(gatewayPaymentId)
     })
 
     it('should update the checkout id of a payment already saved', async () => {
