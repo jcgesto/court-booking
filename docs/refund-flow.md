@@ -135,13 +135,16 @@ Stripe has test payment methods that simulate the asynchronous cases (see "Simul
 - Which event a cancellation sends.
 - Refunds with payment methods other than cards (Apple Pay and Google Pay count as cards): without enough balance they fail instead of staying pending, and the documentation does not say whether that failure comes in the answer to the call or later. It depends on which payment methods are enabled in the Dashboard.
 
+## Decisions
+
+- **The `payment_intent` id is stored with the payment.** It is needed to create the refund. The payment webhook stores it as `gatewayPaymentId` when it processes `checkout.session.completed`, which carries it (see step 4 in `docs/reservation-flow.md`), so refunding needs no extra call to retrieve the session. A payment with nothing charged has none, and its refund must not call Stripe.
+
 ## Pending decisions
 
 - **Cancellation policy:** until when a reservation can be cancelled, and whether the refund is full or partial (also pending in `docs/payments.md`).
 - **Who asks for the refund:** the customer with the reservation's secret token (see `docs/privacy.md`; it does not exist in the code yet), an administrator, or both.
 - **The reservation and the court:** when the reservation becomes `CANCELLED` and the court is free again: when the refund is requested, or when it succeeds.
 - **The payment's states.** The current model (`COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`, see "States" in `docs/reservation-flow.md`) has no state for a failed refund, and `succeeded` is not final. To decide: what "confirmed" means, a state for a failed refund, and what happens when `failed` arrives after the refund was considered confirmed. A failed refund is resolved by hand, since the customer has to be refunded some other way.
-- **The `payment_intent` id.** It is needed to create the refund, and today only the Checkout Session id is stored. Either it is stored when `checkout.session.completed` is processed (the session carries it), or the session is retrieved from Stripe before refunding, with one more call.
 - **How a refund event finds its reservation:** `bookingId` in the refund's `metadata` (the only value allowed in Stripe's `metadata`, see `docs/privacy.md`), or the `payment_intent`.
 - **The order in the use case.** If the reservation is changed and then the call to Stripe fails, or Stripe refunds and then saving fails, the customer can end up refunded with the reservation still active. To decide which goes first and how a failure is recovered; the idempotency key (for example `refund-<paymentUuid>`) lets the call be retried without refunding twice.
 - **Which events are processed:** `refund.updated` and `refund.failed`, deciding on the Refund's `status`; and what to do with refunds made by hand in the Dashboard, which carry no `bookingId`.

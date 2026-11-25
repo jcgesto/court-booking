@@ -43,10 +43,13 @@ export class StripeWebhookController {
     )
 
     if (event.action === InboundPaymentEventType.PAYMENT_COMPLETE) {
-      const { reservationUuid } = event
+      const { reservationUuid, gatewayPaymentId } = event
 
       try {
-        await this.handlePaymentCompletedUseCase.execute(reservationUuid)
+        await this.handlePaymentCompletedUseCase.execute(
+          reservationUuid,
+          gatewayPaymentId,
+        )
       } catch (error) {
         if (!(error instanceof DomainError)) {
           throw error

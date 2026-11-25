@@ -5,6 +5,7 @@ import { CourtRepository } from '../../domain/court/court.repository.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
+import { getGatewayPaymentId } from '../../testing/payment.fixtures.js'
 import {
   getPaidCheckoutSessionEventPayload,
   signStripeWebhook,
@@ -20,7 +21,11 @@ describe('StripeWebhookController (e2e)', () => {
       const court = buildCourt().withReservation().build()
       const [reservation] = court.activeAndPendingReservations
       await testApp.app.get(CourtRepository).save(court)
-      const payload = getPaidCheckoutSessionEventPayload(reservation.uuid)
+      const gatewayPaymentId = getGatewayPaymentId()
+      const payload = getPaidCheckoutSessionEventPayload(
+        reservation.uuid,
+        gatewayPaymentId,
+      )
 
       await request(testApp.app.getHttpServer())
         .post('/stripe/webhook')
@@ -35,7 +40,7 @@ describe('StripeWebhookController (e2e)', () => {
       })
       expect(saved).toMatchObject({
         status: ReservationStatus.ACTIVE,
-        payment: { status: PaymentStatus.COMPLETED },
+        payment: { status: PaymentStatus.COMPLETED, gatewayPaymentId },
       })
     })
   })

@@ -12,6 +12,7 @@ import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { InboundPaymentEventType } from '../../application/ports/inbound-payment-event.js'
 import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
+import { getGatewayPaymentId } from '../../testing/payment.fixtures.js'
 
 describe('StripeWebhookController', () => {
   let app: INestApplication<App>
@@ -59,9 +60,11 @@ describe('StripeWebhookController', () => {
     it('should handle the completed payment of the reservation in the event', async () => {
       const signature = faker.string.alphanumeric(64)
       const reservationUuid = newUuid<ReservationUuid>()
+      const gatewayPaymentId = getGatewayPaymentId()
       paymentGatewayPort.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid,
+        gatewayPaymentId,
       })
 
       await postWebhook(signature).expect(200)
@@ -71,7 +74,7 @@ describe('StripeWebhookController', () => {
       ).toHaveBeenCalledExactlyOnceWith(Buffer.from(body), signature)
       expect(
         handlePaymentCompletedUseCase.execute,
-      ).toHaveBeenCalledExactlyOnceWith(reservationUuid)
+      ).toHaveBeenCalledExactlyOnceWith(reservationUuid, gatewayPaymentId)
     })
 
     it('should answer 200 without handling anything for an ignored event', async () => {
@@ -97,6 +100,7 @@ describe('StripeWebhookController', () => {
       paymentGatewayPort.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
+        gatewayPaymentId: getGatewayPaymentId(),
       })
       handlePaymentCompletedUseCase.execute.mockImplementation(() => {
         throw new Error('Saving failed')
@@ -109,6 +113,7 @@ describe('StripeWebhookController', () => {
       paymentGatewayPort.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
+        gatewayPaymentId: getGatewayPaymentId(),
       })
       handlePaymentCompletedUseCase.execute.mockImplementation(() => {
         throw new ReservationNotFoundError()

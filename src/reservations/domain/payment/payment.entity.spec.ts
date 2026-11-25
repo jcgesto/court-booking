@@ -134,20 +134,36 @@ describe('Payment', () => {
   })
 
   describe('when completing a payment', () => {
-    it('should complete a registered payment', () => {
+    it('should complete a registered payment and keep its gateway payment id', () => {
       const payment = buildPayment().build()
+      const gatewayPaymentId = getGatewayPaymentId()
 
-      payment.complete()
+      payment.complete(gatewayPaymentId)
 
       expect(payment.status).toBe(PaymentStatus.COMPLETED)
+      expect(payment.gatewayPaymentId).toBe(gatewayPaymentId)
     })
 
-    it('should leave a completed payment unchanged', () => {
-      const payment = buildPayment({ status: PaymentStatus.COMPLETED }).build()
+    it('should complete a registered payment without a gateway payment id when nothing was charged', () => {
+      const payment = buildPayment({ amount: 0 }).build()
 
-      payment.complete()
+      payment.complete(null)
 
       expect(payment.status).toBe(PaymentStatus.COMPLETED)
+      expect(payment.gatewayPaymentId).toBeNull()
+    })
+
+    it('should leave a completed payment and its gateway payment id unchanged', () => {
+      const gatewayPaymentId = getGatewayPaymentId()
+      const payment = buildPayment({
+        status: PaymentStatus.COMPLETED,
+        gatewayPaymentId,
+      }).build()
+
+      payment.complete(getGatewayPaymentId())
+
+      expect(payment.status).toBe(PaymentStatus.COMPLETED)
+      expect(payment.gatewayPaymentId).toBe(gatewayPaymentId)
     })
 
     it.each([
@@ -159,10 +175,11 @@ describe('Payment', () => {
       (status) => {
         const payment = buildPayment({ status }).build()
 
-        expect(() => payment.complete()).toThrow(
+        expect(() => payment.complete(getGatewayPaymentId())).toThrow(
           InvalidStatusForCompletionError,
         )
         expect(payment.status).toBe(status)
+        expect(payment.gatewayPaymentId).toBeNull()
       },
     )
   })

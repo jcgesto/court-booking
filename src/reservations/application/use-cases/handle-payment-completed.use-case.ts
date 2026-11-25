@@ -12,7 +12,10 @@ export class HandlePaymentCompletedUseCase {
     private readonly locks: LockManager,
   ) {}
 
-  async execute(reservationUuid: ReservationUuid): Promise<void> {
+  async execute(
+    reservationUuid: ReservationUuid,
+    gatewayPaymentId: string | null,
+  ): Promise<void> {
     const court =
       await this.courtRepository.findByReservationUuid(reservationUuid)
 
@@ -29,7 +32,7 @@ export class HandlePaymentCompletedUseCase {
         throw new CourtNotFoundError()
       }
 
-      court.activateReservation(reservationUuid)
+      court.activateReservation(reservationUuid, gatewayPaymentId)
 
       await this.courtRepository.save(court)
     })

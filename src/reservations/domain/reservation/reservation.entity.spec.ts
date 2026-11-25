@@ -17,7 +17,10 @@ import {
 } from '../../testing/reservation-date.fixtures.js'
 import { getReservation } from '../../testing/reservation.fixtures.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
-import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import {
+  getCheckoutId,
+  getGatewayPaymentId,
+} from '../../testing/payment.fixtures.js'
 import { buildPayment } from '../../testing/builders/payment.builder.js'
 import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { PaymentStatus } from '../payment/payment-status.enum.js'
@@ -193,13 +196,15 @@ describe('Reservation', () => {
   })
 
   describe('when activating a reservation', () => {
-    it('should activate a pending reservation and complete its payment', () => {
+    it('should activate a pending reservation and complete its payment with the gateway payment id', () => {
       const reservation = buildReservation().build()
+      const gatewayPaymentId = getGatewayPaymentId()
 
-      reservation.activate()
+      reservation.activate(gatewayPaymentId)
 
       expect(reservation.status).toBe(ReservationStatus.ACTIVE)
       expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
+      expect(reservation.payment.gatewayPaymentId).toBe(gatewayPaymentId)
     })
 
     it.each([ReservationStatus.ACTIVE, ReservationStatus.COMPLETED])(
@@ -209,7 +214,7 @@ describe('Reservation', () => {
           .withPayment({ status: PaymentStatus.COMPLETED })
           .build()
 
-        reservation.activate()
+        reservation.activate(getGatewayPaymentId())
 
         expect(reservation.status).toBe(status)
         expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
@@ -221,7 +226,7 @@ describe('Reservation', () => {
       (status) => {
         const reservation = buildReservation({ status }).build()
 
-        expect(() => reservation.activate()).toThrow(
+        expect(() => reservation.activate(getGatewayPaymentId())).toThrow(
           ReservationStatusNotValidForActivationError,
         )
         expect(reservation.status).toBe(status)

@@ -11,6 +11,7 @@ import { ReservationsModule } from '../../reservations.module.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
 import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
+import { getGatewayPaymentId } from '../../testing/payment.fixtures.js'
 import { HandlePaymentCompletedUseCase } from './handle-payment-completed.use-case.js'
 
 describe('HandlePaymentCompletedUseCase', () => {
@@ -37,16 +38,17 @@ describe('HandlePaymentCompletedUseCase', () => {
       with: { payment: true },
     })
 
-  it('should activate a pending reservation and complete its payment', async () => {
+  it('should activate a pending reservation and complete its payment with the gateway payment id', async () => {
     const court = buildCourt().withReservation().build()
     const [reservation] = court.activeAndPendingReservations
     await courtRepository.save(court)
+    const gatewayPaymentId = getGatewayPaymentId()
 
-    await useCase.execute(reservation.uuid)
+    await useCase.execute(reservation.uuid, gatewayPaymentId)
 
     expect(await findReservation(reservation.uuid)).toMatchObject({
       status: ReservationStatus.ACTIVE,
-      payment: { status: PaymentStatus.COMPLETED },
+      payment: { status: PaymentStatus.COMPLETED, gatewayPaymentId },
     })
   })
 
@@ -61,7 +63,7 @@ describe('HandlePaymentCompletedUseCase', () => {
     const [reservation] = court.activeAndPendingReservations
     await courtRepository.save(court)
 
-    await useCase.execute(reservation.uuid)
+    await useCase.execute(reservation.uuid, getGatewayPaymentId())
 
     expect(await findReservation(reservation.uuid)).toMatchObject({
       status: ReservationStatus.ACTIVE,
@@ -75,9 +77,9 @@ describe('HandlePaymentCompletedUseCase', () => {
     court.expireReservation(reservation.uuid)
     await courtRepository.save(court)
 
-    await expect(useCase.execute(reservation.uuid)).rejects.toThrow(
-      ReservationNotFoundError,
-    )
+    await expect(
+      useCase.execute(reservation.uuid, getGatewayPaymentId()),
+    ).rejects.toThrow(ReservationNotFoundError)
 
     expect(await findReservation(reservation.uuid)).toMatchObject({
       status: ReservationStatus.EXPIRED,
@@ -86,8 +88,8 @@ describe('HandlePaymentCompletedUseCase', () => {
   })
 
   it('should throw CourtNotFoundError for a reservation that does not exist', async () => {
-    await expect(useCase.execute(newUuid<ReservationUuid>())).rejects.toThrow(
-      CourtNotFoundError,
-    )
+    await expect(
+      useCase.execute(newUuid<ReservationUuid>(), getGatewayPaymentId()),
+    ).rejects.toThrow(CourtNotFoundError)
   })
 })

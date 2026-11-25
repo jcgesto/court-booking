@@ -8,6 +8,7 @@ const stripe = new Stripe(testEnvironmentVariables.STRIPE_SECRET_KEY)
 /** The body of a `checkout.session.completed` event for a paid session. */
 export const getPaidCheckoutSessionEventPayload = (
   reservationUuid: ReservationUuid,
+  gatewayPaymentId: string,
 ): string =>
   JSON.stringify({
     id: `evt_${faker.string.alphanumeric(24)}`,
@@ -18,6 +19,7 @@ export const getPaidCheckoutSessionEventPayload = (
         id: `cs_test_${faker.string.alphanumeric(24)}`,
         object: 'checkout.session',
         payment_status: 'paid',
+        payment_intent: gatewayPaymentId,
         metadata: { bookingId: reservationUuid },
       },
     },

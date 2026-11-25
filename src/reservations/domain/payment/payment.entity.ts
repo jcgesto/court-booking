@@ -48,20 +48,12 @@ export class Payment {
     return this._status
   }
 
-  /**
-   * The payment gateway's id for the page where the customer pays (with
-   * Stripe, a Checkout Session id). Null until the payment is started. It is
-   * what expires the payment page when the court's hold ends.
-   */
+  /** The payment gateway's id for the page where this payment is made, if it has one. */
   get checkoutId(): string | null {
     return this._checkoutId
   }
 
-  /**
-   * The payment gateway's id for the payment itself (with Stripe, a
-   * PaymentIntent id), as opposed to the page where it is paid. Null until it
-   * is known. Refunds are made against it.
-   */
+  /** The payment gateway's id for this payment, if it has one. */
   get gatewayPaymentId(): string | null {
     return this._gatewayPaymentId
   }
@@ -74,7 +66,7 @@ export class Payment {
     this._status = PaymentStatus.EXPIRED
   }
 
-  complete(): void {
+  complete(gatewayPaymentId: string | null): void {
     if (this._status === PaymentStatus.COMPLETED) {
       return
     }
@@ -84,6 +76,7 @@ export class Payment {
     }
 
     this._status = PaymentStatus.COMPLETED
+    this._gatewayPaymentId = gatewayPaymentId
   }
 
   assignCheckoutId(checkoutId: string) {

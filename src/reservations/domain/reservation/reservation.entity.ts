@@ -88,7 +88,7 @@ export class Reservation {
     this._status = ReservationStatus.EXPIRED
   }
 
-  activate(): void {
+  activate(gatewayPaymentId: string | null): void {
     if (
       this._status === ReservationStatus.ACTIVE ||
       this._status === ReservationStatus.COMPLETED
@@ -103,7 +103,7 @@ export class Reservation {
       throw new ReservationStatusNotValidForActivationError(this._status)
     }
 
-    this.payment.complete()
+    this.payment.complete(gatewayPaymentId)
 
     this._status = ReservationStatus.ACTIVE
   }

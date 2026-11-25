@@ -7,6 +7,7 @@ import { InboundPaymentEventType } from '../application/ports/inbound-payment-ev
 import { newUuid } from '../../shared/domain/uuid.type.js'
 import type { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
 import { testEnvironmentVariables } from '../../../test/test-environment.js'
+import { getGatewayPaymentId } from '../testing/payment.fixtures.js'
 
 // Signing and verifying a webhook is a local HMAC: these tests need no network.
 describe('StripePaymentGatewayAdapter', () => {
@@ -23,10 +24,12 @@ describe('StripePaymentGatewayAdapter', () => {
     type = 'checkout.session.completed',
     paymentStatus = 'paid',
     metadata = { bookingId: newUuid<ReservationUuid>() },
+    paymentIntent = getGatewayPaymentId(),
   }: {
     type?: string
     paymentStatus?: string
     metadata?: Record<string, string>
+    paymentIntent?: string | null
   } = {}): string =>
     JSON.stringify({
       id: `evt_${faker.string.alphanumeric(24)}`,
@@ -37,6 +40,7 @@ describe('StripePaymentGatewayAdapter', () => {
           id: `cs_test_${faker.string.alphanumeric(24)}`,
           object: 'checkout.session',
           payment_status: paymentStatus,
+          payment_intent: paymentIntent,
           metadata,
         },
       },
@@ -49,10 +53,12 @@ describe('StripePaymentGatewayAdapter', () => {
   ) => stripe.webhooks.generateTestHeaderString({ payload, secret, timestamp })
 
   describe('parseIncomingWebhookEvent', () => {
-    it('should return a completed payment with the reservation uuid for a paid checkout session', () => {
+    it('should return a completed payment with the reservation uuid and the gateway payment id for a paid checkout session', () => {
       const reservationUuid = newUuid<ReservationUuid>()
+      const gatewayPaymentId = getGatewayPaymentId()
       const payload = buildEventPayload({
         metadata: { bookingId: reservationUuid },
+        paymentIntent: gatewayPaymentId,
       })
 
       const event = adapter.parseIncomingWebhookEvent(
@@ -63,6 +69,26 @@ describe('StripePaymentGatewayAdapter', () => {
       expect(event).toEqual({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid,
+        gatewayPaymentId,
+      })
+    })
+
+    it('should return a completed payment without a gateway payment id for a paid checkout session without a payment intent', () => {
+      const reservationUuid = newUuid<ReservationUuid>()
+      const payload = buildEventPayload({
+        metadata: { bookingId: reservationUuid },
+        paymentIntent: null,
+      })
+
+      const event = adapter.parseIncomingWebhookEvent(
+        Buffer.from(payload),
+        sign(payload),
+      )
+
+      expect(event).toEqual({
+        action: InboundPaymentEventType.PAYMENT_COMPLETE,
+        reservationUuid,
+        gatewayPaymentId: null,
       })
     })
 

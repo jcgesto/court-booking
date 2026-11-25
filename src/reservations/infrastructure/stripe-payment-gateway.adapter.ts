@@ -177,9 +177,17 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
       return { action: InboundPaymentEventType.IGNORE }
     }
 
+    // An id in webhook events, which are never expanded; the SDK type also allows the object.
+    const paymentIntent = session.payment_intent
+    const gatewayPaymentId =
+      typeof paymentIntent === 'string'
+        ? paymentIntent
+        : (paymentIntent?.id ?? null)
+
     return {
       action: InboundPaymentEventType.PAYMENT_COMPLETE,
       reservationUuid,
+      gatewayPaymentId,
     }
   }
 

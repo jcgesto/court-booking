@@ -50,7 +50,7 @@ En la página de Stripe. El pago se cobra directamente; no hay autorización y c
 
 El webhook comprueba que el aviso viene de Stripe y procesa `checkout.session.completed`. Busca la reserva por su `bookingId` y, con el bloqueo de la pista:
 
-- **La reserva está `PENDING`.** Pasa a `ACTIVE` y el pago a `COMPLETED`, y se guardan.
+- **La reserva está `PENDING`.** Pasa a `ACTIVE` y el pago a `COMPLETED`, y se guardan. El pago guarda el `payment_intent` de la sesión como `gatewayPaymentId`, contra el que se hacen los reembolsos (ver `docs/refund-flow.md`). Es null si la sesión no tiene ninguno (un total de 0 no crea PaymentIntent).
 - **La reserva ya está `ACTIVE` o `COMPLETED`** (un aviso repetido: una reserva `COMPLETED` estuvo antes `ACTIVE`, así que su pago ya se aplicó). No cambia nada.
 - **Cualquier otro caso** (la reserva está `EXPIRED` o `CANCELLED`, o no existe) no debería ocurrir, porque el job expira la sesión antes de que la reserva salga de `PENDING`. Se registra como error, solo con los ids, el webhook responde 200 para que Stripe no reintente un aviso que nunca va a funcionar, y se resuelve a mano. No hay reembolso automático.
 

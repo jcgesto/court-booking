@@ -50,7 +50,7 @@ On Stripe's page. The payment is charged directly; there is no separate authoriz
 
 The webhook verifies that the notification comes from Stripe and handles `checkout.session.completed`. It finds the reservation by its `bookingId` and, holding the court's lock:
 
-- **The reservation is `PENDING`.** It becomes `ACTIVE` and the payment `COMPLETED`, and they are saved.
+- **The reservation is `PENDING`.** It becomes `ACTIVE` and the payment `COMPLETED`, and they are saved. The payment keeps the session's `payment_intent` as `gatewayPaymentId`, which refunds are made against (see `docs/refund-flow.md`). It is null when the session has none (a total of 0 creates no PaymentIntent).
 - **The reservation is already `ACTIVE` or `COMPLETED`** (a repeated notification: a `COMPLETED` reservation was `ACTIVE` before, so its payment was already applied). Nothing changes.
 - **Any other case** (the reservation is `EXPIRED` or `CANCELLED`, or does not exist) should not happen, because the job expires the session before the reservation leaves `PENDING`. It is logged as an error with the ids only, the webhook answers 200 so Stripe does not retry a notification that can never succeed, and it is resolved by hand. There is no automatic refund.
 

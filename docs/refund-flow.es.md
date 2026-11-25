@@ -135,13 +135,16 @@ Stripe tiene métodos de pago de prueba que simulan los casos asíncronos (ver "
 - Qué evento manda una cancelación.
 - Los reembolsos con métodos de pago que no sean tarjeta (Apple Pay y Google Pay cuentan como tarjeta): sin saldo suficiente fallan en lugar de quedar pendientes, y la documentación no dice si ese fallo llega en la respuesta a la llamada o después. Depende de qué métodos de pago estén activados en el Dashboard.
 
+## Decisiones
+
+- **El id del `payment_intent` se guarda con el pago.** Hace falta para crear el reembolso. El webhook de pago lo guarda como `gatewayPaymentId` al procesar `checkout.session.completed`, que lo trae (ver el paso 4 en `docs/reservation-flow.md`), así que reembolsar no necesita una llamada más para pedir la sesión. Un pago en el que no se cobró nada no tiene, y su reembolso no debe llamar a Stripe.
+
 ## Decisiones pendientes
 
 - **Política de cancelación:** hasta cuándo se puede cancelar una reserva, y si el reembolso es total o parcial (también pendiente en `docs/payments.md`).
 - **Quién pide el reembolso:** el cliente con el token secreto de la reserva (ver `docs/privacy.md`; todavía no existe en el código), un administrador, o los dos.
 - **La reserva y la pista:** cuándo pasa la reserva a `CANCELLED` y queda libre la pista: al pedir el reembolso, o cuando sale bien.
 - **Los estados del pago.** El modelo actual (`COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`, ver "Estados" en `docs/reservation-flow.md`) no tiene estado para un reembolso fallido, y `succeeded` no es definitivo. Por decidir: qué significa "confirmado", un estado para un reembolso fallido, y qué pasa cuando llega `failed` después de haber dado el reembolso por confirmado. Un reembolso fallido se resuelve a mano, porque hay que devolver el dinero al cliente por otra vía.
-- **El id del `payment_intent`.** Hace falta para crear el reembolso, y hoy solo se guarda el id de la Checkout Session. O se guarda al procesar `checkout.session.completed` (la sesión lo trae), o se pide la sesión a Stripe antes de reembolsar, con una llamada más.
 - **Cómo encuentra su reserva un evento de reembolso:** con `bookingId` en la `metadata` del reembolso (el único valor permitido en la `metadata` de Stripe, ver `docs/privacy.md`), o con el `payment_intent`.
 - **El orden en el caso de uso.** Si se cambia la reserva y luego falla la llamada a Stripe, o Stripe reembolsa y luego falla el guardado, el cliente puede acabar reembolsado con la reserva todavía activa. Por decidir qué va primero y cómo se recupera un fallo; la idempotency key (por ejemplo `refund-<paymentUuid>`) permite reintentar la llamada sin reembolsar dos veces.
 - **Qué eventos se procesan:** `refund.updated` y `refund.failed`, decidiendo por el `status` del Refund; y qué hacer con los reembolsos hechos a mano en el Dashboard, que no llevan `bookingId`.

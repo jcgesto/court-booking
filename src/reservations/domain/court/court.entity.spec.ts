@@ -12,7 +12,10 @@ import { getCustomer } from '../../testing/customer.fixtures.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
 import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
-import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import {
+  getCheckoutId,
+  getGatewayPaymentId,
+} from '../../testing/payment.fixtures.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
@@ -389,16 +392,22 @@ describe('Court', () => {
       const court = buildCourt().withReservation().build()
       const [reservation] = court.activeAndPendingReservations
 
-      court.activateReservation(reservation.uuid)
+      const gatewayPaymentId = getGatewayPaymentId()
+
+      court.activateReservation(reservation.uuid, gatewayPaymentId)
 
       expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+      expect(reservation.payment.gatewayPaymentId).toBe(gatewayPaymentId)
     })
 
     it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
       const court = buildCourt().withReservation().build()
 
       expect(() =>
-        court.activateReservation(newUuid<ReservationUuid>()),
+        court.activateReservation(
+          newUuid<ReservationUuid>(),
+          getGatewayPaymentId(),
+        ),
       ).toThrow(ReservationNotFoundError)
     })
   })

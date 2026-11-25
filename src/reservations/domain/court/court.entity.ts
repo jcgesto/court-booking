@@ -179,7 +179,10 @@ export class Court {
     reservation.expire()
   }
 
-  activateReservation(reservationUuid: ReservationUuid): void {
+  activateReservation(
+    reservationUuid: ReservationUuid,
+    gatewayPaymentId: string | null,
+  ): void {
     const reservation = this.activeAndPendingReservations.find(
       (r) => r.uuid === reservationUuid,
     )
@@ -188,6 +191,6 @@ export class Court {
       throw new ReservationNotFoundError()
     }
 
-    reservation.activate()
+    reservation.activate(gatewayPaymentId)
   }
 }
