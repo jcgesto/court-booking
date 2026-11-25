@@ -131,6 +131,8 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
     }
   }
 
+  async createRefund(_params: CreatePaymentParams): Promise<void> {}
+
   parseIncomingWebhookEvent(
     rawBody: Buffer,
     signature: string,

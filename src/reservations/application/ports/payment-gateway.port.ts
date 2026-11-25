@@ -12,12 +12,18 @@ export interface CreatePaymentParams {
   callbackUrl: string
 }
 
+export interface CreateRefundParams {
+  paymentUuid: PaymentUuid
+}
+
 export abstract class PaymentGatewayPort {
   abstract createPayment(
     params: CreatePaymentParams,
   ): Promise<PaymentCreationResponse>
 
   abstract expireCheckout(checkoutId: string): Promise<CheckoutExpirationResult>
+
+  abstract createRefund(params: CreateRefundParams): Promise<void>
 
   abstract parseIncomingWebhookEvent(
     rawBody: Buffer,
