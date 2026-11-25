@@ -86,18 +86,22 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 - **Which discount was used** is recorded with the payment, read from the same event.
 - **No special case for a price of 0 in the reserve use case.** Skipping Stripe when the amount is 0 and confirming the reservation at once was considered and discarded: with discounts in Stripe, a total of 0 is only known after the customer types the code, so every reservation goes through Checkout. Checkout accepts orders of 0 ("No-cost orders", `/payments/checkout/no-cost-orders`): it does not collect a payment method and creates no PaymentIntent.
 
-**To check in the sandbox before building it.**
+**Checked in the sandbox** (2026-11-25): a €15 session with our VAT rate and a 100% coupon, completed on Stripe's page, then the session and its `checkout.session.completed` event read back. Both carry the same values:
 
-- **Where the session carries the discount.** Expected in `total_details.amount_discount` and in `discounts` (coupon or promotion code), and whether something has to be expanded. Not checked.
-- **VAT with a discount.** Expected: Stripe computes the breakdown of our inclusive rate (`tax_rates`) over the discounted total. Not checked.
-- **A code that brings the total to 0.** Which `payment_status` the session has (`paid` or `no_payment_required`). The Stripe adapter ignores any session that is not `paid`, so if it is not, the reservation would never be activated. `gatewayPaymentId` would stay null, and a refund of such a payment must not call Stripe.
+- **A total of 0 arrives as `paid`.** `status: "complete"`, `payment_status: "paid"` (not `no_payment_required`) and `payment_intent: null`. The Stripe adapter accepts it, and the reservation is activated with a null `gatewayPaymentId`. A refund of such a payment must not call Stripe.
+- **Where the session carries the discount.** `amount_subtotal` (1500, before the discount), `amount_total` (0, what is charged), `total_details.amount_discount` (1500) and `discounts` (`[{ coupon: "<id>", promotion_code: null }]`). Nothing has to be expanded, in the session or in the event.
+- **No Customer was created** (`customer: null`), although "No-cost orders" says one is created when `customer` is not set.
+
+**Still to check in the sandbox.**
+
+- **VAT with a partial discount.** With a 100% coupon the tax was 0 (`total_details.amount_tax: 0`, and the page showed the 21% inclusive VAT at €0.00), which fits a breakdown over the discounted total but does not prove it. To confirm with, for example, a 20% coupon.
 - **A code that brings the total between 0 and 0.50 €.** Stripe's minimum charge in euros is 0.50 € (`/currencies`, "Minimum and maximum charge amounts"; below it the API answers `amount_too_small`). Whether Stripe refuses to apply such a code or fails at payment is not known.
 
 **Related, not caused by discounts.** A court whose price per slot gives a total between 0 and 0.50 € can never be paid: creating the session most likely fails with `amount_too_small` (not checked) and the customer sees "try again" (step 2 in `docs/reservation-flow.md`). To decide: reject such prices when configuring the court, or answer with a clear error.
 
 **Open questions.**
 
-- **Codes per customer or for first purchases** need a Customer object in Stripe with the customer's data. Today no Customer is created. If they are wanted, it must be justified first in `docs/privacy.md`. A no-cost order also creates a Customer automatically ("No-cost orders"); to be checked against `docs/privacy.md` as well.
+- **Codes per customer or for first purchases** need a Customer object in Stripe with the customer's data. Today no Customer is created. If they are wanted, it must be justified first in `docs/privacy.md`. "No-cost orders" says a no-cost order creates a Customer automatically, but the sandbox check above created none.
 - **`applies_to`** limits a coupon to product ids, but each session creates its product inline (`price_data.product_data`), most likely a new one every time (not checked). Limiting coupons to courts would need fixed products in Stripe.
 - **Who creates the codes.** From the Dashboard, the club's staff, with no code of ours. Through the API, the restricted key needs permission on Coupons and Promotion Codes, which it does not have today (see "Restricted key `court-booking-local`" in `docs/payments.md`).
 

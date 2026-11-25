@@ -86,18 +86,22 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 - **Qué descuento se usó** se guarda con el pago, leído del mismo evento.
 - **Sin caso especial para un precio de 0 en el caso de uso de reservar.** Se valoró no llamar a Stripe cuando el importe es 0 y confirmar la reserva al momento, y se descartó: con los descuentos en Stripe, un total de 0 solo se conoce después de que el cliente escriba el código, así que toda reserva pasa por Checkout. Checkout acepta pedidos de 0 ("No-cost orders", `/payments/checkout/no-cost-orders`): no pide método de pago y no crea PaymentIntent.
 
-**Por comprobar en el sandbox antes de construirlo.**
+**Comprobado en el sandbox** (2026-11-25): una sesión de 15 € con nuestro tipo de IVA y un cupón del 100 %, completada en la página de Stripe, y después leídos la sesión y su evento `checkout.session.completed`. Los dos traen los mismos valores:
 
-- **Dónde trae la sesión el descuento.** Se espera en `total_details.amount_discount` y en `discounts` (coupon o promotion code), y falta saber si hay que expandir algo. Sin comprobar.
-- **El IVA con descuento.** Se espera que Stripe calcule el desglose de nuestro tipo incluido (`tax_rates`) sobre el total rebajado. Sin comprobar.
-- **Un código que deja el total en 0.** Qué `payment_status` tiene la sesión (`paid` o `no_payment_required`). El adaptador de Stripe ignora cualquier sesión que no esté `paid`, así que si no lo está, la reserva nunca se activaría. `gatewayPaymentId` se quedaría a null, y el reembolso de un pago así no debe llamar a Stripe.
+- **Un total de 0 llega como `paid`.** `status: "complete"`, `payment_status: "paid"` (no `no_payment_required`) y `payment_intent: null`. El adaptador de Stripe lo acepta, y la reserva se activa con `gatewayPaymentId` a null. El reembolso de un pago así no debe llamar a Stripe.
+- **Dónde trae la sesión el descuento.** `amount_subtotal` (1500, antes del descuento), `amount_total` (0, lo cobrado), `total_details.amount_discount` (1500) y `discounts` (`[{ coupon: "<id>", promotion_code: null }]`). No hay que expandir nada, ni en la sesión ni en el evento.
+- **No se creó ningún Customer** (`customer: null`), aunque "No-cost orders" dice que se crea uno cuando no se indica `customer`.
+
+**Pendiente de comprobar en el sandbox.**
+
+- **El IVA con un descuento parcial.** Con un cupón del 100 % el impuesto fue 0 (`total_details.amount_tax: 0`, y la página mostraba el IVA del 21 % incluido a 0,00 €), lo que encaja con un desglose sobre el total rebajado pero no lo demuestra. Por confirmar con, por ejemplo, un cupón del 20 %.
 - **Un código que deja el total entre 0 y 0,50 €.** El cobro mínimo de Stripe en euros es 0,50 € (`/currencies`, "Minimum and maximum charge amounts"; por debajo la API responde `amount_too_small`). No se sabe si Stripe no deja aplicar un código así o si falla al pagar.
 
 **Relacionado, aunque no lo causan los descuentos.** Una pista cuyo precio por tramo dé un total entre 0 y 0,50 € no se puede pagar nunca: lo más probable es que crear la sesión falle con `amount_too_small` (sin comprobar), y el cliente ve "inténtalo de nuevo" (paso 2 en `docs/reservation-flow.md`). Por decidir: rechazar esos precios al configurar la pista, o responder con un error claro.
 
 **Preguntas abiertas.**
 
-- **Los códigos por cliente o de primera compra** necesitan un objeto Customer en Stripe con los datos del cliente. Hoy no se crea ninguno. Si se quieren, hay que justificarlo antes en `docs/privacy.md`. Un pedido de 0 también crea un Customer automáticamente ("No-cost orders"); también hay que revisarlo con `docs/privacy.md`.
+- **Los códigos por cliente o de primera compra** necesitan un objeto Customer en Stripe con los datos del cliente. Hoy no se crea ninguno. Si se quieren, hay que justificarlo antes en `docs/privacy.md`. "No-cost orders" dice que un pedido de 0 crea un Customer automáticamente, pero la comprobación en el sandbox de arriba no creó ninguno.
 - **`applies_to`** limita un coupon a ids de producto, pero cada sesión crea su producto en línea (`price_data.product_data`), lo más probable que uno nuevo cada vez (sin comprobar). Limitar cupones a pistas necesitaría productos fijos en Stripe.
 - **Quién crea los códigos.** Desde el Dashboard, el personal del club, sin código nuestro. Por la API, la clave restringida necesita permiso sobre Coupons y Promotion Codes, que hoy no tiene (ver "Clave restringida `court-booking-local`" en `docs/payments.md`).
 
