@@ -63,6 +63,46 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 ## Low
 
+### Support discount codes
+
+**Goal.** Let customers pay less with a discount code, for example a promotion or a voucher from the club.
+
+**Decision: discounts live in Stripe.** Coupons and promotion codes are created and managed in Stripe, not modelled in our domain. Why:
+
+- Checkout already supports them, with the limits we would otherwise build ourselves: percentage or fixed amount, total number of uses, validity dates, minimum amount.
+- Invoices are issued by the invoicing software from Stripe's data, not from our reservations (see "Taxes and invoicing" in `docs/payments.md`), so a discount applied in Stripe reaches the invoice with no work on our side.
+- Cost accepted: more dependence on Stripe (vendor lock-in), and only the restrictions Stripe offers can be expressed. A rule such as "only on weekday mornings" could not be.
+
+**How it works in Stripe** (checked against "Add discounts", `/payments/checkout/discounts`):
+
+- **Coupon**: the discount itself, `percent_off` or `amount_off` (with `currency`), with optional `max_redemptions` (uses across all customers), `redeem_by` (last date to apply it) and `applies_to` (eligible products). `duration` only applies to subscriptions.
+- **Promotion code**: the code the customer types (for example `VERANO10`), pointing to a coupon; several codes can point to the same coupon. It adds its own restrictions: one customer, first purchase only, minimum amount, expiry date (`expires_at`, not later than the coupon's). It is case-insensitive, and two active codes redeemable by any customer cannot share the same text. It is disabled with `active: false`.
+- Both can be created in the Dashboard (Products → Coupons) or through the API.
+- In a Checkout Session, either we apply a discount when creating it (`discounts: [{ coupon }]` or `[{ promotion_code }]`), or the customer types a code on Stripe's page (`allow_promotion_codes: true`). The second one is what this decision implies: the discount is only known when the payment completes.
+
+**What changes in our system.**
+
+- **The amount charged is read from the payment webhook.** When the reservation is made we know the price; what was charged is only known in `checkout.session.completed` (`session.amount_total`). The payment keeps both: the price at reservation time (`amount`) and a new `amountCharged`, set when the payment completes. What can be refunded is the amount charged (see `docs/refund-flow.md`).
+- **Which discount was used** is recorded with the payment, read from the same event.
+- **No special case for a price of 0 in the reserve use case.** Skipping Stripe when the amount is 0 and confirming the reservation at once was considered and discarded: with discounts in Stripe, a total of 0 is only known after the customer types the code, so every reservation goes through Checkout. Checkout accepts orders of 0 ("No-cost orders", `/payments/checkout/no-cost-orders`): it does not collect a payment method and creates no PaymentIntent.
+
+**To check in the sandbox before building it.**
+
+- **Where the session carries the discount.** Expected in `total_details.amount_discount` and in `discounts` (coupon or promotion code), and whether something has to be expanded. Not checked.
+- **VAT with a discount.** Expected: Stripe computes the breakdown of our inclusive rate (`tax_rates`) over the discounted total. Not checked.
+- **A code that brings the total to 0.** Which `payment_status` the session has (`paid` or `no_payment_required`). The Stripe adapter ignores any session that is not `paid`, so if it is not, the reservation would never be activated. `gatewayPaymentId` would stay null, and a refund of such a payment must not call Stripe.
+- **A code that brings the total between 0 and 0.50 €.** Stripe's minimum charge in euros is 0.50 € (`/currencies`, "Minimum and maximum charge amounts"; below it the API answers `amount_too_small`). Whether Stripe refuses to apply such a code or fails at payment is not known.
+
+**Related, not caused by discounts.** A court whose price per slot gives a total between 0 and 0.50 € can never be paid: creating the session most likely fails with `amount_too_small` (not checked) and the customer sees "try again" (step 2 in `docs/reservation-flow.md`). To decide: reject such prices when configuring the court, or answer with a clear error.
+
+**Open questions.**
+
+- **Codes per customer or for first purchases** need a Customer object in Stripe with the customer's data. Today no Customer is created. If they are wanted, it must be justified first in `docs/privacy.md`. A no-cost order also creates a Customer automatically ("No-cost orders"); to be checked against `docs/privacy.md` as well.
+- **`applies_to`** limits a coupon to product ids, but each session creates its product inline (`price_data.product_data`), most likely a new one every time (not checked). Limiting coupons to courts would need fixed products in Stripe.
+- **Who creates the codes.** From the Dashboard, the club's staff, with no code of ours. Through the API, the restricted key needs permission on Coupons and Promotion Codes, which it does not have today (see "Restricted key `court-booking-local`" in `docs/payments.md`).
+
+**Done when** the sandbox checks above are answered, the checkout offers promotion codes, the payment stores the amount charged and the discount used from the payment webhook, sessions with a total of 0 activate their reservation, and `docs/payments.md` and `docs/reservation-flow.md` describe it.
+
 ### Review that test names say clearly what is being tested
 
 **Problem.** Some test names describe something other than what the test sets up. In `court.entity.spec.ts`, two tests were named *should reject a reservation that is not active or pending in the court*: the name speaks of statuses, but the test passes a uuid the court does not have. The wording came from how the repository loads reservations, not from the test. Next to the reservation test that rejects the statuses that cannot expire, the two looked like they tested the same thing. Both have been renamed; the rest of the tests have not been reviewed.

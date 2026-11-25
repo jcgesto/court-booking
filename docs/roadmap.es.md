@@ -63,6 +63,46 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 ## Baja
 
+### Admitir códigos de descuento
+
+**Objetivo.** Que el cliente pueda pagar menos con un código de descuento, por ejemplo una promoción o un vale del club.
+
+**Decisión: los descuentos viven en Stripe.** Los cupones y códigos promocionales se crean y se gestionan en Stripe, no se modelan en nuestro dominio. Por qué:
+
+- Checkout ya los admite, con los límites que si no tendríamos que construir: porcentaje o importe fijo, número total de usos, fechas de validez, importe mínimo.
+- Las facturas las emite el software de facturación a partir de los datos de Stripe, no de nuestras reservas (ver "Impuestos y facturación" en `docs/payments.md`), así que un descuento aplicado en Stripe llega a la factura sin trabajo por nuestra parte.
+- Coste aceptado: más dependencia de Stripe (vendor lock-in), y solo se pueden expresar las restricciones que ofrece Stripe. Una regla como "solo entre semana por la mañana" no se podría.
+
+**Cómo funciona en Stripe** (comprobado en "Add discounts", `/payments/checkout/discounts`):
+
+- **Coupon**: el descuento en sí, `percent_off` o `amount_off` (con `currency`), con `max_redemptions` (usos entre todos los clientes), `redeem_by` (última fecha para aplicarlo) y `applies_to` (productos a los que se aplica), todos opcionales. `duration` solo se aplica a suscripciones.
+- **Promotion code**: el código que escribe el cliente (por ejemplo `VERANO10`), que apunta a un coupon; varios códigos pueden apuntar al mismo coupon. Añade sus propias restricciones: un cliente, solo la primera compra, importe mínimo, fecha de caducidad (`expires_at`, no posterior a la del coupon). No distingue mayúsculas, y dos códigos activos válidos para cualquier cliente no pueden tener el mismo texto. Se desactiva con `active: false`.
+- Los dos se pueden crear en el Dashboard (Productos → Cupones) o por la API.
+- En una Checkout Session, o aplicamos nosotros un descuento al crearla (`discounts: [{ coupon }]` o `[{ promotion_code }]`), o el cliente escribe un código en la página de Stripe (`allow_promotion_codes: true`). Lo segundo es lo que implica esta decisión: el descuento solo se conoce cuando se completa el pago.
+
+**Qué cambia en nuestro sistema.**
+
+- **El importe cobrado se lee del webhook de pago.** Al hacer la reserva conocemos el precio; lo cobrado solo se conoce en `checkout.session.completed` (`session.amount_total`). El pago guarda los dos: el precio al reservar (`amount`) y un `amountCharged` nuevo, que se asigna al completarse el pago. Lo reembolsable es el importe cobrado (ver `docs/refund-flow.md`).
+- **Qué descuento se usó** se guarda con el pago, leído del mismo evento.
+- **Sin caso especial para un precio de 0 en el caso de uso de reservar.** Se valoró no llamar a Stripe cuando el importe es 0 y confirmar la reserva al momento, y se descartó: con los descuentos en Stripe, un total de 0 solo se conoce después de que el cliente escriba el código, así que toda reserva pasa por Checkout. Checkout acepta pedidos de 0 ("No-cost orders", `/payments/checkout/no-cost-orders`): no pide método de pago y no crea PaymentIntent.
+
+**Por comprobar en el sandbox antes de construirlo.**
+
+- **Dónde trae la sesión el descuento.** Se espera en `total_details.amount_discount` y en `discounts` (coupon o promotion code), y falta saber si hay que expandir algo. Sin comprobar.
+- **El IVA con descuento.** Se espera que Stripe calcule el desglose de nuestro tipo incluido (`tax_rates`) sobre el total rebajado. Sin comprobar.
+- **Un código que deja el total en 0.** Qué `payment_status` tiene la sesión (`paid` o `no_payment_required`). El adaptador de Stripe ignora cualquier sesión que no esté `paid`, así que si no lo está, la reserva nunca se activaría. `gatewayPaymentId` se quedaría a null, y el reembolso de un pago así no debe llamar a Stripe.
+- **Un código que deja el total entre 0 y 0,50 €.** El cobro mínimo de Stripe en euros es 0,50 € (`/currencies`, "Minimum and maximum charge amounts"; por debajo la API responde `amount_too_small`). No se sabe si Stripe no deja aplicar un código así o si falla al pagar.
+
+**Relacionado, aunque no lo causan los descuentos.** Una pista cuyo precio por tramo dé un total entre 0 y 0,50 € no se puede pagar nunca: lo más probable es que crear la sesión falle con `amount_too_small` (sin comprobar), y el cliente ve "inténtalo de nuevo" (paso 2 en `docs/reservation-flow.md`). Por decidir: rechazar esos precios al configurar la pista, o responder con un error claro.
+
+**Preguntas abiertas.**
+
+- **Los códigos por cliente o de primera compra** necesitan un objeto Customer en Stripe con los datos del cliente. Hoy no se crea ninguno. Si se quieren, hay que justificarlo antes en `docs/privacy.md`. Un pedido de 0 también crea un Customer automáticamente ("No-cost orders"); también hay que revisarlo con `docs/privacy.md`.
+- **`applies_to`** limita un coupon a ids de producto, pero cada sesión crea su producto en línea (`price_data.product_data`), lo más probable que uno nuevo cada vez (sin comprobar). Limitar cupones a pistas necesitaría productos fijos en Stripe.
+- **Quién crea los códigos.** Desde el Dashboard, el personal del club, sin código nuestro. Por la API, la clave restringida necesita permiso sobre Coupons y Promotion Codes, que hoy no tiene (ver "Clave restringida `court-booking-local`" en `docs/payments.md`).
+
+**Hecho cuando** estén resueltas las comprobaciones en el sandbox de arriba, el checkout ofrezca códigos promocionales, el pago guarde el importe cobrado y el descuento usado desde el webhook de pago, las sesiones con total 0 activen su reserva, y `docs/payments.md` y `docs/reservation-flow.md` lo describan.
+
 ### Revisar que los nombres de los tests digan con claridad qué se prueba
 
 **Problema.** Algunos nombres de test describen algo distinto de lo que prepara el test. En `court.entity.spec.ts`, dos tests se llamaban *should reject a reservation that is not active or pending in the court*: el nombre habla de estados, pero el test pasa un uuid que la pista no tiene. La redacción venía de cómo carga las reservas el repositorio, no del test. Junto al test de la reserva que rechaza los estados que no pueden expirar, parecía que los dos probaban lo mismo. Los dos se han renombrado; el resto de los tests no se ha revisado.
