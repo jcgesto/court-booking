@@ -172,7 +172,7 @@ CancelReservationUseCase.execute(reservationUuid)
          ├─ reservation → CANCELLED
          └─ payment:
               no gatewayPaymentId → state pending (see "Pending decisions")
-              refund succeeded    → REFUND_CONFIRMED
+              refund succeeded    → REFUND_REQUESTED → REFUND_CONFIRMED
               refund pending      → REFUND_REQUESTED
       save(court)
       ── if it fails: the money is refunded and the reservation is still ACTIVE
@@ -189,7 +189,7 @@ CancelReservationUseCase.execute(reservationUuid)
 
 ### Payment states
 
-`COMPLETED` → `REFUND_REQUESTED` (Stripe answered `pending`) or `REFUND_CONFIRMED` (`succeeded`). From either, `REFUND_FAILED` when `refund.failed` arrives, since `succeeded` is not final; `REFUND_REQUESTED` → `REFUND_CONFIRMED` when `refund.updated` arrives with `succeeded`. A failed refund is resolved by hand, since the customer has to be refunded some other way. `REFUND_FAILED` does not exist in the code yet.
+`COMPLETED` → `REFUND_REQUESTED` always, the only way into a refund. Then `REFUND_REQUESTED` → `REFUND_CONFIRMED` when Stripe answers `succeeded`, either at once (both transitions happen before the same save) or later with `refund.updated`. From `REFUND_REQUESTED` or `REFUND_CONFIRMED`, `REFUND_FAILED` when `refund.failed` arrives, since `succeeded` is not final. A failed refund is resolved by hand, since the customer has to be refunded some other way. `REFUND_FAILED` does not exist in the code yet.
 
 ### Alternatives considered
 
@@ -203,13 +203,13 @@ CancelReservationUseCase.execute(reservationUuid)
 - **The order in the use case:** check without a lock, call Stripe, and apply the result under the lock, checking again (see "Cancelling a reservation").
 - **The reservation becomes `CANCELLED` and the court is free** once Stripe has accepted the refund, whether it is `succeeded` or `pending`.
 - **A cancellation deadline** before the reservation starts, checked against `requestedAt`.
+- **The refund's id is stored with the payment** as `gatewayRefundId`, when the refund is requested.
 
 ## Pending decisions
 
 - **Cancellation policy:** the deadline's value, where the club's time zone is configured (a reservation's start is local wall-clock time, see "Dates and times" in `docs/architecture.md`), and whether the refund is full or partial (also pending in `docs/payments.md`).
 - **Who asks for the refund:** the customer with the reservation's secret token (see `docs/privacy.md`; it does not exist in the code yet), an administrator, or both.
 - **The payment's state** when a reservation with nothing charged is cancelled.
-- **Whether the refund's id is stored with the payment,** so that refund events can find it.
 - **How Stripe's final errors in step ② are handled,** for example `charge_already_refunded` (treat it as already refunded?) or `refund_disputed_payment`.
 - **How a refund event finds its reservation:** `bookingId` in the refund's `metadata` (the only value allowed in Stripe's `metadata`, see `docs/privacy.md`), or the `payment_intent`.
 - **Which events are processed:** `refund.created` (to correct a failed step ③), `refund.updated` and `refund.failed`, deciding on the Refund's `status`; and what to do with refunds made by hand in the Dashboard, which carry no `bookingId`.

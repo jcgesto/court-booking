@@ -172,7 +172,7 @@ CancelReservationUseCase.execute(reservationUuid)
          ├─ reserva → CANCELLED
          └─ pago:
               sin gatewayPaymentId → estado pendiente (ver "Decisiones pendientes")
-              refund succeeded     → REFUND_CONFIRMED
+              refund succeeded     → REFUND_REQUESTED → REFUND_CONFIRMED
               refund pending       → REFUND_REQUESTED
       save(court)
       ── si falla: el dinero está devuelto y la reserva sigue ACTIVE
@@ -189,7 +189,7 @@ CancelReservationUseCase.execute(reservationUuid)
 
 ### Estados del pago
 
-`COMPLETED` → `REFUND_REQUESTED` (Stripe respondió `pending`) o `REFUND_CONFIRMED` (`succeeded`). Desde cualquiera de los dos, `REFUND_FAILED` cuando llega `refund.failed`, porque `succeeded` no es definitivo; `REFUND_REQUESTED` → `REFUND_CONFIRMED` cuando llega `refund.updated` con `succeeded`. Un reembolso fallido se resuelve a mano, porque hay que devolver el dinero al cliente por otra vía. `REFUND_FAILED` todavía no existe en el código.
+`COMPLETED` → `REFUND_REQUESTED` siempre, la única entrada a un reembolso. Después `REFUND_REQUESTED` → `REFUND_CONFIRMED` cuando Stripe responde `succeeded`, sea de inmediato (las dos transiciones ocurren antes del mismo guardado) o más tarde con `refund.updated`. Desde `REFUND_REQUESTED` o `REFUND_CONFIRMED`, `REFUND_FAILED` cuando llega `refund.failed`, porque `succeeded` no es definitivo. Un reembolso fallido se resuelve a mano, porque hay que devolver el dinero al cliente por otra vía. `REFUND_FAILED` todavía no existe en el código.
 
 ### Alternativas descartadas
 
@@ -203,13 +203,13 @@ CancelReservationUseCase.execute(reservationUuid)
 - **El orden en el caso de uso:** comprobar sin lock, llamar a Stripe y aplicar el resultado con el lock, comprobando otra vez (ver "Cancelar una reserva").
 - **La reserva pasa a `CANCELLED` y la pista queda libre** en cuanto Stripe ha aceptado el reembolso, sea `succeeded` o `pending`.
 - **Un plazo de cancelación** antes del inicio de la reserva, comprobado contra `requestedAt`.
+- **El id del reembolso se guarda con el pago** como `gatewayRefundId`, al pedir el reembolso.
 
 ## Decisiones pendientes
 
 - **Política de cancelación:** el valor del plazo, dónde se configura la zona horaria del club (el inicio de una reserva es hora local, ver "Dates and times" en `docs/architecture.md`), y si el reembolso es total o parcial (también pendiente en `docs/payments.md`).
 - **Quién pide el reembolso:** el cliente con el token secreto de la reserva (ver `docs/privacy.md`; todavía no existe en el código), un administrador, o los dos.
 - **El estado del pago** al cancelar una reserva en la que no se cobró nada.
-- **Si el id del reembolso se guarda con el pago,** para que los eventos de reembolso lo encuentren.
 - **Cómo se tratan los errores definitivos de Stripe en el paso ②,** por ejemplo `charge_already_refunded` (¿darlo por reembolsado?) o `refund_disputed_payment`.
 - **Cómo encuentra su reserva un evento de reembolso:** con `bookingId` en la `metadata` del reembolso (el único valor permitido en la `metadata` de Stripe, ver `docs/privacy.md`), o con el `payment_intent`.
 - **Qué eventos se procesan:** `refund.created` (para corregir un paso ③ fallido), `refund.updated` y `refund.failed`, decidiendo por el `status` del Refund; y qué hacer con los reembolsos hechos a mano en el Dashboard, que no llevan `bookingId`.

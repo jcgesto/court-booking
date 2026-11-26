@@ -104,11 +104,11 @@ Transiciones: `PENDING` → `ACTIVE`, `EXPIRED` o `CANCELLED`; `ACTIVE` → `COM
 | `REGISTERED` | Creado con la reserva; el cliente aún no ha pagado |
 | `COMPLETED` | El importe se ha cobrado |
 | `EXPIRED` | Su reserva caducó antes de que el cliente pagara; no se movió dinero |
-| `REFUND_REQUESTED` | Stripe ha aceptado el reembolso y lo tiene pendiente |
+| `REFUND_REQUESTED` | Stripe ha aceptado el reembolso y todavía no lo ha enviado |
 | `REFUND_CONFIRMED` | Stripe ha enviado el reembolso (`succeeded`); aún puede fallar después |
 | `REFUND_FAILED` | El reembolso ha fallado; hay que devolver el dinero al cliente a mano |
 
-Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` o `REFUND_CONFIRMED`; `REFUND_REQUESTED` → `REFUND_CONFIRMED` o `REFUND_FAILED`; `REFUND_CONFIRMED` → `REFUND_FAILED`. Cuando una reserva caduca, su pago caduca con ella. Cómo llega una cancelación a estos estados está en "Cancelar una reserva" en `docs/refund-flow.md`.
+Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED` o `REFUND_FAILED` (cuando Stripe responde `succeeded` de inmediato, el pago pasa por `REFUND_REQUESTED` y `REFUND_CONFIRMED` en el mismo guardado); `REFUND_CONFIRMED` → `REFUND_FAILED`. Cuando una reserva caduca, su pago caduca con ella. Cómo llega una cancelación a estos estados está en "Cancelar una reserva" en `docs/refund-flow.md`.
 
 ### Diferencias con el código actual
 

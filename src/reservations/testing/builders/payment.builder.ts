@@ -10,10 +10,11 @@ export type PaymentBuilderOptions = Partial<{
   status: PaymentStatus
   checkoutId: string | null
   gatewayPaymentId: string | null
+  gatewayRefundId: string | null
 }>
 
 /**
- * Builds a stored payment, `REGISTERED`, with a random amount and without a checkout id or gateway payment id if not given.
+ * Builds a stored payment, `REGISTERED`, with a random amount and without a checkout id, gateway payment id or gateway refund id if not given.
  * The amount is not derived from the reservation: a stored payment keeps what was charged.
  */
 export class PaymentBuilder {
@@ -26,9 +27,17 @@ export class PaymentBuilder {
       status = PaymentStatus.REGISTERED,
       checkoutId = null,
       gatewayPaymentId = null,
+      gatewayRefundId = null,
     } = this.options
 
-    return Payment.restore(uuid, amount, status, checkoutId, gatewayPaymentId)
+    return Payment.restore(
+      uuid,
+      amount,
+      status,
+      checkoutId,
+      gatewayPaymentId,
+      gatewayRefundId,
+    )
   }
 }
 

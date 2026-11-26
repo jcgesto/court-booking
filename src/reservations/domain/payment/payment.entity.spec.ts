@@ -4,6 +4,7 @@ import { buildPayment } from '../../testing/builders/payment.builder.js'
 import {
   getCheckoutId,
   getGatewayPaymentId,
+  getGatewayRefundId,
 } from '../../testing/payment.fixtures.js'
 import { InvalidStatusForExpirationError } from './invalid-status-for-expiration.error.js'
 import { InvalidStatusForCompletionError } from './invalid-status-for-completion.error.js'
@@ -13,6 +14,9 @@ import { PaymentStatus } from './payment-status.enum.js'
 import { PaymentUuid } from './payment-uuid.type.js'
 import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
 import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
+import { InvalidStatusForRefundRequestError } from './invalid-status-for-refund-request.error.js'
+import { InvalidStatusForRefundConfirmationError } from './invalid-status-for-refund-confirmation.error.js'
+import { InvalidStatusForRefundFailureError } from './invalid-status-for-refund-failure.error.js'
 
 describe('Payment', () => {
   describe('when creating a payment', () => {
@@ -26,6 +30,7 @@ describe('Payment', () => {
       expect(payment.status).toBe(PaymentStatus.REGISTERED)
       expect(payment.checkoutId).toBeNull()
       expect(payment.gatewayPaymentId).toBeNull()
+      expect(payment.gatewayRefundId).toBeNull()
     })
 
     // A discount or coupon, not modelled yet, may cover the whole price.
@@ -41,12 +46,13 @@ describe('Payment', () => {
   })
 
   describe('when restoring a payment', () => {
-    it('should keep the stored uuid, amount, status, checkout id and gateway payment id', () => {
+    it('should keep the stored uuid, amount, status, checkout id, gateway payment id and gateway refund id', () => {
       const uuid = newUuid<PaymentUuid>()
       const amount = faker.number.int({ min: 1, max: 50000 })
       const status = faker.helpers.enumValue(PaymentStatus)
       const checkoutId = getCheckoutId()
       const gatewayPaymentId = getGatewayPaymentId()
+      const gatewayRefundId = getGatewayRefundId()
 
       const payment = Payment.restore(
         uuid,
@@ -54,6 +60,7 @@ describe('Payment', () => {
         status,
         checkoutId,
         gatewayPaymentId,
+        gatewayRefundId,
       )
 
       expect(payment.uuid).toBe(uuid)
@@ -61,6 +68,7 @@ describe('Payment', () => {
       expect(payment.status).toBe(status)
       expect(payment.checkoutId).toBe(checkoutId)
       expect(payment.gatewayPaymentId).toBe(gatewayPaymentId)
+      expect(payment.gatewayRefundId).toBe(gatewayRefundId)
     })
 
     it('should reject a negative amount', () => {
@@ -69,6 +77,7 @@ describe('Payment', () => {
           newUuid<PaymentUuid>(),
           -1,
           PaymentStatus.REGISTERED,
+          null,
           null,
           null,
         ),
@@ -100,6 +109,7 @@ describe('Payment', () => {
       PaymentStatus.COMPLETED,
       PaymentStatus.REFUND_REQUESTED,
       PaymentStatus.REFUND_CONFIRMED,
+      PaymentStatus.REFUND_FAILED,
       PaymentStatus.EXPIRED,
     ])('should reject a payment in status %s', (status) => {
       const payment = buildPayment({ status }).build()
@@ -124,6 +134,7 @@ describe('Payment', () => {
       PaymentStatus.COMPLETED,
       PaymentStatus.REFUND_REQUESTED,
       PaymentStatus.REFUND_CONFIRMED,
+      PaymentStatus.REFUND_FAILED,
       PaymentStatus.EXPIRED,
     ])('should reject a payment in status %s', (status) => {
       const payment = buildPayment({ status }).build()
@@ -169,6 +180,7 @@ describe('Payment', () => {
     it.each([
       PaymentStatus.REFUND_REQUESTED,
       PaymentStatus.REFUND_CONFIRMED,
+      PaymentStatus.REFUND_FAILED,
       PaymentStatus.EXPIRED,
     ])(
       'should throw InvalidStatusForCompletionError for a payment in status %s',
@@ -180,6 +192,146 @@ describe('Payment', () => {
         )
         expect(payment.status).toBe(status)
         expect(payment.gatewayPaymentId).toBeNull()
+      },
+    )
+  })
+
+  describe('when checking whether a refund can be requested', () => {
+    it('should accept a completed payment without changing it', () => {
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED }).build()
+
+      expect(() => payment.ensureRefundCanBeRequested()).not.toThrow()
+      expect(payment.status).toBe(PaymentStatus.COMPLETED)
+    })
+
+    it.each([
+      PaymentStatus.REGISTERED,
+      PaymentStatus.REFUND_REQUESTED,
+      PaymentStatus.REFUND_CONFIRMED,
+      PaymentStatus.REFUND_FAILED,
+      PaymentStatus.EXPIRED,
+    ])(
+      'should throw InvalidStatusForRefundRequestError for a payment in status %s',
+      (status) => {
+        const payment = buildPayment({ status }).build()
+
+        expect(() => payment.ensureRefundCanBeRequested()).toThrow(
+          InvalidStatusForRefundRequestError,
+        )
+      },
+    )
+  })
+
+  describe('when requesting a refund', () => {
+    it('should mark a completed payment as refund requested and keep its gateway refund id', () => {
+      const payment = buildPayment({ status: PaymentStatus.COMPLETED }).build()
+      const gatewayRefundId = getGatewayRefundId()
+
+      payment.requestRefund(gatewayRefundId)
+
+      expect(payment.status).toBe(PaymentStatus.REFUND_REQUESTED)
+      expect(payment.gatewayRefundId).toBe(gatewayRefundId)
+    })
+
+    it.each([
+      PaymentStatus.REGISTERED,
+      PaymentStatus.REFUND_REQUESTED,
+      PaymentStatus.REFUND_CONFIRMED,
+      PaymentStatus.REFUND_FAILED,
+      PaymentStatus.EXPIRED,
+    ])(
+      'should throw InvalidStatusForRefundRequestError for a payment in status %s',
+      (status) => {
+        const payment = buildPayment({ status }).build()
+
+        expect(() => payment.requestRefund(getGatewayRefundId())).toThrow(
+          InvalidStatusForRefundRequestError,
+        )
+        expect(payment.status).toBe(status)
+        expect(payment.gatewayRefundId).toBeNull()
+      },
+    )
+  })
+
+  describe('when confirming a refund', () => {
+    it('should mark a payment with a requested refund as refund confirmed and keep its gateway refund id', () => {
+      const gatewayRefundId = getGatewayRefundId()
+      const payment = buildPayment({
+        status: PaymentStatus.REFUND_REQUESTED,
+        gatewayRefundId,
+      }).build()
+
+      payment.confirmRefund()
+
+      expect(payment.status).toBe(PaymentStatus.REFUND_CONFIRMED)
+      expect(payment.gatewayRefundId).toBe(gatewayRefundId)
+    })
+
+    it('should leave a payment with a confirmed refund unchanged', () => {
+      const payment = buildPayment({
+        status: PaymentStatus.REFUND_CONFIRMED,
+      }).build()
+
+      payment.confirmRefund()
+
+      expect(payment.status).toBe(PaymentStatus.REFUND_CONFIRMED)
+    })
+
+    it.each([
+      PaymentStatus.REGISTERED,
+      PaymentStatus.COMPLETED,
+      PaymentStatus.REFUND_FAILED,
+      PaymentStatus.EXPIRED,
+    ])(
+      'should throw InvalidStatusForRefundConfirmationError for a payment in status %s',
+      (status) => {
+        const payment = buildPayment({ status }).build()
+
+        expect(() => payment.confirmRefund()).toThrow(
+          InvalidStatusForRefundConfirmationError,
+        )
+        expect(payment.status).toBe(status)
+      },
+    )
+  })
+
+  describe('when a refund fails', () => {
+    it.each([PaymentStatus.REFUND_REQUESTED, PaymentStatus.REFUND_CONFIRMED])(
+      'should mark a payment in status %s as refund failed and keep its gateway refund id',
+      (status) => {
+        const gatewayRefundId = getGatewayRefundId()
+        const payment = buildPayment({ status, gatewayRefundId }).build()
+
+        payment.failRefund()
+
+        expect(payment.status).toBe(PaymentStatus.REFUND_FAILED)
+        expect(payment.gatewayRefundId).toBe(gatewayRefundId)
+      },
+    )
+
+    it('should leave a payment with a failed refund unchanged', () => {
+      const payment = buildPayment({
+        status: PaymentStatus.REFUND_FAILED,
+      }).build()
+
+      payment.failRefund()
+
+      expect(payment.status).toBe(PaymentStatus.REFUND_FAILED)
+    })
+
+    it.each([
+      PaymentStatus.REGISTERED,
+      PaymentStatus.COMPLETED,
+      PaymentStatus.EXPIRED,
+    ])(
+      'should throw InvalidStatusForRefundFailureError for a payment in status %s',
+      (status) => {
+        const payment = buildPayment({ status }).build()
+
+        expect(() => payment.failRefund()).toThrow(
+          InvalidStatusForRefundFailureError,
+        )
+        expect(payment.status).toBe(status)
       },
     )
   })

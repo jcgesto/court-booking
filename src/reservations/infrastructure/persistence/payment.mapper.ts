@@ -13,6 +13,7 @@ export const paymentMapper = {
       raw.status,
       raw.checkoutId,
       raw.gatewayPaymentId,
+      raw.gatewayRefundId,
     )
   },
 
@@ -26,6 +27,7 @@ export const paymentMapper = {
       status: entity.status,
       checkoutId: entity.checkoutId,
       gatewayPaymentId: entity.gatewayPaymentId,
+      gatewayRefundId: entity.gatewayRefundId,
       reservationUuid,
     }
   },

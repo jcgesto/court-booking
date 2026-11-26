@@ -1,0 +1,75 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "830f4fb8-f376-45dd-be6a-8129deb02679",
+  "prevIds": [
+    "fb10073b-d953-4c8d-a448-b2f2e1935a77"
+  ],
+  "footprints": [
+    {
+      "statementType": "alter_enum",
+      "statementTarget": [
+        "enum",
+        "reservations",
+        "payment_status"
+      ],
+      "writes": [
+        "s|enum|reservations.payment_status"
+      ],
+      "reads": [
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "reservations",
+        "payment",
+        "gateway_refund_id"
+      ],
+      "writes": [
+        "s|col|reservations.payment.gateway_refund_id",
+        "n|col|reservations.payment.gateway_refund_id",
+        "e|col|reservations.payment.gateway_refund_id"
+      ],
+      "reads": [
+        "n|tbl|reservations.payment",
+        "n|sch|reservations"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "gateway_refund_id",
+        "type": "varchar(255)",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"reservations\",\"payment_status\"]",
+      "set": {
+        "values": [
+          "REGISTERED",
+          "COMPLETED",
+          "REFUND_REQUESTED",
+          "REFUND_CONFIRMED",
+          "REFUND_FAILED",
+          "EXPIRED"
+        ]
+      }
+    }
+  ]
+}

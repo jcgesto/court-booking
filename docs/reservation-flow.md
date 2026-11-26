@@ -104,11 +104,11 @@ Transitions: `PENDING` → `ACTIVE`, `EXPIRED` or `CANCELLED`; `ACTIVE` → `COM
 | `REGISTERED` | Created with the reservation; the customer has not paid yet |
 | `COMPLETED` | The amount has been charged |
 | `EXPIRED` | Its reservation expired before the customer paid; no money was moved |
-| `REFUND_REQUESTED` | Stripe has accepted the refund and holds it as pending |
+| `REFUND_REQUESTED` | Stripe has accepted the refund and has not sent it yet |
 | `REFUND_CONFIRMED` | Stripe has sent the refund (`succeeded`); it can still fail later |
 | `REFUND_FAILED` | The refund failed; the customer has to be refunded by hand |
 
-Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` or `REFUND_CONFIRMED`; `REFUND_REQUESTED` → `REFUND_CONFIRMED` or `REFUND_FAILED`; `REFUND_CONFIRMED` → `REFUND_FAILED`. When a reservation expires, its payment expires with it. How a cancellation reaches these states is in "Cancelling a reservation" in `docs/refund-flow.md`.
+Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED` or `REFUND_FAILED` (when Stripe answers `succeeded` at once, the payment goes through `REFUND_REQUESTED` and `REFUND_CONFIRMED` in the same save); `REFUND_CONFIRMED` → `REFUND_FAILED`. When a reservation expires, its payment expires with it. How a cancellation reaches these states is in "Cancelling a reservation" in `docs/refund-flow.md`.
 
 ### Differences from the current code
 

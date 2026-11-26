@@ -1,6 +1,9 @@
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { InvalidStatusForExpirationError } from './invalid-status-for-expiration.error.js'
 import { InvalidStatusForCompletionError } from './invalid-status-for-completion.error.js'
+import { InvalidStatusForRefundRequestError } from './invalid-status-for-refund-request.error.js'
+import { InvalidStatusForRefundConfirmationError } from './invalid-status-for-refund-confirmation.error.js'
+import { InvalidStatusForRefundFailureError } from './invalid-status-for-refund-failure.error.js'
 import { NegativeAmountError } from './negative-amount.error.js'
 import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
 import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
@@ -14,6 +17,7 @@ export class Payment {
     private _status: PaymentStatus,
     private _checkoutId: string | null,
     private _gatewayPaymentId: string | null,
+    private _gatewayRefundId: string | null,
   ) {}
 
   static create(amount: number) {
@@ -27,6 +31,7 @@ export class Payment {
       PaymentStatus.REGISTERED,
       null,
       null,
+      null,
     )
   }
 
@@ -36,12 +41,20 @@ export class Payment {
     status: PaymentStatus,
     checkoutId: string | null,
     gatewayPaymentId: string | null,
+    gatewayRefundId: string | null,
   ) {
     if (amount < 0) {
       throw new NegativeAmountError()
     }
 
-    return new Payment(uuid, amount, status, checkoutId, gatewayPaymentId)
+    return new Payment(
+      uuid,
+      amount,
+      status,
+      checkoutId,
+      gatewayPaymentId,
+      gatewayRefundId,
+    )
   }
 
   get status(): PaymentStatus {
@@ -56,6 +69,11 @@ export class Payment {
   /** The payment gateway's id for this payment, if it has one. */
   get gatewayPaymentId(): string | null {
     return this._gatewayPaymentId
+  }
+
+  /** The payment gateway's id for the refund of this payment, if it has one. */
+  get gatewayRefundId(): string | null {
+    return this._gatewayRefundId
   }
 
   expire(): void {
@@ -77,6 +95,46 @@ export class Payment {
 
     this._status = PaymentStatus.COMPLETED
     this._gatewayPaymentId = gatewayPaymentId
+  }
+
+  ensureRefundCanBeRequested(): void {
+    if (this._status !== PaymentStatus.COMPLETED) {
+      throw new InvalidStatusForRefundRequestError(this._status)
+    }
+  }
+
+  requestRefund(gatewayRefundId: string): void {
+    this.ensureRefundCanBeRequested()
+
+    this._status = PaymentStatus.REFUND_REQUESTED
+    this._gatewayRefundId = gatewayRefundId
+  }
+
+  confirmRefund(): void {
+    if (this._status === PaymentStatus.REFUND_CONFIRMED) {
+      return
+    }
+
+    if (this._status !== PaymentStatus.REFUND_REQUESTED) {
+      throw new InvalidStatusForRefundConfirmationError(this._status)
+    }
+
+    this._status = PaymentStatus.REFUND_CONFIRMED
+  }
+
+  failRefund(): void {
+    if (this._status === PaymentStatus.REFUND_FAILED) {
+      return
+    }
+
+    if (
+      this._status !== PaymentStatus.REFUND_REQUESTED &&
+      this._status !== PaymentStatus.REFUND_CONFIRMED
+    ) {
+      throw new InvalidStatusForRefundFailureError(this._status)
+    }
+
+    this._status = PaymentStatus.REFUND_FAILED
   }
 
   assignCheckoutId(checkoutId: string) {

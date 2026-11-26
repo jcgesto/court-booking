@@ -17,6 +17,7 @@ export const payment = reservationsSchema.table('payment', {
   status: paymentStatusEnum('status').notNull(),
   checkoutId: varchar('checkout_id', { length: 255 }),
   gatewayPaymentId: varchar('gateway_payment_id', { length: 255 }),
+  gatewayRefundId: varchar('gateway_refund_id', { length: 255 }),
 
   reservationUuid: uuid('reservation_uuid')
     .$type<ReservationUuid>()
