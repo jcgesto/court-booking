@@ -142,8 +142,8 @@ Diseñado, todavía no implementado. Una cancelación toca dos sistemas, nuestra
 ### Reglas
 
 - **Solo se puede cancelar una reserva `ACTIVE`.** Un job marcará una reserva como `COMPLETED` cuando empiece (todavía no existe en el código); a partir de ahí ya no se puede cancelar.
-- **Un plazo:** una reserva no se puede cancelar a menos de cierto tiempo de su inicio (el valor está pendiente). El plazo se comprueba contra el momento en que se pide la cancelación (`requestedAt`), no contra el momento en que se aplica, así que comprobarlo dos veces siempre da el mismo resultado.
-- **Un pago en el que no se cobró nada** (sin `gatewayPaymentId`) se cancela sin llamar a Stripe.
+- **Un plazo:** una reserva no se puede cancelar a menos de 24 horas de su inicio (`CANCELLATION_DEADLINE_IN_HOURS`). El plazo se comprueba contra el momento en que se pide la cancelación (`requestedAt`), no contra el momento en que se aplica, así que comprobarlo dos veces siempre da el mismo resultado.
+- **Un pago en el que no se cobró nada** (sin `gatewayPaymentId`) no debe llamar a Stripe. De momento su reserva no se puede cancelar (ver "Decisiones").
 
 ### Pasos
 
@@ -202,14 +202,15 @@ CancelReservationUseCase.execute(reservationUuid)
 - **El id del `payment_intent` se guarda con el pago.** Hace falta para crear el reembolso. El webhook de pago lo guarda como `gatewayPaymentId` al procesar `checkout.session.completed`, que lo trae (ver el paso 4 en `docs/reservation-flow.md`), así que reembolsar no necesita una llamada más para pedir la sesión. Un pago en el que no se cobró nada no tiene, y su reembolso no debe llamar a Stripe.
 - **El orden en el caso de uso:** comprobar sin lock, llamar a Stripe y aplicar el resultado con el lock, comprobando otra vez (ver "Cancelar una reserva").
 - **La reserva pasa a `CANCELLED` y la pista queda libre** en cuanto Stripe ha aceptado el reembolso, sea `succeeded` o `pending`.
-- **Un plazo de cancelación** antes del inicio de la reserva, comprobado contra `requestedAt`.
+- **Un plazo de cancelación** de 24 horas antes del inicio de la reserva, comprobado contra `requestedAt`. `requestedAt` es la hora local del club (`Temporal.PlainDateTime`), como el inicio de la reserva: el caso de uso convierte el instante actual con la zona horaria del club, así que el dominio no sabe nada de zonas horarias. Las 24 horas son de reloj, así que en torno a un cambio de hora el margen real es de 23 o 25 horas.
+- **De momento no se puede cancelar una reserva en la que no se cobró nada** (`NothingChargedToRefundError`), hasta que se decida el estado de su pago.
 - **El id del reembolso se guarda con el pago** como `gatewayRefundId`, al pedir el reembolso.
 
 ## Decisiones pendientes
 
-- **Política de cancelación:** el valor del plazo, dónde se configura la zona horaria del club (el inicio de una reserva es hora local, ver "Dates and times" en `docs/architecture.md`), y si el reembolso es total o parcial (también pendiente en `docs/payments.md`).
+- **Política de cancelación:** si el reembolso es total o parcial (también pendiente en `docs/payments.md`).
 - **Quién pide el reembolso:** el cliente con el token secreto de la reserva (ver `docs/privacy.md`; todavía no existe en el código), un administrador, o los dos.
-- **El estado del pago** al cancelar una reserva en la que no se cobró nada.
+- **El estado del pago** al cancelar una reserva en la que no se cobró nada. Hasta entonces, cancelarla se rechaza.
 - **Cómo se tratan los errores definitivos de Stripe en el paso ②,** por ejemplo `charge_already_refunded` (¿darlo por reembolsado?) o `refund_disputed_payment`.
 - **Cómo encuentra su reserva un evento de reembolso:** con `bookingId` en la `metadata` del reembolso (el único valor permitido en la `metadata` de Stripe, ver `docs/privacy.md`), o con el `payment_intent`.
 - **Qué eventos se procesan:** `refund.created` (para corregir un paso ③ fallido), `refund.updated` y `refund.failed`, decidiendo por el `status` del Refund; y qué hacer con los reembolsos hechos a mano en el Dashboard, que no llevan `bookingId`.

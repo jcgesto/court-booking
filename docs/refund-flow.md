@@ -142,8 +142,8 @@ Designed, not implemented yet. A cancellation touches two systems, our database 
 ### Rules
 
 - **Only an `ACTIVE` reservation can be cancelled.** A job will mark a reservation `COMPLETED` when it starts (it does not exist in the code yet); from then on it can no longer be cancelled.
-- **A deadline:** a reservation cannot be cancelled less than a certain time before it starts (the value is pending). The deadline is checked against the moment the cancellation is requested (`requestedAt`), not the moment it is applied, so checking it twice always gives the same result.
-- **A payment with nothing charged** (no `gatewayPaymentId`) is cancelled without calling Stripe.
+- **A deadline:** a reservation cannot be cancelled less than 24 hours before it starts (`CANCELLATION_DEADLINE_IN_HOURS`). The deadline is checked against the moment the cancellation is requested (`requestedAt`), not the moment it is applied, so checking it twice always gives the same result.
+- **A payment with nothing charged** (no `gatewayPaymentId`) must not call Stripe. For now its reservation cannot be cancelled (see "Decisions").
 
 ### Steps
 
@@ -202,14 +202,15 @@ CancelReservationUseCase.execute(reservationUuid)
 - **The `payment_intent` id is stored with the payment.** It is needed to create the refund. The payment webhook stores it as `gatewayPaymentId` when it processes `checkout.session.completed`, which carries it (see step 4 in `docs/reservation-flow.md`), so refunding needs no extra call to retrieve the session. A payment with nothing charged has none, and its refund must not call Stripe.
 - **The order in the use case:** check without a lock, call Stripe, and apply the result under the lock, checking again (see "Cancelling a reservation").
 - **The reservation becomes `CANCELLED` and the court is free** once Stripe has accepted the refund, whether it is `succeeded` or `pending`.
-- **A cancellation deadline** before the reservation starts, checked against `requestedAt`.
+- **A cancellation deadline** of 24 hours before the reservation starts, checked against `requestedAt`. `requestedAt` is the club's local wall-clock time (`Temporal.PlainDateTime`), like the reservation's start: the use case turns the current instant into it with the club's time zone, so the domain knows nothing about time zones. The 24 hours are wall-clock hours, so around a daylight saving change the real margin is 23 or 25 hours.
+- **A reservation with nothing charged cannot be cancelled for now** (`NothingChargedToRefundError`), until the state of its payment is decided.
 - **The refund's id is stored with the payment** as `gatewayRefundId`, when the refund is requested.
 
 ## Pending decisions
 
-- **Cancellation policy:** the deadline's value, where the club's time zone is configured (a reservation's start is local wall-clock time, see "Dates and times" in `docs/architecture.md`), and whether the refund is full or partial (also pending in `docs/payments.md`).
+- **Cancellation policy:** whether the refund is full or partial (also pending in `docs/payments.md`).
 - **Who asks for the refund:** the customer with the reservation's secret token (see `docs/privacy.md`; it does not exist in the code yet), an administrator, or both.
-- **The payment's state** when a reservation with nothing charged is cancelled.
+- **The payment's state** when a reservation with nothing charged is cancelled. Until then, cancelling it is rejected.
 - **How Stripe's final errors in step ② are handled,** for example `charge_already_refunded` (treat it as already refunded?) or `refund_disputed_payment`.
 - **How a refund event finds its reservation:** `bookingId` in the refund's `metadata` (the only value allowed in Stripe's `metadata`, see `docs/privacy.md`), or the `payment_intent`.
 - **Which events are processed:** `refund.created` (to correct a failed step ③), `refund.updated` and `refund.failed`, deciding on the Refund's `status`; and what to do with refunds made by hand in the Dashboard, which carry no `bookingId`.

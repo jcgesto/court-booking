@@ -108,6 +108,7 @@ The domain and the application throw errors that say **what happened**, never ho
   - **Invalid data** (a value object, or the consistency between an entity's data): one class per value object or entity, whose message says what failed (`InvalidReservationDateError`). The client only needs to know which data is wrong.
   - **Business rules and state conflicts:** one class per rule (`ReservationOverlapError`), so each rule has its own `code`.
 - **The message reaches the client.** It is written in English and never includes personal data (see `.claude/rules/personal-data.md`); an identifier is fine.
+- **The data of what happened goes in `readonly` properties** (`CancellationDeadlinePassedError` carries `requestedAt` and `deadline`), so whoever needs it, such as a test or a log, reads it from them and not from the message. Only data someone uses is added, and, like the message, it never includes personal data.
 - **Unexpected failures are not `DomainError`s**: configuration errors, bugs, a database that is down. They stay as `Error` and the API answers 500.
 
 ### Translation to HTTP

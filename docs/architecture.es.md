@@ -108,6 +108,7 @@ El dominio y la aplicación lanzan errores que dicen **qué ha pasado**, nunca c
   - **Datos inválidos** (un objeto valor, o la coherencia entre los datos de una entidad): una clase por objeto valor o entidad, cuyo mensaje dice qué ha fallado (`InvalidReservationDateError`). Al cliente le basta con saber qué dato está mal.
   - **Reglas de negocio y conflictos de estado:** una clase por regla (`ReservationOverlapError`), para que cada regla tenga su propio `code`.
 - **El mensaje llega al cliente.** Se escribe en inglés y nunca incluye datos personales (ver `.claude/rules/personal-data.md`); un identificador sí.
+- **Los datos de lo que ha pasado van en propiedades `readonly`** (`CancellationDeadlinePassedError` lleva `requestedAt` y `deadline`), para que quien los necesite, como un test o un log, los lea de ahí y no del mensaje. Solo se añaden los datos que alguien usa y, como el mensaje, nunca incluyen datos personales.
 - **Los fallos inesperados no son `DomainError`**: errores de configuración, bugs, una base de datos caída. Se quedan como `Error` y la API responde 500.
 
 ### Traducción a HTTP

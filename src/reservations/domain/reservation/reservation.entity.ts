@@ -1,6 +1,8 @@
 import { ReservationNotPendingError } from './reservation-not-pending.error.js'
 import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
 import { ReservationStatusNotValidForActivationError } from './reservation-status-not-valid-for-activation.error.js'
+import { ReservationStatusNotValidForCancelationError } from './reservation-status-not-valid-for-cancelation.error.js'
+import { CancellationDeadlinePassedError } from './cancellation-deadline-passed.error.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
 import { Customer } from '../customer/customer.entity.js'
@@ -11,6 +13,8 @@ import { Payment } from '../payment/payment.entity.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
 
 export const EXPIRATION_TIME_IN_MINUTES = 10
+
+export const CANCELLATION_DEADLINE_IN_HOURS = 24
 
 export class Reservation {
   private constructor(
@@ -106,6 +110,52 @@ export class Reservation {
     this.payment.complete(gatewayPaymentId)
 
     this._status = ReservationStatus.ACTIVE
+  }
+
+  /**
+   * Checks whether a reserve can be cancelled at the instant of calling or not.
+   * @param requestedAt the club's local time when the cancellation was requested.
+   */
+  ensureCanBeCancelled(requestedAt: Temporal.PlainDateTime): void {
+    if (this._status !== ReservationStatus.ACTIVE) {
+      throw new ReservationStatusNotValidForCancelationError(this._status)
+    }
+
+    const deadline = this.startTime.value.subtract({
+      hours: CANCELLATION_DEADLINE_IN_HOURS,
+    })
+    const hasDeadlinePassed =
+      Temporal.PlainDateTime.compare(requestedAt, deadline) > 0
+
+    if (hasDeadlinePassed) {
+      throw new CancellationDeadlinePassedError(
+        requestedAt,
+        deadline,
+        CANCELLATION_DEADLINE_IN_HOURS,
+      )
+    }
+
+    this.payment.ensureRefundCanBeRequested()
+  }
+
+  /**
+   * Cancels a reservation and initiates the refund flow on the payment
+   * @param requestedAt the club's local time when the cancellation was requested.
+   */
+  cancel(requestedAt: Temporal.PlainDateTime, gatewayRefundId: string): void {
+    if (this._status === ReservationStatus.CANCELLED) {
+      return
+    }
+
+    this.ensureCanBeCancelled(requestedAt)
+
+    this.payment.requestRefund(gatewayRefundId)
+
+    this._status = ReservationStatus.CANCELLED
+  }
+
+  confirmRefund(): void {
+    this.payment.confirmRefund()
   }
 
   assignCheckoutId(checkoutId: string) {

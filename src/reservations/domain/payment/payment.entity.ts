@@ -4,6 +4,7 @@ import { InvalidStatusForCompletionError } from './invalid-status-for-completion
 import { InvalidStatusForRefundRequestError } from './invalid-status-for-refund-request.error.js'
 import { InvalidStatusForRefundConfirmationError } from './invalid-status-for-refund-confirmation.error.js'
 import { InvalidStatusForRefundFailureError } from './invalid-status-for-refund-failure.error.js'
+import { NothingChargedToRefundError } from './nothing-charged-to-refund.error.js'
 import { NegativeAmountError } from './negative-amount.error.js'
 import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
 import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
@@ -100,6 +101,12 @@ export class Payment {
   ensureRefundCanBeRequested(): void {
     if (this._status !== PaymentStatus.COMPLETED) {
       throw new InvalidStatusForRefundRequestError(this._status)
+    }
+
+    // Related to the management of discounts and payments of 0.
+    // Most likely discounts and coupons will be managed on the payment gateway so there will always be a gatewayPaymentId, but TBD
+    if (this._gatewayPaymentId === null) {
+      throw new NothingChargedToRefundError()
     }
   }
 

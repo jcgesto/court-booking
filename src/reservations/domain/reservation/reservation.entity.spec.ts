@@ -1,8 +1,12 @@
 import { ReservationNotPendingError } from './reservation-not-pending.error.js'
 import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
 import { ReservationStatusNotValidForActivationError } from './reservation-status-not-valid-for-activation.error.js'
+import { ReservationStatusNotValidForCancelationError } from './reservation-status-not-valid-for-cancelation.error.js'
+import { CancellationDeadlinePassedError } from './cancellation-deadline-passed.error.js'
+import { NothingChargedToRefundError } from '../payment/nothing-charged-to-refund.error.js'
 import { faker } from '@faker-js/faker'
 import {
+  CANCELLATION_DEADLINE_IN_HOURS,
   EXPIRATION_TIME_IN_MINUTES,
   Reservation,
 } from './reservation.entity.js'
@@ -20,6 +24,7 @@ import { getReservationRange } from '../../testing/reservation-range.fixtures.js
 import {
   getCheckoutId,
   getGatewayPaymentId,
+  getGatewayRefundId,
 } from '../../testing/payment.fixtures.js'
 import { buildPayment } from '../../testing/builders/payment.builder.js'
 import { buildReservation } from '../../testing/builders/reservation.builder.js'
@@ -233,5 +238,141 @@ describe('Reservation', () => {
         expect(reservation.payment.status).toBe(PaymentStatus.REGISTERED)
       },
     )
+  })
+
+  describe('when cancelling a reservation', () => {
+    const start = Temporal.PlainDateTime.from('2026-12-10T10:00')
+    const deadline = start.subtract({ hours: CANCELLATION_DEADLINE_IN_HOURS })
+    const afterDeadline = deadline.add({ minutes: 1 })
+
+    const buildActiveReservation = (
+      status: ReservationStatus = ReservationStatus.ACTIVE,
+    ) =>
+      buildReservation({ status, day: '2026-12-10', start: '10:00' })
+        .withPayment({
+          status: PaymentStatus.COMPLETED,
+          gatewayPaymentId: getGatewayPaymentId(),
+        })
+        .build()
+
+    describe('when checking whether it can be cancelled', () => {
+      it(`should accept an active reservation up to ${CANCELLATION_DEADLINE_IN_HOURS} hours before it starts without changing it`, () => {
+        const reservation = buildActiveReservation()
+
+        expect(() => reservation.ensureCanBeCancelled(deadline)).not.toThrow()
+        expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+        expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
+      })
+
+      it.each([
+        ReservationStatus.PENDING,
+        ReservationStatus.EXPIRED,
+        ReservationStatus.CANCELLED,
+        ReservationStatus.COMPLETED,
+      ])(
+        'should throw ReservationStatusNotValidForCancelationError for a reservation in status %s',
+        (status) => {
+          const reservation = buildActiveReservation(status)
+
+          expect(() => reservation.ensureCanBeCancelled(deadline)).toThrow(
+            ReservationStatusNotValidForCancelationError,
+          )
+        },
+      )
+
+      it(`should throw CancellationDeadlinePassedError less than ${CANCELLATION_DEADLINE_IN_HOURS} hours before it starts`, () => {
+        const reservation = buildActiveReservation()
+
+        expect(() => reservation.ensureCanBeCancelled(afterDeadline)).toThrow(
+          CancellationDeadlinePassedError,
+        )
+      })
+
+      it('should throw NothingChargedToRefundError for a reservation with nothing charged', () => {
+        const reservation = buildReservation({
+          status: ReservationStatus.ACTIVE,
+          day: '2026-12-10',
+          start: '10:00',
+        })
+          .withPayment({ amount: 0, status: PaymentStatus.COMPLETED })
+          .build()
+
+        expect(() => reservation.ensureCanBeCancelled(deadline)).toThrow(
+          NothingChargedToRefundError,
+        )
+      })
+    })
+
+    it('should cancel an active reservation and request the refund of its payment', () => {
+      const reservation = buildActiveReservation()
+      const gatewayRefundId = getGatewayRefundId()
+
+      reservation.cancel(deadline, gatewayRefundId)
+
+      expect(reservation.status).toBe(ReservationStatus.CANCELLED)
+      expect(reservation.payment.status).toBe(PaymentStatus.REFUND_REQUESTED)
+      expect(reservation.payment.gatewayRefundId).toBe(gatewayRefundId)
+    })
+
+    it('should leave a cancelled reservation and its payment unchanged', () => {
+      const gatewayRefundId = getGatewayRefundId()
+      const reservation = buildReservation({
+        status: ReservationStatus.CANCELLED,
+      })
+        .withPayment({
+          status: PaymentStatus.REFUND_REQUESTED,
+          gatewayRefundId,
+        })
+        .build()
+
+      reservation.cancel(afterDeadline, getGatewayRefundId())
+
+      expect(reservation.status).toBe(ReservationStatus.CANCELLED)
+      expect(reservation.payment.status).toBe(PaymentStatus.REFUND_REQUESTED)
+      expect(reservation.payment.gatewayRefundId).toBe(gatewayRefundId)
+    })
+
+    it('should not cancel a reservation whose cancellation deadline has passed', () => {
+      const reservation = buildActiveReservation()
+
+      expect(() =>
+        reservation.cancel(afterDeadline, getGatewayRefundId()),
+      ).toThrow(CancellationDeadlinePassedError)
+      expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+      expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
+      expect(reservation.payment.gatewayRefundId).toBeNull()
+    })
+
+    it.each([
+      ReservationStatus.PENDING,
+      ReservationStatus.EXPIRED,
+      ReservationStatus.COMPLETED,
+    ])('should not cancel a reservation in status %s', (status) => {
+      const reservation = buildActiveReservation(status)
+
+      expect(() => reservation.cancel(deadline, getGatewayRefundId())).toThrow(
+        ReservationStatusNotValidForCancelationError,
+      )
+      expect(reservation.status).toBe(status)
+      expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
+    })
+  })
+
+  describe('when confirming the refund of a reservation', () => {
+    it('should confirm the refund of its payment', () => {
+      const reservation = buildReservation({
+        status: ReservationStatus.CANCELLED,
+      })
+        .withPayment({
+          status: PaymentStatus.REFUND_REQUESTED,
+          gatewayRefundId: getGatewayRefundId(),
+        })
+        .build()
+
+      reservation.confirmRefund()
+
+      expect(reservation.status).toBe(ReservationStatus.CANCELLED)
+      expect(reservation.payment.status).toBe(PaymentStatus.REFUND_CONFIRMED)
+    })
   })
 })

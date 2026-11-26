@@ -17,6 +17,7 @@ import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
 import { InvalidStatusForRefundRequestError } from './invalid-status-for-refund-request.error.js'
 import { InvalidStatusForRefundConfirmationError } from './invalid-status-for-refund-confirmation.error.js'
 import { InvalidStatusForRefundFailureError } from './invalid-status-for-refund-failure.error.js'
+import { NothingChargedToRefundError } from './nothing-charged-to-refund.error.js'
 
 describe('Payment', () => {
   describe('when creating a payment', () => {
@@ -197,11 +198,25 @@ describe('Payment', () => {
   })
 
   describe('when checking whether a refund can be requested', () => {
-    it('should accept a completed payment without changing it', () => {
-      const payment = buildPayment({ status: PaymentStatus.COMPLETED }).build()
+    it('should accept a completed payment with a gateway payment id without changing it', () => {
+      const payment = buildPayment({
+        status: PaymentStatus.COMPLETED,
+        gatewayPaymentId: getGatewayPaymentId(),
+      }).build()
 
       expect(() => payment.ensureRefundCanBeRequested()).not.toThrow()
       expect(payment.status).toBe(PaymentStatus.COMPLETED)
+    })
+
+    it('should throw NothingChargedToRefundError for a completed payment without a gateway payment id', () => {
+      const payment = buildPayment({
+        amount: 0,
+        status: PaymentStatus.COMPLETED,
+      }).build()
+
+      expect(() => payment.ensureRefundCanBeRequested()).toThrow(
+        NothingChargedToRefundError,
+      )
     })
 
     it.each([
@@ -224,13 +239,29 @@ describe('Payment', () => {
 
   describe('when requesting a refund', () => {
     it('should mark a completed payment as refund requested and keep its gateway refund id', () => {
-      const payment = buildPayment({ status: PaymentStatus.COMPLETED }).build()
+      const payment = buildPayment({
+        status: PaymentStatus.COMPLETED,
+        gatewayPaymentId: getGatewayPaymentId(),
+      }).build()
       const gatewayRefundId = getGatewayRefundId()
 
       payment.requestRefund(gatewayRefundId)
 
       expect(payment.status).toBe(PaymentStatus.REFUND_REQUESTED)
       expect(payment.gatewayRefundId).toBe(gatewayRefundId)
+    })
+
+    it('should throw NothingChargedToRefundError for a completed payment without a gateway payment id', () => {
+      const payment = buildPayment({
+        amount: 0,
+        status: PaymentStatus.COMPLETED,
+      }).build()
+
+      expect(() => payment.requestRefund(getGatewayRefundId())).toThrow(
+        NothingChargedToRefundError,
+      )
+      expect(payment.status).toBe(PaymentStatus.COMPLETED)
+      expect(payment.gatewayRefundId).toBeNull()
     })
 
     it.each([
