@@ -1,6 +1,6 @@
 # Refund flow
 
-How a paid reservation is refunded. For now this document only records how a refund works in Stripe; our own flow (who asks for it, what happens to the reservation and the court) is still to be decided, see "Pending decisions". Payment requirements and the Stripe setup are in `docs/payments.md`. How a reservation is held and paid is in `docs/reservation-flow.md`.
+How a paid reservation is cancelled and refunded: how a refund works in Stripe, and our flow to cancel a reservation, which is designed but not implemented yet ("Cancelling a reservation"). Some parts are still open, see "Pending decisions". Payment requirements and the Stripe setup are in `docs/payments.md`. How a reservation is held and paid is in `docs/reservation-flow.md`.
 
 ## How a refund works in Stripe
 
@@ -135,18 +135,83 @@ Stripe has test payment methods that simulate the asynchronous cases (see "Simul
 - Which event a cancellation sends.
 - Refunds with payment methods other than cards (Apple Pay and Google Pay count as cards): without enough balance they fail instead of staying pending, and the documentation does not say whether that failure comes in the answer to the call or later. It depends on which payment methods are enabled in the Dashboard.
 
+## Cancelling a reservation
+
+Designed, not implemented yet. A cancellation touches two systems, our database and Stripe, with no transaction in common: whatever the order, one can end up changed and the other not. The design chooses which mismatch is accepted and how it is corrected.
+
+### Rules
+
+- **Only an `ACTIVE` reservation can be cancelled.** A job will mark a reservation `COMPLETED` when it starts (it does not exist in the code yet); from then on it can no longer be cancelled.
+- **A deadline:** a reservation cannot be cancelled less than a certain time before it starts (the value is pending). The deadline is checked against the moment the cancellation is requested (`requestedAt`), not the moment it is applied, so checking it twice always gives the same result.
+- **A payment with nothing charged** (no `gatewayPaymentId`) is cancelled without calling Stripe.
+
+### Steps
+
+```
+CancelReservationUseCase.execute(reservationUuid)
+│
+├─ requestedAt = now
+│
+├─ ① No lock (read only)
+│     court = the reservation's court (one query, the last committed state)
+│     court.ensureReservationCanBeCancelled(reservationUuid, requestedAt)
+│        └─ throws ReservationNotFoundError,
+│                  ReservationStatusNotValidForCancelationError (not ACTIVE),
+│                  or a deadline error (name to be decided)
+│     the reservation's payment → uuid, gatewayPaymentId
+│     ── if it throws: the error reaches the customer, nothing has changed
+│
+├─ ② No lock (only if gatewayPaymentId is not null)
+│     refund = paymentGateway.createRefund(...)     idempotency key refund-<paymentUuid>
+│     ── if it fails: error to the customer, nothing has been saved (they can retry)
+│
+└─ ③ Lock (write)
+      court = findByUuid(courtUuid)
+      court.cancelReservation(reservationUuid, requestedAt, refund)
+         ├─ this.ensureReservationCanBeCancelled(reservationUuid, requestedAt)
+         ├─ reservation → CANCELLED
+         └─ payment:
+              no gatewayPaymentId → state pending (see "Pending decisions")
+              refund succeeded    → REFUND_CONFIRMED
+              refund pending      → REFUND_REQUESTED
+      save(court)
+      ── if it fails: the money is refunded and the reservation is still ACTIVE
+                   → the customer retries (the key returns the same refund), or
+                   → the refund webhook corrects it
+```
+
+- **`ensureReservationCanBeCancelled`** holds the cancellation rules once. Step ① calls it so that Stripe is not called for a cancellation that is not valid; step ③ calls it again through `cancelReservation`, under the lock, and that second call is what guarantees the rules.
+- **Step ① takes no lock.** It saves nothing, and the lock only stops others from changing the aggregate between reading and saving. A lock in step ① would be released before calling Stripe anyway.
+- **Between ① and ③** the reservation can only change through another cancellation (same idempotency key, and `cancel()` does nothing on a reservation that is already `CANCELLED`) or the `COMPLETED` job, which cannot act there: the deadline is far longer than the call to Stripe.
+- **Stripe is called with no lock held,** as "Concurrency" in `docs/architecture.md` requires: the lock lasts as long as a transaction.
+- **The use case translates the refund's result** into domain operations. The domain does not receive the port's types (`RefundCreationStatus`), which the dependency rule forbids.
+- **The mismatch that remains:** Stripe refunds and step ③ fails to save. It is corrected if the customer retries, or by the refund webhook (`refund.created` carries our `bookingId`), which must then cancel a reservation that is still `ACTIVE` without applying the deadline, since the money has already been refunded.
+
+### Payment states
+
+`COMPLETED` → `REFUND_REQUESTED` (Stripe answered `pending`) or `REFUND_CONFIRMED` (`succeeded`). From either, `REFUND_FAILED` when `refund.failed` arrives, since `succeeded` is not final; `REFUND_REQUESTED` → `REFUND_CONFIRMED` when `refund.updated` arrives with `succeeded`. A failed refund is resolved by hand, since the customer has to be refunded some other way. `REFUND_FAILED` does not exist in the code yet.
+
+### Alternatives considered
+
+- **Calling Stripe inside the lock,** with a short timeout. Discarded: it breaks "Concurrency" in `docs/architecture.md`, and it does not close the mismatch either, because a rollback does not undo a refund that Stripe already made (a timeout without an answer, or a commit that fails after Stripe accepted).
+- **Changing the reservation first and calling Stripe after** (two transactions). Discarded: if Stripe fails, a requested refund is saved that Stripe does not know about, and nothing retries it.
+- **A transactional outbox** (`@nestjs/outbox`): the cancellation and a "create refund" message are saved in one transaction, and a relay calls Stripe and retries until it succeeds. It closes the mismatch, but costs a young package (0.1.4, not tested with Drizzle 1.0.0-rc), its own schema and migrations, a relay and a dead letter table that someone has to watch, for a rare case. It fits our transactions if `withLock` passes the transaction in progress to its callback as an opaque handle, so the use case calls `outbox.add(tx, …)` without knowing Drizzle. To reconsider when there are more asynchronous side effects, such as emails.
+
 ## Decisions
 
 - **The `payment_intent` id is stored with the payment.** It is needed to create the refund. The payment webhook stores it as `gatewayPaymentId` when it processes `checkout.session.completed`, which carries it (see step 4 in `docs/reservation-flow.md`), so refunding needs no extra call to retrieve the session. A payment with nothing charged has none, and its refund must not call Stripe.
+- **The order in the use case:** check without a lock, call Stripe, and apply the result under the lock, checking again (see "Cancelling a reservation").
+- **The reservation becomes `CANCELLED` and the court is free** once Stripe has accepted the refund, whether it is `succeeded` or `pending`.
+- **A cancellation deadline** before the reservation starts, checked against `requestedAt`.
 
 ## Pending decisions
 
-- **Cancellation policy:** until when a reservation can be cancelled, and whether the refund is full or partial (also pending in `docs/payments.md`).
+- **Cancellation policy:** the deadline's value, where the club's time zone is configured (a reservation's start is local wall-clock time, see "Dates and times" in `docs/architecture.md`), and whether the refund is full or partial (also pending in `docs/payments.md`).
 - **Who asks for the refund:** the customer with the reservation's secret token (see `docs/privacy.md`; it does not exist in the code yet), an administrator, or both.
-- **The reservation and the court:** when the reservation becomes `CANCELLED` and the court is free again: when the refund is requested, or when it succeeds.
-- **The payment's states.** The current model (`COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`, see "States" in `docs/reservation-flow.md`) has no state for a failed refund, and `succeeded` is not final. To decide: what "confirmed" means, a state for a failed refund, and what happens when `failed` arrives after the refund was considered confirmed. A failed refund is resolved by hand, since the customer has to be refunded some other way.
+- **The payment's state** when a reservation with nothing charged is cancelled.
+- **Whether the refund's id is stored with the payment,** so that refund events can find it.
+- **How Stripe's final errors in step ② are handled,** for example `charge_already_refunded` (treat it as already refunded?) or `refund_disputed_payment`.
 - **How a refund event finds its reservation:** `bookingId` in the refund's `metadata` (the only value allowed in Stripe's `metadata`, see `docs/privacy.md`), or the `payment_intent`.
-- **The order in the use case.** If the reservation is changed and then the call to Stripe fails, or Stripe refunds and then saving fails, the customer can end up refunded with the reservation still active. To decide which goes first and how a failure is recovered; the idempotency key (for example `refund-<paymentUuid>`) lets the call be retried without refunding twice.
-- **Which events are processed:** `refund.updated` and `refund.failed`, deciding on the Refund's `status`; and what to do with refunds made by hand in the Dashboard, which carry no `bookingId`.
+- **Which events are processed:** `refund.created` (to correct a failed step ③), `refund.updated` and `refund.failed`, deciding on the Refund's `status`; and what to do with refunds made by hand in the Dashboard, which carry no `bookingId`.
 - **Cancelled refunds** (`canceled`): handled like a failure, or ignored if nobody at the club cancels refunds from the Dashboard.
 - **Emails** to the customer when the refund is requested, succeeds or fails (also pending in `docs/reservation-flow.md`).

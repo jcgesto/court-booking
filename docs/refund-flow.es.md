@@ -1,6 +1,6 @@
 # Flujo de reembolso
 
-Cómo se reembolsa una reserva pagada. De momento este documento solo recoge cómo funciona un reembolso en Stripe; nuestro propio flujo (quién lo pide, qué pasa con la reserva y la pista) está por decidir, ver "Decisiones pendientes". Los requisitos de pago y el setup de Stripe están en `docs/payments.md`. Cómo se retiene y se paga una reserva, en `docs/reservation-flow.md`.
+Cómo se cancela y se reembolsa una reserva pagada: cómo funciona un reembolso en Stripe, y nuestro flujo para cancelar una reserva, que está diseñado pero todavía no implementado ("Cancelar una reserva"). Algunas partes siguen abiertas, ver "Decisiones pendientes". Los requisitos de pago y el setup de Stripe están en `docs/payments.md`. Cómo se retiene y se paga una reserva, en `docs/reservation-flow.md`.
 
 ## Cómo funciona un reembolso en Stripe
 
@@ -135,18 +135,83 @@ Stripe tiene métodos de pago de prueba que simulan los casos asíncronos (ver "
 - Qué evento manda una cancelación.
 - Los reembolsos con métodos de pago que no sean tarjeta (Apple Pay y Google Pay cuentan como tarjeta): sin saldo suficiente fallan en lugar de quedar pendientes, y la documentación no dice si ese fallo llega en la respuesta a la llamada o después. Depende de qué métodos de pago estén activados en el Dashboard.
 
+## Cancelar una reserva
+
+Diseñado, todavía no implementado. Una cancelación toca dos sistemas, nuestra base de datos y Stripe, sin una transacción común: sea cual sea el orden, uno puede quedar cambiado y el otro no. El diseño elige qué desajuste se acepta y cómo se corrige.
+
+### Reglas
+
+- **Solo se puede cancelar una reserva `ACTIVE`.** Un job marcará una reserva como `COMPLETED` cuando empiece (todavía no existe en el código); a partir de ahí ya no se puede cancelar.
+- **Un plazo:** una reserva no se puede cancelar a menos de cierto tiempo de su inicio (el valor está pendiente). El plazo se comprueba contra el momento en que se pide la cancelación (`requestedAt`), no contra el momento en que se aplica, así que comprobarlo dos veces siempre da el mismo resultado.
+- **Un pago en el que no se cobró nada** (sin `gatewayPaymentId`) se cancela sin llamar a Stripe.
+
+### Pasos
+
+```
+CancelReservationUseCase.execute(reservationUuid)
+│
+├─ requestedAt = ahora
+│
+├─ ① Sin lock (solo lectura)
+│     court = la pista de la reserva (una consulta, el último estado confirmado)
+│     court.ensureReservationCanBeCancelled(reservationUuid, requestedAt)
+│        └─ lanza ReservationNotFoundError,
+│                 ReservationStatusNotValidForCancelationError (no está ACTIVE),
+│                 o un error de plazo vencido (nombre por decidir)
+│     el pago de la reserva → uuid, gatewayPaymentId
+│     ── si lanza: el error llega al cliente, no ha cambiado nada
+│
+├─ ② Sin lock (solo si gatewayPaymentId no es null)
+│     refund = paymentGateway.createRefund(...)     idempotency key refund-<paymentUuid>
+│     ── si falla: error al cliente, no se ha guardado nada (puede reintentar)
+│
+└─ ③ Lock (escritura)
+      court = findByUuid(courtUuid)
+      court.cancelReservation(reservationUuid, requestedAt, refund)
+         ├─ this.ensureReservationCanBeCancelled(reservationUuid, requestedAt)
+         ├─ reserva → CANCELLED
+         └─ pago:
+              sin gatewayPaymentId → estado pendiente (ver "Decisiones pendientes")
+              refund succeeded     → REFUND_CONFIRMED
+              refund pending       → REFUND_REQUESTED
+      save(court)
+      ── si falla: el dinero está devuelto y la reserva sigue ACTIVE
+                   → el cliente reintenta (la key devuelve el mismo refund), o
+                   → lo corrige el webhook de reembolso
+```
+
+- **`ensureReservationCanBeCancelled`** contiene las reglas de cancelación una sola vez. El paso ① lo llama para no llamar a Stripe con una cancelación que no es válida; el paso ③ lo vuelve a llamar a través de `cancelReservation`, con el lock, y esa segunda llamada es la que garantiza las reglas.
+- **El paso ① no toma lock.** No guarda nada, y el lock solo impide que otros cambien el agregado entre la lectura y el guardado. Un lock en el paso ① se soltaría de todos modos antes de llamar a Stripe.
+- **Entre ① y ③** la reserva solo puede cambiar por otra cancelación (misma idempotency key, y `cancel()` no hace nada con una reserva que ya está `CANCELLED`) o por el job de `COMPLETED`, que no puede actuar ahí: el plazo es mucho mayor que la llamada a Stripe.
+- **A Stripe se le llama sin ningún lock tomado,** como exige "Concurrency" en `docs/architecture.md`: el lock dura lo que una transacción.
+- **El caso de uso traduce el resultado del reembolso** a operaciones de dominio. El dominio no recibe los tipos del port (`RefundCreationStatus`), lo que prohíbe la regla de dependencias.
+- **El desajuste que queda:** Stripe reembolsa y el paso ③ no consigue guardar. Se corrige si el cliente reintenta, o con el webhook de reembolso (`refund.created` lleva nuestro `bookingId`), que entonces debe cancelar una reserva que sigue `ACTIVE` sin aplicar el plazo, porque el dinero ya está devuelto.
+
+### Estados del pago
+
+`COMPLETED` → `REFUND_REQUESTED` (Stripe respondió `pending`) o `REFUND_CONFIRMED` (`succeeded`). Desde cualquiera de los dos, `REFUND_FAILED` cuando llega `refund.failed`, porque `succeeded` no es definitivo; `REFUND_REQUESTED` → `REFUND_CONFIRMED` cuando llega `refund.updated` con `succeeded`. Un reembolso fallido se resuelve a mano, porque hay que devolver el dinero al cliente por otra vía. `REFUND_FAILED` todavía no existe en el código.
+
+### Alternativas descartadas
+
+- **Llamar a Stripe dentro del lock,** con un timeout corto. Descartada: rompe "Concurrency" en `docs/architecture.md`, y tampoco cierra el desajuste, porque un rollback no deshace un reembolso que Stripe ya ha hecho (un timeout sin respuesta, o un commit que falla después de que Stripe aceptara).
+- **Cambiar primero la reserva y llamar a Stripe después** (dos transacciones). Descartada: si Stripe falla, queda guardado un reembolso pedido que Stripe no conoce, y nada lo reintenta.
+- **Un outbox transaccional** (`@nestjs/outbox`): la cancelación y un mensaje "crear reembolso" se guardan en una transacción, y un relay llama a Stripe y reintenta hasta que sale bien. Cierra el desajuste, pero cuesta un paquete joven (0.1.4, sin probar con Drizzle 1.0.0-rc), su propio schema y migraciones, un relay y una tabla de dead letters que alguien tiene que vigilar, para un caso raro. Encaja con nuestras transacciones si `withLock` pasa la transacción en curso a su callback como un handle opaco, así el caso de uso llama a `outbox.add(tx, …)` sin conocer Drizzle. A reconsiderar cuando haya más efectos asíncronos, como los emails.
+
 ## Decisiones
 
 - **El id del `payment_intent` se guarda con el pago.** Hace falta para crear el reembolso. El webhook de pago lo guarda como `gatewayPaymentId` al procesar `checkout.session.completed`, que lo trae (ver el paso 4 en `docs/reservation-flow.md`), así que reembolsar no necesita una llamada más para pedir la sesión. Un pago en el que no se cobró nada no tiene, y su reembolso no debe llamar a Stripe.
+- **El orden en el caso de uso:** comprobar sin lock, llamar a Stripe y aplicar el resultado con el lock, comprobando otra vez (ver "Cancelar una reserva").
+- **La reserva pasa a `CANCELLED` y la pista queda libre** en cuanto Stripe ha aceptado el reembolso, sea `succeeded` o `pending`.
+- **Un plazo de cancelación** antes del inicio de la reserva, comprobado contra `requestedAt`.
 
 ## Decisiones pendientes
 
-- **Política de cancelación:** hasta cuándo se puede cancelar una reserva, y si el reembolso es total o parcial (también pendiente en `docs/payments.md`).
+- **Política de cancelación:** el valor del plazo, dónde se configura la zona horaria del club (el inicio de una reserva es hora local, ver "Dates and times" en `docs/architecture.md`), y si el reembolso es total o parcial (también pendiente en `docs/payments.md`).
 - **Quién pide el reembolso:** el cliente con el token secreto de la reserva (ver `docs/privacy.md`; todavía no existe en el código), un administrador, o los dos.
-- **La reserva y la pista:** cuándo pasa la reserva a `CANCELLED` y queda libre la pista: al pedir el reembolso, o cuando sale bien.
-- **Los estados del pago.** El modelo actual (`COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED`, ver "Estados" en `docs/reservation-flow.md`) no tiene estado para un reembolso fallido, y `succeeded` no es definitivo. Por decidir: qué significa "confirmado", un estado para un reembolso fallido, y qué pasa cuando llega `failed` después de haber dado el reembolso por confirmado. Un reembolso fallido se resuelve a mano, porque hay que devolver el dinero al cliente por otra vía.
+- **El estado del pago** al cancelar una reserva en la que no se cobró nada.
+- **Si el id del reembolso se guarda con el pago,** para que los eventos de reembolso lo encuentren.
+- **Cómo se tratan los errores definitivos de Stripe en el paso ②,** por ejemplo `charge_already_refunded` (¿darlo por reembolsado?) o `refund_disputed_payment`.
 - **Cómo encuentra su reserva un evento de reembolso:** con `bookingId` en la `metadata` del reembolso (el único valor permitido en la `metadata` de Stripe, ver `docs/privacy.md`), o con el `payment_intent`.
-- **El orden en el caso de uso.** Si se cambia la reserva y luego falla la llamada a Stripe, o Stripe reembolsa y luego falla el guardado, el cliente puede acabar reembolsado con la reserva todavía activa. Por decidir qué va primero y cómo se recupera un fallo; la idempotency key (por ejemplo `refund-<paymentUuid>`) permite reintentar la llamada sin reembolsar dos veces.
-- **Qué eventos se procesan:** `refund.updated` y `refund.failed`, decidiendo por el `status` del Refund; y qué hacer con los reembolsos hechos a mano en el Dashboard, que no llevan `bookingId`.
+- **Qué eventos se procesan:** `refund.created` (para corregir un paso ③ fallido), `refund.updated` y `refund.failed`, decidiendo por el `status` del Refund; y qué hacer con los reembolsos hechos a mano en el Dashboard, que no llevan `bookingId`.
 - **Reembolsos cancelados** (`canceled`): tratarlos como un fallo, o ignorarlos si nadie del club cancela reembolsos desde el Dashboard.
 - **Emails** al cliente cuando se pide el reembolso, sale bien o falla (también pendiente en `docs/reservation-flow.md`).
