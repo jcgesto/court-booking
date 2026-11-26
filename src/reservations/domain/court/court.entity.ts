@@ -112,15 +112,7 @@ export class Court {
     reservationUuid: ReservationUuid,
     checkoutId: string,
   ) {
-    const reservation = this.activeAndPendingReservations.find(
-      (r) => r.uuid === reservationUuid,
-    )
-
-    if (!reservation) {
-      throw new ReservationNotFoundError()
-    }
-
-    reservation.assignCheckoutId(checkoutId)
+    this.findReservation(reservationUuid).assignCheckoutId(checkoutId)
   }
 
   private validateReservationFallsWithinOperatingIntervals(
@@ -168,21 +160,46 @@ export class Court {
   }
 
   expireReservation(reservationUuid: ReservationUuid): void {
-    const reservation = this.activeAndPendingReservations.find(
-      (r) => r.uuid === reservationUuid,
-    )
-
-    if (!reservation) {
-      throw new ReservationNotFoundError()
-    }
-
-    reservation.expire()
+    this.findReservation(reservationUuid).expire()
   }
 
   activateReservation(
     reservationUuid: ReservationUuid,
     gatewayPaymentId: string | null,
   ): void {
+    this.findReservation(reservationUuid).activate(gatewayPaymentId)
+  }
+
+  /**
+   * Checks whether a reservation of the court can be cancelled at the instant of calling or not.
+   * @param requestedAt the club's local time when the cancellation was requested.
+   */
+  ensureReservationCanBeCancelled(
+    reservationUuid: ReservationUuid,
+    requestedAt: Temporal.PlainDateTime,
+  ): void {
+    this.findReservation(reservationUuid).ensureCanBeCancelled(requestedAt)
+  }
+
+  /**
+   * Cancels a reservation of the court and initiates the refund flow on its payment.
+   * @param requestedAt the club's local time when the cancellation was requested.
+   * @param gatewayRefundId the payment gateway's id for the refund of the reservation's payment.
+   */
+  cancelReservation(
+    reservationUuid: ReservationUuid,
+    requestedAt: Temporal.PlainDateTime,
+    gatewayRefundId: string,
+  ): void {
+    this.findReservation(reservationUuid).cancel(requestedAt, gatewayRefundId)
+  }
+
+  /** Confirms that the refund of a cancelled reservation's payment has been sent. */
+  confirmReservationRefund(reservationUuid: ReservationUuid): void {
+    this.findReservation(reservationUuid).confirmRefund()
+  }
+
+  private findReservation(reservationUuid: ReservationUuid): Reservation {
     const reservation = this.activeAndPendingReservations.find(
       (r) => r.uuid === reservationUuid,
     )
@@ -191,6 +208,6 @@ export class Court {
       throw new ReservationNotFoundError()
     }
 
-    reservation.activate(gatewayPaymentId)
+    return reservation
   }
 }

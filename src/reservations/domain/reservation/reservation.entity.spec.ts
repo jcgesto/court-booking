@@ -282,9 +282,12 @@ describe('Reservation', () => {
 
       it(`should throw CancellationDeadlinePassedError less than ${CANCELLATION_DEADLINE_IN_HOURS} hours before it starts`, () => {
         const reservation = buildActiveReservation()
-
         expect(() => reservation.ensureCanBeCancelled(afterDeadline)).toThrow(
-          CancellationDeadlinePassedError,
+          new CancellationDeadlinePassedError(
+            afterDeadline,
+            deadline,
+            CANCELLATION_DEADLINE_IN_HOURS,
+          ),
         )
       })
 

@@ -15,10 +15,14 @@ import { getReservationRange } from '../../testing/reservation-range.fixtures.js
 import {
   getCheckoutId,
   getGatewayPaymentId,
+  getGatewayRefundId,
 } from '../../testing/payment.fixtures.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
+import { CANCELLATION_DEADLINE_IN_HOURS } from '../reservation/reservation.entity.js'
+import { CancellationDeadlinePassedError } from '../reservation/cancellation-deadline-passed.error.js'
+import { PaymentStatus } from '../payment/payment-status.enum.js'
 
 // Fixed dates so the weekday is known.
 const MONDAY = '2026-11-16'
@@ -409,6 +413,121 @@ describe('Court', () => {
           getGatewayPaymentId(),
         ),
       ).toThrow(ReservationNotFoundError)
+    })
+  })
+
+  describe('when cancelling a reservation', () => {
+    const start = Temporal.PlainDateTime.from('2026-12-10T10:00')
+    const deadline = start.subtract({ hours: CANCELLATION_DEADLINE_IN_HOURS })
+    const afterDeadline = deadline.add({ minutes: 1 })
+
+    const buildCourtWithActiveReservation = () =>
+      buildCourt()
+        .withReservation(
+          buildReservation({
+            status: ReservationStatus.ACTIVE,
+            day: '2026-12-10',
+            start: '10:00',
+          }).withPayment({
+            status: PaymentStatus.COMPLETED,
+            gatewayPaymentId: getGatewayPaymentId(),
+          }),
+        )
+        .build()
+
+    describe('when checking whether it can be cancelled', () => {
+      it('should accept a reservation that can be cancelled without changing it', () => {
+        const court = buildCourtWithActiveReservation()
+        const [reservation] = court.activeAndPendingReservations
+
+        expect(() =>
+          court.ensureReservationCanBeCancelled(reservation.uuid, deadline),
+        ).not.toThrow()
+        expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+        expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
+      })
+
+      it('should throw the error of a reservation that cannot be cancelled', () => {
+        const court = buildCourtWithActiveReservation()
+        const [reservation] = court.activeAndPendingReservations
+
+        expect(() =>
+          court.ensureReservationCanBeCancelled(
+            reservation.uuid,
+            afterDeadline,
+          ),
+        ).toThrow(
+          new CancellationDeadlinePassedError(
+            afterDeadline,
+            deadline,
+            CANCELLATION_DEADLINE_IN_HOURS,
+          ),
+        )
+      })
+
+      it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
+        const court = buildCourtWithActiveReservation()
+
+        expect(() =>
+          court.ensureReservationCanBeCancelled(
+            newUuid<ReservationUuid>(),
+            deadline,
+          ),
+        ).toThrow(new ReservationNotFoundError())
+      })
+    })
+
+    it('should cancel the reservation and request the refund of its payment', () => {
+      const court = buildCourtWithActiveReservation()
+      const [reservation] = court.activeAndPendingReservations
+      const gatewayRefundId = getGatewayRefundId()
+
+      court.cancelReservation(reservation.uuid, deadline, gatewayRefundId)
+
+      expect(reservation.status).toBe(ReservationStatus.CANCELLED)
+      expect(reservation.payment.status).toBe(PaymentStatus.REFUND_REQUESTED)
+      expect(reservation.payment.gatewayRefundId).toBe(gatewayRefundId)
+    })
+
+    it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
+      const court = buildCourtWithActiveReservation()
+
+      expect(() =>
+        court.cancelReservation(
+          newUuid<ReservationUuid>(),
+          deadline,
+          getGatewayRefundId(),
+        ),
+      ).toThrow(new ReservationNotFoundError())
+    })
+  })
+
+  describe('when confirming the refund of a reservation', () => {
+    it('should confirm the refund of its payment', () => {
+      const court = buildCourt()
+        .withReservation(
+          buildReservation({ status: ReservationStatus.CANCELLED }).withPayment(
+            {
+              status: PaymentStatus.REFUND_REQUESTED,
+              gatewayPaymentId: getGatewayPaymentId(),
+              gatewayRefundId: getGatewayRefundId(),
+            },
+          ),
+        )
+        .build()
+      const [reservation] = court.activeAndPendingReservations
+
+      court.confirmReservationRefund(reservation.uuid)
+
+      expect(reservation.payment.status).toBe(PaymentStatus.REFUND_CONFIRMED)
+    })
+
+    it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
+      const court = buildCourt().withReservation().build()
+
+      expect(() =>
+        court.confirmReservationRefund(newUuid<ReservationUuid>()),
+      ).toThrow(new ReservationNotFoundError())
     })
   })
 })
