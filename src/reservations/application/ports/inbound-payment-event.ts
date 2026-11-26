@@ -11,7 +11,7 @@ export type InboundPaymentEvent =
 export interface InboundPaymentCompleteEvent {
   action: InboundPaymentEventType.PAYMENT_COMPLETE
   reservationUuid: ReservationUuid
-  /** Null when nothing was charged: a total of 0 creates no payment in the gateway. */
+  /** Null when the gateway has no payment for it. */
   gatewayPaymentId: string | null
 }
 

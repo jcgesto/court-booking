@@ -13,7 +13,19 @@ export interface CreatePaymentParams {
 }
 
 export interface CreateRefundParams {
+  reservationUuid: ReservationUuid
   paymentUuid: PaymentUuid
+  gatewayPaymentId: string
+}
+
+export enum RefundCreationStatus {
+  SUCCESS = 'SUCCESS',
+  PENDING = 'PENDING',
+}
+
+export interface RefundCreationResult {
+  refundId: string
+  status: RefundCreationStatus
 }
 
 export abstract class PaymentGatewayPort {
@@ -23,7 +35,12 @@ export abstract class PaymentGatewayPort {
 
   abstract expireCheckout(checkoutId: string): Promise<CheckoutExpirationResult>
 
-  abstract createRefund(params: CreateRefundParams): Promise<void>
+  /**
+   * Requests a full refund of a payment from the payment gateway.
+   */
+  abstract createRefund(
+    params: CreateRefundParams,
+  ): Promise<RefundCreationResult>
 
   abstract parseIncomingWebhookEvent(
     rawBody: Buffer,

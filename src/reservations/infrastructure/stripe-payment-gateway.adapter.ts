@@ -1,6 +1,9 @@
 import {
   CreatePaymentParams,
+  CreateRefundParams,
   PaymentGatewayPort,
+  RefundCreationResult,
+  RefundCreationStatus,
 } from '../application/ports/payment-gateway.port.js'
 import { ConfigService } from '@nestjs/config'
 import Stripe from 'stripe'
@@ -131,7 +134,30 @@ export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
     }
   }
 
-  async createRefund(_params: CreatePaymentParams): Promise<void> {}
+  async createRefund(
+    params: CreateRefundParams,
+  ): Promise<RefundCreationResult> {
+    const refund = await this.stripe.refunds.create(
+      {
+        payment_intent: params.gatewayPaymentId,
+        reason: 'requested_by_customer',
+        metadata: { bookingId: params.reservationUuid },
+      },
+      { idempotencyKey: `refund-${params.paymentUuid}` },
+    )
+
+    switch (refund.status) {
+      case 'succeeded':
+        return { refundId: refund.id, status: RefundCreationStatus.SUCCESS }
+      case 'pending':
+        return { refundId: refund.id, status: RefundCreationStatus.PENDING }
+      default:
+        // requires_action, failed, canceled or null: not expected on creation.
+        throw new Error(
+          `Unexpected refund status on creation: ${refund.status}`,
+        )
+    }
+  }
 
   parseIncomingWebhookEvent(
     rawBody: Buffer,
