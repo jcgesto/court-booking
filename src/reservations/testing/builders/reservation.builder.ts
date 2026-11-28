@@ -8,10 +8,6 @@ import { ReservationStatus } from '../../domain/shared/reservation-status.enum.j
 import { getCustomer } from '../customer.fixtures.js'
 import { getRandomDay } from '../reservation-date.fixtures.js'
 import { getReservationRange } from '../reservation-range.fixtures.js'
-import {
-  PaymentBuilder,
-  type PaymentBuilderOptions,
-} from './payment.builder.js'
 
 export type ReservationBuilderOptions = Partial<{
   uuid: ReservationUuid
@@ -29,18 +25,9 @@ export type ReservationBuilderOptions = Partial<{
 /**
  * Builds a stored reservation: `PENDING`, from 10:00 to 11:00 on a random day,
  * with its hold ending at a random time in the next day, unless given.
- * Its payment is the one given with `withPayment`, or a default `PaymentBuilder`.
  */
 export class ReservationBuilder {
-  private payment = new PaymentBuilder()
-
   constructor(private readonly options: ReservationBuilderOptions = {}) {}
-
-  withPayment(payment: PaymentBuilder | PaymentBuilderOptions = {}): this {
-    this.payment =
-      payment instanceof PaymentBuilder ? payment : new PaymentBuilder(payment)
-    return this
-  }
 
   /** `courtUuid` is passed by the court that holds the reservation. */
   build(courtUuid = newUuid<CourtUuid>()): Reservation {
@@ -59,7 +46,6 @@ export class ReservationBuilder {
       uuid,
       courtUuid,
       customer,
-      this.payment.build(uuid),
       range.start,
       range.end,
       expiresAt,

@@ -1,4 +1,3 @@
-import { ReservationNotPendingError } from './reservation-not-pending.error.js'
 import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
 import { ReservationStatusNotValidForActivationError } from './reservation-status-not-valid-for-activation.error.js'
 import { ReservationStatusNotValidForCancelationError } from './reservation-status-not-valid-for-cancelation.error.js'
@@ -9,9 +8,7 @@ import { Customer } from '../customer/customer.entity.js'
 import { ReservationDate } from '../shared/reservation-date.value-object.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationUuid } from './reservation-uuid.type.js'
-import { Payment } from '../payment/payment.entity.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
-import { RefundablePayment } from '../shared/refundable-payment.js'
 
 export const EXPIRATION_TIME_IN_MINUTES = 10
 
@@ -22,7 +19,6 @@ export class Reservation {
     readonly uuid: ReservationUuid,
     readonly courtUuid: CourtUuid, // TODO: This property is not needed from a domain layer perspective. Remove
     readonly customer: Customer,
-    readonly payment: Payment,
     readonly startTime: ReservationDate,
     readonly endTime: ReservationDate,
     readonly expiresAt: Date,
@@ -33,19 +29,11 @@ export class Reservation {
     courtUuid: CourtUuid,
     customer: Customer,
     reservationRange: ReservationRange,
-    costPerSlot: number,
   ): Reservation {
-    const uuid = newUuid<ReservationUuid>()
-    const payment = Payment.create(
-      uuid,
-      reservationRange.getReservationSlots() * costPerSlot,
-    )
-
     return new Reservation(
-      uuid,
+      newUuid<ReservationUuid>(),
       courtUuid,
       customer,
-      payment,
       reservationRange.start,
       reservationRange.end,
       this.getExpirationDate(),
@@ -57,7 +45,6 @@ export class Reservation {
     uuid: ReservationUuid,
     courtUuid: CourtUuid,
     customer: Customer,
-    payment: Payment,
     startTime: ReservationDate,
     endTime: ReservationDate,
     expiresAt: Date,
@@ -69,7 +56,6 @@ export class Reservation {
       uuid,
       courtUuid,
       customer,
-      payment,
       reservationRange.start,
       reservationRange.end,
       expiresAt,
@@ -85,17 +71,23 @@ export class Reservation {
     return this._status
   }
 
+  /** Number of slots between the start and the end of the reservation. */
+  getReservationSlots(): number {
+    return ReservationRange.create(
+      this.startTime,
+      this.endTime,
+    ).getReservationSlots()
+  }
+
   expire(): void {
     if (this._status !== ReservationStatus.PENDING) {
       throw new ReservationStatusNotValidForExpirationError(this._status)
     }
 
-    this.payment.expire()
-
     this._status = ReservationStatus.EXPIRED
   }
 
-  activate(gatewayPaymentId: string | null): void {
+  activate(): void {
     if (
       this._status === ReservationStatus.ACTIVE ||
       this._status === ReservationStatus.COMPLETED
@@ -110,8 +102,6 @@ export class Reservation {
       throw new ReservationStatusNotValidForActivationError(this._status)
     }
 
-    this.payment.complete(gatewayPaymentId)
-
     this._status = ReservationStatus.ACTIVE
   }
 
@@ -119,7 +109,7 @@ export class Reservation {
    * Checks whether a reserve can be cancelled at the instant of calling or not.
    * @param requestedAt the club's local time when the cancellation was requested.
    */
-  ensureCanBeCancelled(requestedAt: Temporal.PlainDateTime): RefundablePayment {
+  ensureCanBeCancelled(requestedAt: Temporal.PlainDateTime): void {
     if (this._status !== ReservationStatus.ACTIVE) {
       throw new ReservationStatusNotValidForCancelationError(this._status)
     }
@@ -137,35 +127,19 @@ export class Reservation {
         CANCELLATION_DEADLINE_IN_HOURS,
       )
     }
-
-    return this.payment.ensureRefundCanBeRequested()
   }
 
   /**
-   * Cancels a reservation and initiates the refund flow on the payment
+   * Cancels a reservation.
    * @param requestedAt the club's local time when the cancellation was requested.
    */
-  cancel(requestedAt: Temporal.PlainDateTime, gatewayRefundId: string): void {
+  cancel(requestedAt: Temporal.PlainDateTime): void {
     if (this._status === ReservationStatus.CANCELLED) {
       return
     }
 
     this.ensureCanBeCancelled(requestedAt)
 
-    this.payment.requestRefund(gatewayRefundId)
-
     this._status = ReservationStatus.CANCELLED
-  }
-
-  confirmRefund(): void {
-    this.payment.confirmRefund()
-  }
-
-  assignCheckoutId(checkoutId: string) {
-    if (this.status !== ReservationStatus.PENDING) {
-      throw new ReservationNotPendingError()
-    }
-
-    this.payment.assignCheckoutId(checkoutId)
   }
 }

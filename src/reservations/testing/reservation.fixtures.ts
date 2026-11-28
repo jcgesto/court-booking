@@ -1,4 +1,3 @@
-import { faker } from '@faker-js/faker'
 import { newUuid } from '../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../domain/court/court-uuid.type.js'
 import { Customer } from '../domain/customer/customer.entity.js'
@@ -17,7 +16,6 @@ type ReservationOptions = {
   customer: Customer
   /** YYYY-MM-DD */
   day: string
-  costPerSlot: number
 }>
 
 export const getReservation = ({
@@ -26,11 +24,9 @@ export const getReservation = ({
   courtUuid = newUuid<CourtUuid>(),
   customer = getCustomer(),
   day = getRandomDay(),
-  costPerSlot = faker.number.int({ min: 1, max: 5000 }),
 }: ReservationOptions): Reservation =>
   Reservation.create(
     courtUuid,
     customer,
     getReservationRange({ day, start, end }),
-    costPerSlot,
   )
