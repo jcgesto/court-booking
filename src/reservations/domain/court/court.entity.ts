@@ -11,7 +11,7 @@ import { Customer } from '../customer/customer.entity.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
-import { RefundablePayment } from '../shared/refundable-payment.js'
+import { CourtReservation } from './court-reservation.js'
 
 /**
  * Aggregate root representing a court, protecting the rules needed for ensuring reservation correctness..
@@ -90,15 +90,18 @@ export class Court {
     }
   }
 
+  /**
+   * Reserves the court for a range of time.
+   * Returns the reservation and the amount to be paid for it: its number of slots by the court's cost per slot.
+   */
   reserveCourt(
     customer: Customer,
     reservationRange: ReservationRange,
-  ): Reservation {
+  ): CourtReservation {
     const reservation = Reservation.create(
       this.uuid,
       customer,
       reservationRange,
-      this.costPerSlot,
     )
 
     this.validateReservationFallsWithinOperatingIntervals(reservation)
@@ -106,14 +109,14 @@ export class Court {
 
     this.activeAndPendingReservations.push(reservation)
 
-    return reservation
+    return {
+      reservation,
+      amount: this.getReservationAmount(reservation),
+    }
   }
 
-  assignReservationCheckoutId(
-    reservationUuid: ReservationUuid,
-    checkoutId: string,
-  ) {
-    this.findReservation(reservationUuid).assignCheckoutId(checkoutId)
+  private getReservationAmount(reservation: Reservation) {
+    return reservation.getReservationSlots() * this.costPerSlot
   }
 
   private validateReservationFallsWithinOperatingIntervals(
@@ -164,43 +167,30 @@ export class Court {
     this.findReservation(reservationUuid).expire()
   }
 
-  activateReservation(
-    reservationUuid: ReservationUuid,
-    gatewayPaymentId: string | null,
-  ): void {
-    this.findReservation(reservationUuid).activate(gatewayPaymentId)
+  activateReservation(reservationUuid: ReservationUuid): void {
+    this.findReservation(reservationUuid).activate()
   }
 
   /**
    * Checks whether a reservation of the court can be cancelled at the instant of calling or not.
-   * Returns the information needed for the refund in case it is cancellable
    * @param requestedAt the club's local time when the cancellation was requested.
    */
   ensureReservationCanBeCancelled(
     reservationUuid: ReservationUuid,
     requestedAt: Temporal.PlainDateTime,
-  ): RefundablePayment {
-    return this.findReservation(reservationUuid).ensureCanBeCancelled(
-      requestedAt,
-    )
+  ): void {
+    this.findReservation(reservationUuid).ensureCanBeCancelled(requestedAt)
   }
 
   /**
-   * Cancels a reservation of the court and initiates the refund flow on its payment.
+   * Cancels a reservation of the court.
    * @param requestedAt the club's local time when the cancellation was requested.
-   * @param gatewayRefundId the payment gateway's id for the refund of the reservation's payment.
    */
   cancelReservation(
     reservationUuid: ReservationUuid,
     requestedAt: Temporal.PlainDateTime,
-    gatewayRefundId: string,
   ): void {
-    this.findReservation(reservationUuid).cancel(requestedAt, gatewayRefundId)
-  }
-
-  /** Confirms that the refund of a cancelled reservation's payment has been sent. */
-  confirmReservationRefund(reservationUuid: ReservationUuid): void {
-    this.findReservation(reservationUuid).confirmRefund()
+    this.findReservation(reservationUuid).cancel(requestedAt)
   }
 
   private findReservation(reservationUuid: ReservationUuid): Reservation {

@@ -12,17 +12,11 @@ import { getCustomer } from '../../testing/customer.fixtures.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
 import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
-import {
-  getCheckoutId,
-  getGatewayPaymentId,
-  getGatewayRefundId,
-} from '../../testing/payment.fixtures.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
 import { CANCELLATION_DEADLINE_IN_HOURS } from '../reservation/reservation.entity.js'
 import { CancellationDeadlinePassedError } from '../reservation/cancellation-deadline-passed.error.js'
-import { PaymentStatus } from '../payment/payment-status.enum.js'
 
 // Fixed dates so the weekday is known.
 const MONDAY = '2026-11-16'
@@ -211,30 +205,24 @@ describe('Court', () => {
         end: '11:30',
       })
 
-      court.reserveCourt(customer, range)
+      const { reservation } = court.reserveCourt(customer, range)
 
-      expect(court.activeAndPendingReservations).toHaveLength(1)
-      const [reservation] = court.activeAndPendingReservations
+      expect(court.activeAndPendingReservations).toEqual([reservation])
       expect(reservation.courtUuid).toBe(court.uuid)
       expect(reservation.customer).toBe(customer)
       expect(reservation.startTime).toBe(range.start)
       expect(reservation.endTime).toBe(range.end)
     })
 
-    it('should charge the reservation with the cost per slot of the court', () => {
+    it('should return the amount of the reservation: its slots by the cost per slot of the court', () => {
       const court = getMondayCourt()
-      const range = getReservationRange({
-        day: MONDAY,
-        start: '10:00',
-        end: '11:30',
-      })
 
-      court.reserveCourt(getCustomer(), range)
-
-      const [reservation] = court.activeAndPendingReservations
-      expect(reservation.payment.amount).toBe(
-        range.getReservationSlots() * court.costPerSlot,
+      const { amount } = court.reserveCourt(
+        getCustomer(),
+        getReservationRange({ day: MONDAY, start: '10:00', end: '11:30' }),
       )
+
+      expect(amount).toBe(3 * court.costPerSlot)
     })
 
     it('should accept a reservation that matches the interval exactly', () => {
@@ -349,29 +337,6 @@ describe('Court', () => {
     })
   })
 
-  describe('when assigning a checkout id to a reservation', () => {
-    it('should assign it to the payment of the reservation', () => {
-      const court = buildCourt().withReservation().build()
-      const [reservation] = court.activeAndPendingReservations
-      const checkoutId = getCheckoutId()
-
-      court.assignReservationCheckoutId(reservation.uuid, checkoutId)
-
-      expect(reservation.payment.checkoutId).toBe(checkoutId)
-    })
-
-    it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
-      const court = buildCourt().withReservation().build()
-
-      expect(() =>
-        court.assignReservationCheckoutId(
-          newUuid<ReservationUuid>(),
-          getCheckoutId(),
-        ),
-      ).toThrow(ReservationNotFoundError)
-    })
-  })
-
   describe('when expiring a reservation', () => {
     it('should expire the reservation', () => {
       const court = buildCourt().withReservation().build()
@@ -396,22 +361,16 @@ describe('Court', () => {
       const court = buildCourt().withReservation().build()
       const [reservation] = court.activeAndPendingReservations
 
-      const gatewayPaymentId = getGatewayPaymentId()
-
-      court.activateReservation(reservation.uuid, gatewayPaymentId)
+      court.activateReservation(reservation.uuid)
 
       expect(reservation.status).toBe(ReservationStatus.ACTIVE)
-      expect(reservation.payment.gatewayPaymentId).toBe(gatewayPaymentId)
     })
 
     it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
       const court = buildCourt().withReservation().build()
 
       expect(() =>
-        court.activateReservation(
-          newUuid<ReservationUuid>(),
-          getGatewayPaymentId(),
-        ),
+        court.activateReservation(newUuid<ReservationUuid>()),
       ).toThrow(ReservationNotFoundError)
     })
   })
@@ -423,16 +382,11 @@ describe('Court', () => {
 
     const buildCourtWithActiveReservation = () =>
       buildCourt()
-        .withReservation(
-          buildReservation({
-            status: ReservationStatus.ACTIVE,
-            day: '2026-12-10',
-            start: '10:00',
-          }).withPayment({
-            status: PaymentStatus.COMPLETED,
-            gatewayPaymentId: getGatewayPaymentId(),
-          }),
-        )
+        .withReservation({
+          status: ReservationStatus.ACTIVE,
+          day: '2026-12-10',
+          start: '10:00',
+        })
         .build()
 
     describe('when checking whether it can be cancelled', () => {
@@ -444,7 +398,6 @@ describe('Court', () => {
           court.ensureReservationCanBeCancelled(reservation.uuid, deadline),
         ).not.toThrow()
         expect(reservation.status).toBe(ReservationStatus.ACTIVE)
-        expect(reservation.payment.status).toBe(PaymentStatus.COMPLETED)
       })
 
       it('should throw the error of a reservation that cannot be cancelled', () => {
@@ -477,56 +430,20 @@ describe('Court', () => {
       })
     })
 
-    it('should cancel the reservation and request the refund of its payment', () => {
+    it('should cancel the reservation', () => {
       const court = buildCourtWithActiveReservation()
       const [reservation] = court.activeAndPendingReservations
-      const gatewayRefundId = getGatewayRefundId()
 
-      court.cancelReservation(reservation.uuid, deadline, gatewayRefundId)
+      court.cancelReservation(reservation.uuid, deadline)
 
       expect(reservation.status).toBe(ReservationStatus.CANCELLED)
-      expect(reservation.payment.status).toBe(PaymentStatus.REFUND_REQUESTED)
-      expect(reservation.payment.gatewayRefundId).toBe(gatewayRefundId)
     })
 
     it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
       const court = buildCourtWithActiveReservation()
 
       expect(() =>
-        court.cancelReservation(
-          newUuid<ReservationUuid>(),
-          deadline,
-          getGatewayRefundId(),
-        ),
-      ).toThrow(new ReservationNotFoundError())
-    })
-  })
-
-  describe('when confirming the refund of a reservation', () => {
-    it('should confirm the refund of its payment', () => {
-      const court = buildCourt()
-        .withReservation(
-          buildReservation({ status: ReservationStatus.CANCELLED }).withPayment(
-            {
-              status: PaymentStatus.REFUND_REQUESTED,
-              gatewayPaymentId: getGatewayPaymentId(),
-              gatewayRefundId: getGatewayRefundId(),
-            },
-          ),
-        )
-        .build()
-      const [reservation] = court.activeAndPendingReservations
-
-      court.confirmReservationRefund(reservation.uuid)
-
-      expect(reservation.payment.status).toBe(PaymentStatus.REFUND_CONFIRMED)
-    })
-
-    it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
-      const court = buildCourt().withReservation().build()
-
-      expect(() =>
-        court.confirmReservationRefund(newUuid<ReservationUuid>()),
+        court.cancelReservation(newUuid<ReservationUuid>(), deadline),
       ).toThrow(new ReservationNotFoundError())
     })
   })
