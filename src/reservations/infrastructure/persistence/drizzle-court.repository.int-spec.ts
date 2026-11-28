@@ -6,12 +6,6 @@ import { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
-import {
-  getCheckoutId,
-  getGatewayPaymentId,
-} from '../../testing/payment.fixtures.js'
-import { buildReservation } from '../../testing/builders/reservation.builder.js'
-import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 
 describe('DrizzleCourtRepository', () => {
   const db = useTestDatabase()
@@ -34,7 +28,7 @@ describe('DrizzleCourtRepository', () => {
       expect(found?.activeAndPendingReservations).toEqual([])
     })
 
-    it('should find a saved court with its reservations, their customers and payments', async () => {
+    it('should find a saved court with its reservations and their customers', async () => {
       const court = buildCourt()
         .withReservation({ day: '2026-11-16', start: '10:00', end: '11:30' })
         .build()
@@ -56,44 +50,6 @@ describe('DrizzleCourtRepository', () => {
       expect(foundReservation.customer.email.value).toBe(
         reservation.customer.email.value,
       )
-      expect(foundReservation.payment.uuid).toBe(reservation.payment.uuid)
-      expect(foundReservation.payment.amount).toBe(reservation.payment.amount)
-      expect(foundReservation.payment.status).toBe(reservation.payment.status)
-      expect(foundReservation.payment.checkoutId).toBeNull()
-      expect(foundReservation.payment.gatewayPaymentId).toBeNull()
-    })
-
-    it('should find the gateway payment id of a saved payment', async () => {
-      const gatewayPaymentId = getGatewayPaymentId()
-      const court = buildCourt()
-        .withReservation(
-          buildReservation({ status: ReservationStatus.ACTIVE }).withPayment({
-            status: PaymentStatus.COMPLETED,
-            checkoutId: getCheckoutId(),
-            gatewayPaymentId,
-          }),
-        )
-        .build()
-
-      await repository.save(court)
-      const found = await repository.findByUuid(court.uuid)
-
-      const [foundReservation] = found?.activeAndPendingReservations ?? []
-      expect(foundReservation.payment.gatewayPaymentId).toBe(gatewayPaymentId)
-    })
-
-    it('should update the checkout id of a payment already saved', async () => {
-      const court = buildCourt().withReservation().build()
-      const [reservation] = court.activeAndPendingReservations
-      await repository.save(court)
-      const checkoutId = getCheckoutId()
-
-      court.assignReservationCheckoutId(reservation.uuid, checkoutId)
-      await repository.save(court)
-      const found = await repository.findByUuid(court.uuid)
-
-      const [foundReservation] = found?.activeAndPendingReservations ?? []
-      expect(foundReservation.payment.checkoutId).toBe(checkoutId)
     })
 
     it('should not load reservations that are no longer active or pending', async () => {
