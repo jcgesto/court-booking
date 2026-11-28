@@ -14,6 +14,9 @@ import { Reservation } from '../../domain/reservation/reservation.entity.js'
 import { Court } from '../../domain/court/court.entity.js'
 import { ConfigService } from '@nestjs/config'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
+import { Payment } from '../../domain/payment/payment.entity.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 
 export interface ReserveCourtInput {
   courtUuid: CourtUuid
@@ -30,6 +33,7 @@ export interface ReserveCourtInput {
 export class ReserveCourtUseCase {
   public constructor(
     private readonly courtRepository: CourtRepository,
+    private readonly paymentRepository: PaymentRepository,
     private readonly locks: LockManager,
     private readonly paymentGateway: PaymentGateway,
     private readonly configService: ConfigService,
@@ -53,44 +57,54 @@ export class ReserveCourtUseCase {
       ReservationDate.create(inputEndTime),
     )
 
-    const { court, reservation } = await this.locks.withLock(
-      courtLockKey(input.courtUuid),
-      async () => {
-        const court = await this.courtRepository.findByUuid(input.courtUuid)
-        if (!court) {
-          throw new CourtNotFoundError()
-        }
+    const {
+      court,
+      reservation,
+      payment: storedPayment,
+    } = await this.locks.withLock(courtLockKey(input.courtUuid), async () => {
+      const court = await this.courtRepository.findByUuid(input.courtUuid)
 
-        const reservation = court.reserveCourt(customer, reservationRange)
-        await this.courtRepository.save(court)
+      if (!court) {
+        throw new CourtNotFoundError()
+      }
 
-        return { court, reservation }
-      },
-    )
+      const courtReservation = court.reserveCourt(customer, reservationRange)
+      await this.courtRepository.save(court)
 
-    const { payment } = reservation
+      const payment = Payment.create(
+        courtReservation.reservation.uuid,
+        courtReservation.amount,
+      )
+      await this.paymentRepository.save(payment)
+
+      return {
+        court,
+        reservation: courtReservation.reservation,
+        payment,
+      }
+    })
 
     // Outside of lock and transactional context to avoid a third party blocking execution for too long
     const createPaymentResult = await this.paymentGateway.createPayment({
-      amountInCents: payment.amount,
+      amountInCents: storedPayment.amount,
       reservationUuid: reservation.uuid,
-      paymentUuid: payment.uuid,
+      paymentUuid: storedPayment.uuid,
       productName: this.getProductName(court, reservation),
       callbackUrl: this.getCallbackUrl(reservation.uuid),
     })
 
     await this.locks.withLock(courtLockKey(input.courtUuid), async () => {
-      const court = await this.courtRepository.findByUuid(input.courtUuid)
-      if (!court) {
-        throw new CourtNotFoundError()
-      }
-
-      court.assignReservationCheckoutId(
-        reservation.uuid,
-        createPaymentResult.checkoutId,
+      const payment = await this.paymentRepository.findByUuid(
+        storedPayment.uuid,
       )
 
-      await this.courtRepository.save(court)
+      if (!payment) {
+        throw new ReservationWithoutPaymentError()
+      }
+
+      payment.assignCheckoutId(createPaymentResult.checkoutId)
+
+      await this.paymentRepository.save(payment)
     })
 
     return createPaymentResult.checkoutUrl

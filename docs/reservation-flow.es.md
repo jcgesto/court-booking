@@ -52,7 +52,7 @@ El webhook comprueba que el aviso viene de Stripe y procesa `checkout.session.co
 
 - **La reserva está `PENDING`.** Pasa a `ACTIVE` y el pago a `COMPLETED`, y se guardan. El pago guarda el `payment_intent` de la sesión como `gatewayPaymentId`, contra el que se hacen los reembolsos (ver `docs/refund-flow.md`). Es null si la sesión no tiene ninguno (un total de 0 no crea PaymentIntent).
 - **La reserva ya está `ACTIVE` o `COMPLETED`** (un aviso repetido: una reserva `COMPLETED` estuvo antes `ACTIVE`, así que su pago ya se aplicó). No cambia nada.
-- **Cualquier otro caso** (la reserva está `EXPIRED` o `CANCELLED`, o no existe) no debería ocurrir, porque el job expira la sesión antes de que la reserva salga de `PENDING`. Se registra como error, solo con los ids, el webhook responde 200 para que Stripe no reintente un aviso que nunca va a funcionar, y se resuelve a mano. No hay reembolso automático.
+- **Cualquier otro caso** (la reserva está `EXPIRED` o `CANCELED`, o no existe) no debería ocurrir, porque el job expira la sesión antes de que la reserva salga de `PENDING`. Se registra como error, solo con los ids, el webhook responde 200 para que Stripe no reintente un aviso que nunca va a funcionar, y se resuelve a mano. No hay reembolso automático.
 
 La reserva solo se confirma cuando el `payment_status` de la sesión es `paid`. Con métodos de pago asíncronos, una sesión puede estar `complete` sin que el dinero haya llegado todavía; se excluyen al crear la sesión (paso 2), así que no se procesan `checkout.session.async_payment_succeeded` ni `checkout.session.async_payment_failed`.
 
@@ -92,10 +92,10 @@ Modelo objetivo. El código todavía no tiene todos estos estados.
 | `PENDING` | La pista está retenida y el pago aún no se ha resuelto |
 | `ACTIVE` | El pago se ha aceptado: la reserva está confirmada |
 | `EXPIRED` | La retención terminó y la sesión de pago se expiró antes de que el cliente pagara; la pista queda libre |
-| `CANCELLED` | Cancelada por el cliente o por el club |
+| `CANCELED` | Cancelada por el cliente o por el club |
 | `COMPLETED` | La franja reservada ya se ha jugado |
 
-Transiciones: `PENDING` → `ACTIVE`, `EXPIRED` o `CANCELLED`; `ACTIVE` → `COMPLETED` o `CANCELLED`.
+Transiciones: `PENDING` → `ACTIVE`, `EXPIRED` o `CANCELED`; `ACTIVE` → `COMPLETED` o `CANCELED`.
 
 ### Pago
 

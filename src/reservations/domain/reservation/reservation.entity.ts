@@ -1,6 +1,6 @@
 import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
 import { ReservationStatusNotValidForActivationError } from './reservation-status-not-valid-for-activation.error.js'
-import { ReservationStatusNotValidForCancelationError } from './reservation-status-not-valid-for-cancelation.error.js'
+import { ReservationStatusNotValidForCancellationError } from './reservation-status-not-valid-for-cancellation.error.js'
 import { CancellationDeadlinePassedError } from './cancellation-deadline-passed.error.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
@@ -97,7 +97,7 @@ export class Reservation {
 
     if (
       this._status === ReservationStatus.EXPIRED ||
-      this._status === ReservationStatus.CANCELLED
+      this._status === ReservationStatus.CANCELED
     ) {
       throw new ReservationStatusNotValidForActivationError(this._status)
     }
@@ -106,12 +106,12 @@ export class Reservation {
   }
 
   /**
-   * Checks whether a reserve can be cancelled at the instant of calling or not.
+   * Checks whether a reserve can be canceled at the instant of calling or not.
    * @param requestedAt the club's local time when the cancellation was requested.
    */
-  ensureCanBeCancelled(requestedAt: Temporal.PlainDateTime): void {
+  ensureCanBeCanceled(requestedAt: Temporal.PlainDateTime): void {
     if (this._status !== ReservationStatus.ACTIVE) {
-      throw new ReservationStatusNotValidForCancelationError(this._status)
+      throw new ReservationStatusNotValidForCancellationError(this._status)
     }
 
     const deadline = this.startTime.value.subtract({
@@ -134,12 +134,12 @@ export class Reservation {
    * @param requestedAt the club's local time when the cancellation was requested.
    */
   cancel(requestedAt: Temporal.PlainDateTime): void {
-    if (this._status === ReservationStatus.CANCELLED) {
+    if (this._status === ReservationStatus.CANCELED) {
       return
     }
 
-    this.ensureCanBeCancelled(requestedAt)
+    this.ensureCanBeCanceled(requestedAt)
 
-    this._status = ReservationStatus.CANCELLED
+    this._status = ReservationStatus.CANCELED
   }
 }

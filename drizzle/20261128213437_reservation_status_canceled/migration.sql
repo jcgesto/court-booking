@@ -1,0 +1,1 @@
+ALTER TYPE "reservations"."reservation_status" RENAME VALUE 'CANCELLED' TO 'CANCELED';

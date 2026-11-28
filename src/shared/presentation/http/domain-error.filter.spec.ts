@@ -3,6 +3,7 @@ import {
   Get,
   HttpStatus,
   type INestApplication,
+  Logger,
 } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
@@ -19,6 +20,10 @@ class UnmappedError extends DomainError {
   readonly code = 'UNMAPPED'
 }
 
+class MappedServerError extends DomainError {
+  readonly code = 'MAPPED_SERVER'
+}
+
 @Controller()
 class ThrowingController {
   @Get('mapped')
@@ -29,6 +34,11 @@ class ThrowingController {
   @Get('unmapped')
   unmapped(): void {
     throw new UnmappedError('Unmapped.')
+  }
+
+  @Get('mapped-server')
+  mappedServer(): void {
+    throw new MappedServerError('Mapped server.')
   }
 }
 
@@ -44,13 +54,20 @@ describe('DomainErrorFilter', () => {
     app = moduleRef.createNestApplication({ logger: false })
     const { httpAdapter } = app.get(HttpAdapterHost)
     app.useGlobalFilters(
-      new DomainErrorFilter(httpAdapter, [[MappedError, HttpStatus.CONFLICT]]),
+      new DomainErrorFilter(httpAdapter, [
+        [MappedError, HttpStatus.CONFLICT],
+        [MappedServerError, HttpStatus.INTERNAL_SERVER_ERROR],
+      ]),
     )
     await app.init()
   })
 
   afterAll(async () => {
     await app.close()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
   })
 
   it('should answer a mapped error with its status, message and code', async () => {
@@ -75,5 +92,24 @@ describe('DomainErrorFilter', () => {
       statusCode: 500,
       message: 'Internal server error',
     })
+  })
+
+  it('should log a mapped error with a 5xx status', async () => {
+    const logError = vi.spyOn(Logger.prototype, 'error')
+
+    await request(app.getHttpServer()).get('/mapped-server').expect(500)
+
+    expect(logError).toHaveBeenCalledWith(
+      'MAPPED_SERVER: Mapped server.',
+      expect.any(String),
+    )
+  })
+
+  it('should not log a mapped error with a 4xx status', async () => {
+    const logError = vi.spyOn(Logger.prototype, 'error')
+
+    await request(app.getHttpServer()).get('/mapped').expect(409)
+
+    expect(logError).not.toHaveBeenCalled()
   })
 })

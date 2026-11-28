@@ -10,11 +10,14 @@ import { courtLockKey } from '../reservations.lock-key.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 import { ConfigService } from '@nestjs/config'
 import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 
 @Injectable()
 export class CancelReservationUseCase {
   constructor(
     private readonly courtRepository: CourtRepository,
+    private readonly paymentRepository: PaymentRepository,
     private readonly locks: LockManager,
     private readonly paymentGateway: PaymentGateway,
     private readonly configService: ConfigService,
@@ -28,16 +31,23 @@ export class CancelReservationUseCase {
       throw new ReservationNotFoundError()
     }
 
+    const payment =
+      await this.paymentRepository.findByReservationUuid(reservationUuid)
+
+    if (!payment) {
+      throw new ReservationWithoutPaymentError()
+    }
+
     const requestedAt = this.getLocalNow()
-    const refundablePayment = court.ensureReservationCanBeCancelled(
-      reservationUuid,
-      requestedAt,
-    )
+
+    court.ensureReservationCanBeCanceled(reservationUuid, requestedAt)
+    const { paymentUuid, gatewayPaymentId } =
+      payment.ensureRefundCanBeRequested()
 
     const refundRequestResult = await this.paymentGateway.createRefund({
-      reservationUuid: reservationUuid,
-      paymentUuid: refundablePayment.paymentUuid,
-      gatewayPaymentId: refundablePayment.gatewayPaymentId,
+      reservationUuid,
+      paymentUuid,
+      gatewayPaymentId,
     })
 
     const { uuid: courtUuid } = court
@@ -49,15 +59,24 @@ export class CancelReservationUseCase {
         throw new CourtNotFoundError()
       }
 
+      const payment =
+        await this.paymentRepository.findByReservationUuid(reservationUuid)
+
+      if (!payment) {
+        throw new ReservationWithoutPaymentError()
+      }
+
       const { refundId, status } = refundRequestResult
 
-      court.cancelReservation(reservationUuid, requestedAt, refundId)
+      court.cancelReservation(reservationUuid, requestedAt)
+      payment.requestRefund(refundId)
 
       if (status === RefundCreationStatus.SUCCESS) {
-        court.confirmReservationRefund(reservationUuid)
+        payment.confirmRefund()
       }
 
       await this.courtRepository.save(court)
+      await this.paymentRepository.save(payment)
     })
   }
 

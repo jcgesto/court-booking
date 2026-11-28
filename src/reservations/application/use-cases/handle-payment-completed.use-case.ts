@@ -4,11 +4,14 @@ import { CourtRepository } from '../../domain/court/court.repository.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 import { LockManager } from '../../../shared/application/lock.manager.js'
 import { courtLockKey } from '../reservations.lock-key.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 
 @Injectable()
 export class HandlePaymentCompletedUseCase {
   constructor(
     private readonly courtRepository: CourtRepository,
+    private readonly paymentRepository: PaymentRepository,
     private readonly locks: LockManager,
   ) {}
 
@@ -32,9 +35,18 @@ export class HandlePaymentCompletedUseCase {
         throw new CourtNotFoundError()
       }
 
-      court.activateReservation(reservationUuid, gatewayPaymentId)
+      const payment =
+        await this.paymentRepository.findByReservationUuid(reservationUuid)
 
+      if (!payment) {
+        throw new ReservationWithoutPaymentError()
+      }
+
+      court.activateReservation(reservationUuid)
       await this.courtRepository.save(court)
+
+      payment.complete(gatewayPaymentId)
+      await this.paymentRepository.save(payment)
     })
   }
 }

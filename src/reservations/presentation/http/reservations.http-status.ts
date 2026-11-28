@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common'
 import type { HttpStatusByError } from '../../../shared/presentation/http/domain-error.filter.js'
 import { CourtNameAlreadyTakenError } from '../../application/errors/court-name-already-taken.error.js'
 import { CourtNotFoundError } from '../../application/errors/court-not-found.error.js'
+import { ReservationWithoutPaymentError } from '../../application/errors/reservation-without-payment.error.js'
 import { InvalidWebhookSignatureError } from '../../application/errors/invalid-webhook-signature.error.js'
 import { InvalidOperatingIntervalError } from '../../domain/court/invalid-operating-interval.error.js'
 import { OverlappingOperatingIntervalsError } from '../../domain/court/overlapping-operating-intervals.error.js'
@@ -9,8 +10,8 @@ import { ReservationOutsideOperatingHoursError } from '../../domain/court/reserv
 import { ReservationOverlapError } from '../../domain/court/reservation-overlap.error.js'
 import { InvalidEmailError } from '../../domain/customer/invalid-email.error.js'
 import { InvalidPhoneNumberError } from '../../domain/customer/invalid-phone-number.error.js'
-import { CancelledReservationCannotBeCompletedError } from '../../domain/reservation/cancelled-reservation-cannot-be-completed.error.js'
-import { ReservationAlreadyCancelledError } from '../../domain/reservation/reservation-already-cancelled.error.js'
+import { CanceledReservationCannotBeCompletedError } from '../../domain/reservation/canceled-reservation-cannot-be-completed.error.js'
+import { ReservationAlreadyCanceledError } from '../../domain/reservation/reservation-already-canceled.error.js'
 import { ReservationAlreadyCompletedError } from '../../domain/reservation/reservation-already-completed.error.js'
 import { InvalidReservationDateError } from '../../domain/shared/invalid-reservation-date.error.js'
 import { InvalidReservationRangeError } from '../../domain/shared/invalid-reservation-range.error.js'
@@ -40,12 +41,15 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [CourtNameAlreadyTakenError, HttpStatus.CONFLICT],
   [ReservationOutsideOperatingHoursError, HttpStatus.CONFLICT],
   [ReservationOverlapError, HttpStatus.CONFLICT],
-  [ReservationAlreadyCancelledError, HttpStatus.CONFLICT],
+  [ReservationAlreadyCanceledError, HttpStatus.CONFLICT],
   [ReservationAlreadyCompletedError, HttpStatus.CONFLICT],
-  [CancelledReservationCannotBeCompletedError, HttpStatus.CONFLICT],
+  [CanceledReservationCannotBeCompletedError, HttpStatus.CONFLICT],
   [ReservationNotPendingError, HttpStatus.CONFLICT],
   [PaymentNotRegisteredError, HttpStatus.CONFLICT],
   [CheckoutAlreadyAssignedError, HttpStatus.CONFLICT],
   [ReservationStatusNotValidForExpirationError, HttpStatus.CONFLICT],
   [InvalidStatusForExpirationError, HttpStatus.CONFLICT],
+
+  // Inconsistencies in the stored data
+  [ReservationWithoutPaymentError, HttpStatus.INTERNAL_SERVER_ERROR],
 ]

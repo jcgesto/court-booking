@@ -110,6 +110,7 @@ El dominio y la aplicación lanzan errores que dicen **qué ha pasado**, nunca c
 - **El mensaje llega al cliente.** Se escribe en inglés y nunca incluye datos personales (ver `.claude/rules/personal-data.md`); un identificador sí.
 - **Los datos de lo que ha pasado van en propiedades `readonly`** (`CancellationDeadlinePassedError` lleva `requestedAt` y `deadline`), para que quien los necesite, como un test o un log, los lea de ahí y no del mensaje. Solo se añaden los datos que alguien usa y, como el mensaje, nunca incluyen datos personales.
 - **Los fallos inesperados no son `DomainError`**: errores de configuración, bugs, una base de datos caída. Se quedan como `Error` y la API responde 500.
+- **Todo error esperado se mapea, 5xx incluidos.** Una inconsistencia en los datos guardados que detecta el dominio o un caso de uso (`ReservationWithoutPaymentError`) es un `DomainError` mapeado a 500 en el `.http-status.ts` del contexto, no se deja sin mapear. `DomainErrorFilter` registra en el log los errores mapeados con un estado 5xx (su código y su mensaje), porque el filtro de Nest no registra un `HttpException`; los 4xx no se registran.
 
 ### Traducción a HTTP
 

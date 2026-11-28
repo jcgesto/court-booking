@@ -1,6 +1,6 @@
 import { ReservationStatusNotValidForExpirationError } from './reservation-status-not-valid-for-expiration.error.js'
 import { ReservationStatusNotValidForActivationError } from './reservation-status-not-valid-for-activation.error.js'
-import { ReservationStatusNotValidForCancelationError } from './reservation-status-not-valid-for-cancelation.error.js'
+import { ReservationStatusNotValidForCancellationError } from './reservation-status-not-valid-for-cancellation.error.js'
 import { CancellationDeadlinePassedError } from './cancellation-deadline-passed.error.js'
 import { faker } from '@faker-js/faker'
 import {
@@ -136,7 +136,7 @@ describe('Reservation', () => {
 
     it.each([
       ReservationStatus.ACTIVE,
-      ReservationStatus.CANCELLED,
+      ReservationStatus.CANCELED,
       ReservationStatus.COMPLETED,
       ReservationStatus.EXPIRED,
     ])('should reject a reservation in status %s', (status) => {
@@ -169,7 +169,7 @@ describe('Reservation', () => {
       },
     )
 
-    it.each([ReservationStatus.EXPIRED, ReservationStatus.CANCELLED])(
+    it.each([ReservationStatus.EXPIRED, ReservationStatus.CANCELED])(
       'should throw ReservationStatusNotValidForActivationError for a reservation in status %s',
       (status) => {
         const reservation = buildReservation({ status }).build()
@@ -182,7 +182,7 @@ describe('Reservation', () => {
     )
   })
 
-  describe('when cancelling a reservation', () => {
+  describe('when canceling a reservation', () => {
     const start = Temporal.PlainDateTime.from('2026-12-10T10:00')
     const deadline = start.subtract({ hours: CANCELLATION_DEADLINE_IN_HOURS })
     const afterDeadline = deadline.add({ minutes: 1 })
@@ -191,26 +191,26 @@ describe('Reservation', () => {
       status: ReservationStatus = ReservationStatus.ACTIVE,
     ) => buildReservation({ status, day: '2026-12-10', start: '10:00' }).build()
 
-    describe('when checking whether it can be cancelled', () => {
+    describe('when checking whether it can be canceled', () => {
       it(`should accept an active reservation up to ${CANCELLATION_DEADLINE_IN_HOURS} hours before it starts without changing it`, () => {
         const reservation = buildActiveReservation()
 
-        expect(() => reservation.ensureCanBeCancelled(deadline)).not.toThrow()
+        expect(() => reservation.ensureCanBeCanceled(deadline)).not.toThrow()
         expect(reservation.status).toBe(ReservationStatus.ACTIVE)
       })
 
       it.each([
         ReservationStatus.PENDING,
         ReservationStatus.EXPIRED,
-        ReservationStatus.CANCELLED,
+        ReservationStatus.CANCELED,
         ReservationStatus.COMPLETED,
       ])(
-        'should throw ReservationStatusNotValidForCancelationError for a reservation in status %s',
+        'should throw ReservationStatusNotValidForCancellationError for a reservation in status %s',
         (status) => {
           const reservation = buildActiveReservation(status)
 
-          expect(() => reservation.ensureCanBeCancelled(deadline)).toThrow(
-            new ReservationStatusNotValidForCancelationError(status),
+          expect(() => reservation.ensureCanBeCanceled(deadline)).toThrow(
+            new ReservationStatusNotValidForCancellationError(status),
           )
         },
       )
@@ -218,7 +218,7 @@ describe('Reservation', () => {
       it(`should throw CancellationDeadlinePassedError less than ${CANCELLATION_DEADLINE_IN_HOURS} hours before it starts`, () => {
         const reservation = buildActiveReservation()
 
-        expect(() => reservation.ensureCanBeCancelled(afterDeadline)).toThrow(
+        expect(() => reservation.ensureCanBeCanceled(afterDeadline)).toThrow(
           new CancellationDeadlinePassedError(
             afterDeadline,
             deadline,
@@ -233,15 +233,15 @@ describe('Reservation', () => {
 
       reservation.cancel(deadline)
 
-      expect(reservation.status).toBe(ReservationStatus.CANCELLED)
+      expect(reservation.status).toBe(ReservationStatus.CANCELED)
     })
 
-    it('should leave a cancelled reservation unchanged', () => {
-      const reservation = buildActiveReservation(ReservationStatus.CANCELLED)
+    it('should leave a canceled reservation unchanged', () => {
+      const reservation = buildActiveReservation(ReservationStatus.CANCELED)
 
       reservation.cancel(afterDeadline)
 
-      expect(reservation.status).toBe(ReservationStatus.CANCELLED)
+      expect(reservation.status).toBe(ReservationStatus.CANCELED)
     })
 
     it('should not cancel a reservation whose cancellation deadline has passed', () => {
@@ -265,7 +265,7 @@ describe('Reservation', () => {
       const reservation = buildActiveReservation(status)
 
       expect(() => reservation.cancel(deadline)).toThrow(
-        new ReservationStatusNotValidForCancelationError(status),
+        new ReservationStatusNotValidForCancellationError(status),
       )
       expect(reservation.status).toBe(status)
     })

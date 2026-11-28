@@ -172,14 +172,14 @@ export class Court {
   }
 
   /**
-   * Checks whether a reservation of the court can be cancelled at the instant of calling or not.
+   * Checks whether a reservation of the court can be canceled at the instant of calling or not.
    * @param requestedAt the club's local time when the cancellation was requested.
    */
-  ensureReservationCanBeCancelled(
+  ensureReservationCanBeCanceled(
     reservationUuid: ReservationUuid,
     requestedAt: Temporal.PlainDateTime,
   ): void {
-    this.findReservation(reservationUuid).ensureCanBeCancelled(requestedAt)
+    this.findReservation(reservationUuid).ensureCanBeCanceled(requestedAt)
   }
 
   /**

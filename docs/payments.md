@@ -88,7 +88,7 @@ How a reservation is held, paid and confirmed (operation 1) is described in `doc
 
 ## To be decided during modelling
 
-- Cancellation policy: until when a reservation can be cancelled and whether the refund is full or partial.
+- Cancellation policy: until when a reservation can be canceled and whether the refund is full or partial.
 - How a refund is confirmed in the system (Stripe webhooks). See "Pending decisions" in `docs/refund-flow.md`.
 
 ## Open questions for the accounting firm

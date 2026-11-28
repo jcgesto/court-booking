@@ -9,6 +9,8 @@ import {
 } from '../ports/expired-reservations.query.js'
 import { CheckoutExpirationResult } from '../ports/checkout-expiration-result.enum.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 
 @Injectable()
 export class ReservationExpirationUseCase {
@@ -17,6 +19,7 @@ export class ReservationExpirationUseCase {
   constructor(
     private readonly expiredReservationsQuery: ExpiredReservationsQuery,
     private readonly courtRepository: CourtRepository,
+    private readonly paymentRepository: PaymentRepository,
     private readonly paymentGateway: PaymentGateway,
     private readonly locks: LockManager,
   ) {}
@@ -57,8 +60,18 @@ export class ReservationExpirationUseCase {
         throw new CourtNotFoundError()
       }
 
+      const payment =
+        await this.paymentRepository.findByReservationUuid(reservationUuid)
+
+      if (!payment) {
+        throw new ReservationWithoutPaymentError()
+      }
+
       court.expireReservation(reservationUuid)
+      payment.expire()
+
       await this.courtRepository.save(court)
+      await this.paymentRepository.save(payment)
     })
   }
 }

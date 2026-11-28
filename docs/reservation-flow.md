@@ -52,7 +52,7 @@ The webhook verifies that the notification comes from Stripe and handles `checko
 
 - **The reservation is `PENDING`.** It becomes `ACTIVE` and the payment `COMPLETED`, and they are saved. The payment keeps the session's `payment_intent` as `gatewayPaymentId`, which refunds are made against (see `docs/refund-flow.md`). It is null when the session has none (a total of 0 creates no PaymentIntent).
 - **The reservation is already `ACTIVE` or `COMPLETED`** (a repeated notification: a `COMPLETED` reservation was `ACTIVE` before, so its payment was already applied). Nothing changes.
-- **Any other case** (the reservation is `EXPIRED` or `CANCELLED`, or does not exist) should not happen, because the job expires the session before the reservation leaves `PENDING`. It is logged as an error with the ids only, the webhook answers 200 so Stripe does not retry a notification that can never succeed, and it is resolved by hand. There is no automatic refund.
+- **Any other case** (the reservation is `EXPIRED` or `CANCELED`, or does not exist) should not happen, because the job expires the session before the reservation leaves `PENDING`. It is logged as an error with the ids only, the webhook answers 200 so Stripe does not retry a notification that can never succeed, and it is resolved by hand. There is no automatic refund.
 
 The reservation is only confirmed when the session's `payment_status` is `paid`. With asynchronous payment methods a session can be `complete` while the money has not arrived yet; they are excluded when the session is created (step 2), so `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed` are not handled.
 
@@ -92,10 +92,10 @@ Target model. The code does not have all these states yet.
 | `PENDING` | The court is held and the payment has not been resolved yet |
 | `ACTIVE` | The payment has been accepted: the reservation is confirmed |
 | `EXPIRED` | The hold ended and the payment session was expired before the customer paid; the court is free |
-| `CANCELLED` | Cancelled by the customer or the club |
+| `CANCELED` | Canceled by the customer or the club |
 | `COMPLETED` | The reserved slot has already been played |
 
-Transitions: `PENDING` → `ACTIVE`, `EXPIRED` or `CANCELLED`; `ACTIVE` → `COMPLETED` or `CANCELLED`.
+Transitions: `PENDING` → `ACTIVE`, `EXPIRED` or `CANCELED`; `ACTIVE` → `COMPLETED` or `CANCELED`.
 
 ### Payment
 
@@ -108,7 +108,7 @@ Transitions: `PENDING` → `ACTIVE`, `EXPIRED` or `CANCELLED`; `ACTIVE` → `COM
 | `REFUND_CONFIRMED` | Stripe has sent the refund (`succeeded`); it can still fail later |
 | `REFUND_FAILED` | The refund failed; the customer has to be refunded by hand |
 
-Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED` or `REFUND_FAILED` (when Stripe answers `succeeded` at once, the payment goes through `REFUND_REQUESTED` and `REFUND_CONFIRMED` in the same save); `REFUND_CONFIRMED` → `REFUND_FAILED`. When a reservation expires, its payment expires with it. How a cancellation reaches these states is in "Cancelling a reservation" in `docs/refund-flow.md`.
+Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED` or `REFUND_FAILED` (when Stripe answers `succeeded` at once, the payment goes through `REFUND_REQUESTED` and `REFUND_CONFIRMED` in the same save); `REFUND_CONFIRMED` → `REFUND_FAILED`. When a reservation expires, its payment expires with it. How a cancellation reaches these states is in "Canceling a reservation" in `docs/refund-flow.md`.
 
 ### Differences from the current code
 

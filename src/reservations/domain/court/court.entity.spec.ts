@@ -375,7 +375,7 @@ describe('Court', () => {
     })
   })
 
-  describe('when cancelling a reservation', () => {
+  describe('when canceling a reservation', () => {
     const start = Temporal.PlainDateTime.from('2026-12-10T10:00')
     const deadline = start.subtract({ hours: CANCELLATION_DEADLINE_IN_HOURS })
     const afterDeadline = deadline.add({ minutes: 1 })
@@ -389,26 +389,23 @@ describe('Court', () => {
         })
         .build()
 
-    describe('when checking whether it can be cancelled', () => {
-      it('should accept a reservation that can be cancelled without changing it', () => {
+    describe('when checking whether it can be canceled', () => {
+      it('should accept a reservation that can be canceled without changing it', () => {
         const court = buildCourtWithActiveReservation()
         const [reservation] = court.activeAndPendingReservations
 
         expect(() =>
-          court.ensureReservationCanBeCancelled(reservation.uuid, deadline),
+          court.ensureReservationCanBeCanceled(reservation.uuid, deadline),
         ).not.toThrow()
         expect(reservation.status).toBe(ReservationStatus.ACTIVE)
       })
 
-      it('should throw the error of a reservation that cannot be cancelled', () => {
+      it('should throw the error of a reservation that cannot be canceled', () => {
         const court = buildCourtWithActiveReservation()
         const [reservation] = court.activeAndPendingReservations
 
         expect(() =>
-          court.ensureReservationCanBeCancelled(
-            reservation.uuid,
-            afterDeadline,
-          ),
+          court.ensureReservationCanBeCanceled(reservation.uuid, afterDeadline),
         ).toThrow(
           new CancellationDeadlinePassedError(
             afterDeadline,
@@ -422,7 +419,7 @@ describe('Court', () => {
         const court = buildCourtWithActiveReservation()
 
         expect(() =>
-          court.ensureReservationCanBeCancelled(
+          court.ensureReservationCanBeCanceled(
             newUuid<ReservationUuid>(),
             deadline,
           ),
@@ -436,7 +433,7 @@ describe('Court', () => {
 
       court.cancelReservation(reservation.uuid, deadline)
 
-      expect(reservation.status).toBe(ReservationStatus.CANCELLED)
+      expect(reservation.status).toBe(ReservationStatus.CANCELED)
     })
 
     it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {

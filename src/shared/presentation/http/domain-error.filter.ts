@@ -3,7 +3,8 @@ import {
   Catch,
   HttpException,
   type HttpServer,
-  type HttpStatus,
+  HttpStatus,
+  Logger,
 } from '@nestjs/common'
 import { BaseExceptionFilter } from '@nestjs/core'
 import { STATUS_CODES } from 'node:http'
@@ -18,11 +19,14 @@ export type HttpStatusByError = ReadonlyArray<
 
 /**
  * Turns a mapped DomainError into an HttpException and hands it to Nest's
- * filter, so every error response has the same shape. An unmapped one is
- * handed over unchanged: 500, and it is logged.
+ * filter, so every error response has the same shape. A mapped one with a 5xx
+ * status is logged too, since Nest's filter does not log an HttpException. An
+ * unmapped one is handed over unchanged: 500, and Nest's filter logs it.
  */
 @Catch(DomainError)
 export class DomainErrorFilter extends BaseExceptionFilter {
+  private static readonly errorLogger = new Logger(DomainErrorFilter.name)
+
   constructor(
     applicationRef: HttpServer,
     private readonly statusByError: HttpStatusByError,
@@ -38,6 +42,15 @@ export class DomainErrorFilter extends BaseExceptionFilter {
     if (status === undefined) {
       super.catch(error, host)
       return
+    }
+
+    // The message and code of a DomainError never carry personal data
+    // (see "Errors" in docs/architecture.md).
+    if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+      DomainErrorFilter.errorLogger.error(
+        `${error.code}: ${error.message}`,
+        error.stack,
+      )
     }
 
     // createBody, as Nest's built-in exceptions do, so the body carries

@@ -11,6 +11,6 @@ export enum ReservationStatus {
    * The reservation has been registered, payed and fulfilled on the scheduled date and time.
    */
   COMPLETED = 'COMPLETED',
-  CANCELLED = 'CANCELLED',
+  CANCELED = 'CANCELED',
   EXPIRED = 'EXPIRED',
 }

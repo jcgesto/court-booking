@@ -110,6 +110,7 @@ The domain and the application throw errors that say **what happened**, never ho
 - **The message reaches the client.** It is written in English and never includes personal data (see `.claude/rules/personal-data.md`); an identifier is fine.
 - **The data of what happened goes in `readonly` properties** (`CancellationDeadlinePassedError` carries `requestedAt` and `deadline`), so whoever needs it, such as a test or a log, reads it from them and not from the message. Only data someone uses is added, and, like the message, it never includes personal data.
 - **Unexpected failures are not `DomainError`s**: configuration errors, bugs, a database that is down. They stay as `Error` and the API answers 500.
+- **Every expected error is mapped, 5xx included.** An inconsistency in the stored data that the domain or a use case detects (`ReservationWithoutPaymentError`) is a `DomainError` mapped to 500 in the context's `.http-status.ts`, not left unmapped. `DomainErrorFilter` logs the mapped errors with a 5xx status (their code and message), since Nest's filter does not log an `HttpException`; 4xx errors are not logged.
 
 ### Translation to HTTP
 
@@ -128,7 +129,7 @@ The domain and the application throw errors that say **what happened**, never ho
 | --- | --- |
 | 400 | Invalid data: a value object or the consistency of an entity's data |
 | 404 | What was asked for does not exist |
-| 409 | It conflicts with the current state or breaks a business rule: already exists, already cancelled, slot taken, outside operating hours |
+| 409 | It conflicts with the current state or breaks a business rule: already exists, already canceled, slot taken, outside operating hours |
 
 ### Known limitation: invalid stored data answers 400
 
@@ -310,7 +311,7 @@ Why:
 
 - **Use cases are not unit-tested with mocks.** They are thin, since the logic lives in the domain, so a mocked test would only check "calls `findByUuid`, then `save`": the implementation, not the behaviour, and it breaks with every refactor. Some things can only be tested against a real database, above all concurrency: two simultaneous reservations of the same slot, of which only one may succeed, which is what the lock must guarantee (see "Concurrency"). These tests get the use case from its module, compiled with the real `DatabaseModule` by `createTestModule()` (`test/integration/test-module.ts`), without starting the application: the `application` layer cannot import the adapters to build it by hand.
 - **In-memory fake repositories** (they implement the port instead of simulating calls) were ruled out: they are less fragile than mocks, but they have to be maintained and test neither persistence nor locks. With a test database available, they do not pay off.
-- **Repository and use case tests do not overlap.** Both reach the database, so the line is kept on purpose: the repository test checks that data is stored and read back correctly, the use case test checks the flow. For example, "a cancelled reservation is not loaded" belongs to the repository, and "reserving a court that does not exist fails" to the use case.
+- **Repository and use case tests do not overlap.** Both reach the database, so the line is kept on purpose: the repository test checks that data is stored and read back correctly, the use case test checks the flow. For example, "a canceled reservation is not loaded" belongs to the repository, and "reserving a court that does not exist fails" to the use case.
 - **One full e2e per endpoint** (`*.e2e-spec.ts`), from the request to the database, with a single happy path. It is the only test that catches wiring mistakes, such as a controller or use case missing from its module, which neither unit nor integration tests see.
 - **Controller tests check that validation is wired, not each validation rule**: one valid body and one invalid body per endpoint. Together they prove that the pipe is active, that the schema is attached and that an invalid body never reaches the use case. A test per rule would only restate the schema, break whenever a limit changes and catch nothing that reading the schema does not. An endpoint that validates route parameters (`@Param('…', { schema })`) gets one more test, with an invalid value in the URL: the URL is validated by a mechanism separate from the body schema, so the body tests do not prove that URL input is validated too. As with the body, one invalid value is enough, not one test per parameter.
 - **The translation of errors to HTTP is tested once, in the filter's own test** (`domain-error.filter.spec.ts`), with test errors and a test table: a mapped error answers its status with its `errorCode`, and an unmapped one answers 500. Neither the controller tests nor the contexts' tables (`*.http-status.ts`) test it error by error: that would only restate the table, which is reviewed by reading it. Not covered: that the filter is registered in `configureApp`. If that line went missing, domain errors would answer 500 and no test would notice.

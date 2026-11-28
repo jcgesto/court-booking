@@ -110,7 +110,7 @@ describe('DrizzleExpiredReservationsQuery', () => {
     it('should not return the reservations that are no longer pending', async () => {
       const court = buildCourt()
         .withReservation({
-          status: ReservationStatus.CANCELLED,
+          status: ReservationStatus.CANCELED,
           expiresAt: faker.date.recent(),
         })
         .build()

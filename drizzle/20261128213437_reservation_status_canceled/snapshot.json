@@ -1,0 +1,49 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "bf8e8cb1-6c55-4e00-93e8-303b5c0792d0",
+  "prevIds": [
+    "830f4fb8-f376-45dd-be6a-8129deb02679"
+  ],
+  "footprints": [
+    {
+      "statementType": "recreate_enum",
+      "statementTarget": [
+        "enum",
+        "reservations",
+        "reservation_status"
+      ],
+      "writes": [
+        "s|enum|reservations.reservation_status",
+        "n|enum|reservations.reservation_status",
+        "e|enum|reservations.reservation_status",
+        "n|type|reservations.reservation_status",
+        "s|colprop|reservations.reservation.status.type",
+        "s|colprop|reservations.reservation.status.default"
+      ],
+      "reads": [
+        "n|sch|reservations",
+        "n|tbl|reservations.reservation",
+        "n|sch|reservations",
+        "n|col|reservations.reservation.status"
+      ],
+      "sqlHash": "d4ebb37dee14dbb0"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "enums\u0000[\"reservations\",\"reservation_status\"]",
+      "set": {
+        "values": [
+          "PENDING",
+          "ACTIVE",
+          "COMPLETED",
+          "CANCELED",
+          "EXPIRED"
+        ]
+      }
+    }
+  ]
+}

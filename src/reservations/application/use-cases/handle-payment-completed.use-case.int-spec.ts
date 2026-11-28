@@ -5,13 +5,19 @@ import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { ReservationsModule } from '../../reservations.module.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
-import { buildReservation } from '../../testing/builders/reservation.builder.js'
-import { CourtNotFoundError } from '../errors/court-not-found.error.js'
+import {
+  buildPayment,
+  type PaymentBuilderOptions,
+} from '../../testing/builders/payment.builder.js'
+import type { ReservationBuilderOptions } from '../../testing/builders/reservation.builder.js'
 import { getGatewayPaymentId } from '../../testing/payment.fixtures.js'
+import { CourtNotFoundError } from '../errors/court-not-found.error.js'
+import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { HandlePaymentCompletedUseCase } from './handle-payment-completed.use-case.js'
 
 describe('HandlePaymentCompletedUseCase', () => {
@@ -19,16 +25,38 @@ describe('HandlePaymentCompletedUseCase', () => {
   let moduleRef: TestingModule
   let useCase: HandlePaymentCompletedUseCase
   let courtRepository: CourtRepository
+  let paymentRepository: PaymentRepository
 
   beforeAll(async () => {
     moduleRef = await createTestModule([ReservationsModule])
     useCase = moduleRef.get(HandlePaymentCompletedUseCase)
     courtRepository = moduleRef.get(CourtRepository)
+    paymentRepository = moduleRef.get(PaymentRepository)
   })
 
   afterAll(async () => {
     await moduleRef.close()
   })
+
+  const saveReservation = async (
+    reservation: ReservationBuilderOptions = {},
+  ): Promise<ReservationUuid> => {
+    const court = buildCourt().withReservation(reservation).build()
+    await courtRepository.save(court)
+    const [saved] = court.activeAndPendingReservations
+    return saved.uuid
+  }
+
+  const saveReservationWithPayment = async (
+    reservation: ReservationBuilderOptions = {},
+    payment: PaymentBuilderOptions = {},
+  ): Promise<ReservationUuid> => {
+    const reservationUuid = await saveReservation(reservation)
+    await paymentRepository.save(
+      buildPayment({ ...payment, reservationUuid }).build(),
+    )
+    return reservationUuid
+  }
 
   // The repository only loads active and pending reservations, so the
   // result is read from the tables.
@@ -39,57 +67,63 @@ describe('HandlePaymentCompletedUseCase', () => {
     })
 
   it('should activate a pending reservation and complete its payment with the gateway payment id', async () => {
-    const court = buildCourt().withReservation().build()
-    const [reservation] = court.activeAndPendingReservations
-    await courtRepository.save(court)
+    const reservationUuid = await saveReservationWithPayment()
     const gatewayPaymentId = getGatewayPaymentId()
 
-    await useCase.execute(reservation.uuid, gatewayPaymentId)
+    await useCase.execute(reservationUuid, gatewayPaymentId)
 
-    expect(await findReservation(reservation.uuid)).toMatchObject({
+    expect(await findReservation(reservationUuid)).toMatchObject({
       status: ReservationStatus.ACTIVE,
       payment: { status: PaymentStatus.COMPLETED, gatewayPaymentId },
     })
   })
 
-  it('should leave an active reservation unchanged', async () => {
-    const court = buildCourt()
-      .withReservation(
-        buildReservation({ status: ReservationStatus.ACTIVE }).withPayment({
-          status: PaymentStatus.COMPLETED,
-        }),
-      )
-      .build()
-    const [reservation] = court.activeAndPendingReservations
-    await courtRepository.save(court)
+  it('should leave an active reservation and its completed payment unchanged', async () => {
+    const gatewayPaymentId = getGatewayPaymentId()
+    const reservationUuid = await saveReservationWithPayment(
+      { status: ReservationStatus.ACTIVE },
+      { status: PaymentStatus.COMPLETED, gatewayPaymentId },
+    )
 
-    await useCase.execute(reservation.uuid, getGatewayPaymentId())
+    await useCase.execute(reservationUuid, getGatewayPaymentId())
 
-    expect(await findReservation(reservation.uuid)).toMatchObject({
+    expect(await findReservation(reservationUuid)).toMatchObject({
       status: ReservationStatus.ACTIVE,
-      payment: { status: PaymentStatus.COMPLETED },
+      payment: { status: PaymentStatus.COMPLETED, gatewayPaymentId },
     })
   })
 
   it('should throw ReservationNotFoundError and leave an expired reservation unchanged', async () => {
-    const court = buildCourt().withReservation().build()
-    const [reservation] = court.activeAndPendingReservations
-    court.expireReservation(reservation.uuid)
-    await courtRepository.save(court)
+    const reservationUuid = await saveReservationWithPayment(
+      { status: ReservationStatus.EXPIRED },
+      { status: PaymentStatus.EXPIRED },
+    )
 
     await expect(
-      useCase.execute(reservation.uuid, getGatewayPaymentId()),
-    ).rejects.toThrow(ReservationNotFoundError)
+      useCase.execute(reservationUuid, getGatewayPaymentId()),
+    ).rejects.toThrow(new ReservationNotFoundError())
 
-    expect(await findReservation(reservation.uuid)).toMatchObject({
+    expect(await findReservation(reservationUuid)).toMatchObject({
       status: ReservationStatus.EXPIRED,
       payment: { status: PaymentStatus.EXPIRED },
+    })
+  })
+
+  it('should throw ReservationWithoutPaymentError and leave a reservation without a payment unchanged', async () => {
+    const reservationUuid = await saveReservation()
+
+    await expect(
+      useCase.execute(reservationUuid, getGatewayPaymentId()),
+    ).rejects.toThrow(new ReservationWithoutPaymentError())
+
+    expect(await findReservation(reservationUuid)).toMatchObject({
+      status: ReservationStatus.PENDING,
     })
   })
 
   it('should throw CourtNotFoundError for a reservation that does not exist', async () => {
     await expect(
       useCase.execute(newUuid<ReservationUuid>(), getGatewayPaymentId()),
-    ).rejects.toThrow(CourtNotFoundError)
+    ).rejects.toThrow(new CourtNotFoundError())
   })
 })
