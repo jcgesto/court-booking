@@ -185,19 +185,28 @@ describe('Reservation', () => {
   describe('when canceling a reservation', () => {
     const start = Temporal.PlainDateTime.from('2026-12-10T10:00')
     const deadline = start.subtract({ hours: CANCELLATION_DEADLINE_IN_HOURS })
-    const afterDeadline = deadline.add({ minutes: 1 })
+    const beforeDeadline = deadline.subtract({ nanoseconds: 1 })
+    const afterDeadline = deadline.add({ nanoseconds: 1 })
 
     const buildActiveReservation = (
       status: ReservationStatus = ReservationStatus.ACTIVE,
     ) => buildReservation({ status, day: '2026-12-10', start: '10:00' }).build()
 
     describe('when checking whether it can be canceled', () => {
-      it(`should accept an active reservation up to ${CANCELLATION_DEADLINE_IN_HOURS} hours before it starts without changing it`, () => {
-        const reservation = buildActiveReservation()
+      it.each([
+        ['one nanosecond before the deadline', beforeDeadline],
+        ['at the deadline', deadline],
+      ])(
+        'should accept an active reservation %s without changing it',
+        (_, requestedAt) => {
+          const reservation = buildActiveReservation()
 
-        expect(() => reservation.ensureCanBeCanceled(deadline)).not.toThrow()
-        expect(reservation.status).toBe(ReservationStatus.ACTIVE)
-      })
+          expect(() =>
+            reservation.ensureCanBeCanceled(requestedAt),
+          ).not.toThrow()
+          expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+        },
+      )
 
       it.each([
         ReservationStatus.PENDING,
@@ -215,7 +224,7 @@ describe('Reservation', () => {
         },
       )
 
-      it(`should throw CancellationDeadlinePassedError less than ${CANCELLATION_DEADLINE_IN_HOURS} hours before it starts`, () => {
+      it('should throw CancellationDeadlinePassedError one nanosecond after the deadline', () => {
         const reservation = buildActiveReservation()
 
         expect(() => reservation.ensureCanBeCanceled(afterDeadline)).toThrow(
