@@ -61,6 +61,23 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 **Hecho cuando** la regla o convención acordada esté escrita en "Entities and value objects" de `docs/architecture.md` (y su gemelo `.es.md`), sea cual sea la opción elegida, incluida la de dejarlo solo como convención: que los hijos de un agregado solo cambian a través de la raíz, y cómo lo impone el código, si lo impone.
 
+### Guardar datos de prueba con sus pagos en los tests de integración
+
+**Problema.** Desde que `Payment` es un agregado propio, guardar un court ya no guarda los pagos de sus reservas. En producción toda reserva tiene su pago, y algunas consultas cuentan con ello (`DrizzleExpiredReservationsQuery` lee `r.payment.checkoutId`), así que un test de integración que necesita reservas reales tiene que guardar el court y después un pago por cada reserva, en ese orden por la clave foránea. Esto trae dos problemas:
+
+- **Código duplicado.** `drizzle-expired-reservations.query.int-spec.ts` lo hace con una función local (`saveCourtWithPayments`), y el mismo bucle está a punto de repetirse en los tests de integración de los casos de uso (webhook de pago, expiración, cancelación y, probablemente, reservar).
+- **Un arrange fragmentado.** Los datos de prueba ya no se describen en un solo sitio: el court y sus reservas se construyen con el builder, el court se guarda, y los pagos se construyen y guardan aparte, en un bucle sobre las reservas, de modo que cómo es el pago de cada reserva queda lejos de la reserva a la que pertenece.
+
+**Opciones.**
+
+1. **Un método de guardado en los builders**, por ejemplo `buildCourt().withReservation().saveWithPayments(transactions)`. Es la más cómoda de escribir. Descartada por ahora: los builders los usan también los tests unitarios de dominio, que cargarían Drizzle sin usarlo; la llamada necesita la conexión de todas formas; y `CourtBuilder` crearía y guardaría pagos, que ya no pertenecen a `Court`.
+2. **Una función de guardado aparte de los builders**, `saveCourtWithPayments(transactions, court, paymentOptions)`, en un módulo solo para tests de integración (`<contexto>/testing/`, con un sufijo nuevo `.seed.ts`). Guarda a través de los repositorios reales, así que los datos pasan por los mappers igual que en producción. Todas las reservas del court reciben un pago con las mismas opciones.
+3. **La opción 2 más opciones de pago por reserva en el builder** (la propuesta). El builder sigue sin tocar la base de datos: `withReservation(opcionesDeReserva, opcionesDePago)` y `buildWithPayments()` devuelven el court y un `Payment` por reserva, ya enlazado por `reservationUuid`, construidos en memoria. Una función de una línea en el módulo `.seed.ts` los guarda, el court primero. Cada reserva puede tener su propio pago, descrito junto a ella como con el antiguo `withPayment`, así que resuelve los dos problemas; la opción 2 solo resuelve la duplicación.
+
+**Decisión.** Pendiente.
+
+**Hecho cuando** la función elegida existe, los tests de integración que necesitan reservas con pago la usan, y el sufijo `.seed.ts` (si se adopta) tiene su fila en "File names" de `docs/architecture.md` (y su gemelo `.es.md`).
+
 ## Baja
 
 ### Admitir códigos de descuento

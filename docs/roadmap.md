@@ -61,6 +61,23 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 **Done when** the agreed rule or convention is written in "Entities and value objects" in `docs/architecture.md` (and its `.es.md` twin), whichever option is chosen, including keeping it as a convention only: that the children of an aggregate change only through the root, and how the code enforces it, if it does.
 
+### Save test data with payments in integration tests
+
+**Problem.** Since `Payment` became its own aggregate, saving a court no longer saves the payments of its reservations. Every reservation has a payment in production, and some queries count on it (`DrizzleExpiredReservationsQuery` reads `r.payment.checkoutId`), so an integration test that needs real reservations has to save the court and then one payment per reservation, in that order because of the foreign key. Two things go wrong:
+
+- **Duplicated code.** `drizzle-expired-reservations.query.int-spec.ts` does it with a local helper (`saveCourtWithPayments`), and the same loop is about to be repeated in the use case integration tests (payment webhook, expiration, cancellation, probably reserving).
+- **A fragmented arrange.** The test data is no longer described in one place: the court and its reservations are built with the builder, the court is saved, and the payments are built and saved apart, in a loop over the reservations, so what each reservation's payment looks like is far from the reservation it belongs to.
+
+**Options.**
+
+1. **A save method on the builders**, for example `buildCourt().withReservation().saveWithPayments(transactions)`. The most convenient to write. Discarded for now: the builders are also used by the domain unit tests, which would load Drizzle without using it; the call needs the connection anyway; and `CourtBuilder` would create and save payments, which no longer belong to `Court`.
+2. **A seeding function apart from the builders**, `saveCourtWithPayments(transactions, court, paymentOptions)`, in a module only for integration tests (`<context>/testing/`, with a new `.seed.ts` suffix). It saves through the real repositories, so the data goes through the mappers as in production. Every reservation of the court gets a payment with the same options.
+3. **Option 2 plus per-reservation payment options in the builder** (proposed). The builder stays pure: `withReservation(reservationOptions, paymentOptions)` and `buildWithPayments()` return the court and one `Payment` per reservation, already linked by `reservationUuid`, built in memory. A one-line function in the `.seed.ts` module saves them, court first. Each reservation can have its own payment, described next to it as with the old `withPayment`, so it solves both problems; option 2 only solves the duplication.
+
+**Decision.** Pending.
+
+**Done when** the chosen helper exists, the integration tests that need reservations with payments use it, and the `.seed.ts` suffix (if adopted) has its row in "File names" in `docs/architecture.md` (and its `.es.md` twin).
+
 ## Low
 
 ### Support discount codes
