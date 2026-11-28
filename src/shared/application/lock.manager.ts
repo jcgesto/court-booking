@@ -1,5 +1,5 @@
 /**
- * Exclusive locks by key, taken by the use case before it loads the aggregate
+ * Port that defines exclusive locks by key, taken by the use case before it loads the aggregate
  * it is going to modify. See "Concurrency" in docs/architecture.md.
  */
 export abstract class LockManager {

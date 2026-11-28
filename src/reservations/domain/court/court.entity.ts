@@ -11,7 +11,7 @@ import { Customer } from '../customer/customer.entity.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
-import { CourtReservation } from './court-reservation.js'
+import { CourtReservation } from './court-reservation.type.js'
 
 /**
  * Aggregate root representing a court, protecting the rules needed for ensuring reservation correctness..

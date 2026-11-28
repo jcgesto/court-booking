@@ -1,5 +1,5 @@
 /**
- * Runs work in a database transaction that the repositories join without
+ * Port that defines how work runs in a database transaction that the repositories join without
  * receiving it as a parameter.
  */
 export abstract class TransactionManager {

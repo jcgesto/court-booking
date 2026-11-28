@@ -14,6 +14,7 @@ import { customer } from './customer.table.js'
 import { payment } from './payment.table.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 
+/** Adapter that implements CourtRepository with Drizzle and PostgreSQL. */
 @Injectable()
 export class DrizzleCourtRepository implements CourtRepository {
   constructor(private readonly transactions: DrizzleTransactionManager) {}

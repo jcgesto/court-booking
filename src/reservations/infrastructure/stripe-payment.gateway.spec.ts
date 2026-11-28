@@ -1,23 +1,23 @@
 import { faker } from '@faker-js/faker'
 import { ConfigService } from '@nestjs/config'
 import Stripe from 'stripe'
-import { StripePaymentGatewayAdapter } from './stripe-payment-gateway.adapter.js'
+import { StripePaymentGateway } from './stripe-payment.gateway.js'
 import { InvalidWebhookSignatureError } from '../application/errors/invalid-webhook-signature.error.js'
-import { InboundPaymentEventType } from '../application/ports/inbound-payment-event.js'
+import { InboundPaymentEventType } from '../application/ports/inbound-payment-event.type.js'
 import { newUuid } from '../../shared/domain/uuid.type.js'
 import type { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
 import { testEnvironmentVariables } from '../../../test/test-environment.js'
 import { getGatewayPaymentId } from '../testing/payment.fixtures.js'
 
 // Signing and verifying a webhook is a local HMAC: these tests need no network.
-describe('StripePaymentGatewayAdapter', () => {
+describe('StripePaymentGateway', () => {
   // The adapter reads the variables the Vitest config sets for every test.
   const webhookSecret = testEnvironmentVariables.STRIPE_WEBHOOK_SECRET
   const stripe = new Stripe(testEnvironmentVariables.STRIPE_SECRET_KEY)
-  let adapter: StripePaymentGatewayAdapter
+  let adapter: StripePaymentGateway
 
   beforeAll(() => {
-    adapter = new StripePaymentGatewayAdapter(new ConfigService())
+    adapter = new StripePaymentGateway(new ConfigService())
   })
 
   const buildEventPayload = ({

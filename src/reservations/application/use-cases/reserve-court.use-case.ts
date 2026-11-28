@@ -9,7 +9,7 @@ import { LockManager } from '../../../shared/application/lock.manager.js'
 import { courtLockKey } from '../reservations.lock-key.js'
 import { ReservationRange } from '../../domain/shared/reservation-range.value-object.js'
 import { ReservationDate } from '../../domain/shared/reservation-date.value-object.js'
-import { PaymentGatewayPort } from '../ports/payment-gateway.port.js'
+import { PaymentGateway } from '../ports/payment.gateway.js'
 import { Reservation } from '../../domain/reservation/reservation.entity.js'
 import { Court } from '../../domain/court/court.entity.js'
 import { ConfigService } from '@nestjs/config'
@@ -31,7 +31,7 @@ export class ReserveCourtUseCase {
   public constructor(
     private readonly courtRepository: CourtRepository,
     private readonly locks: LockManager,
-    private readonly paymentGateway: PaymentGatewayPort,
+    private readonly paymentGateway: PaymentGateway,
     private readonly configService: ConfigService,
   ) {}
 

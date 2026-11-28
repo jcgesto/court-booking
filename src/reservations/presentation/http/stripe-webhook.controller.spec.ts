@@ -6,17 +6,17 @@ import request from 'supertest'
 import type { App } from 'supertest/types.js'
 import { StripeWebhookController } from './stripe-webhook.controller.js'
 import { configureApp } from '../../../app.setup.js'
-import { PaymentGatewayPort } from '../../application/ports/payment-gateway.port.js'
+import { PaymentGateway } from '../../application/ports/payment.gateway.js'
 import { HandlePaymentCompletedUseCase } from '../../application/use-cases/handle-payment-completed.use-case.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
-import { InboundPaymentEventType } from '../../application/ports/inbound-payment-event.js'
+import { InboundPaymentEventType } from '../../application/ports/inbound-payment-event.type.js'
 import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
 import { getGatewayPaymentId } from '../../testing/payment.fixtures.js'
 
 describe('StripeWebhookController', () => {
   let app: INestApplication<App>
-  let paymentGatewayPort: DeepMocked<PaymentGatewayPort>
+  let paymentGateway: DeepMocked<PaymentGateway>
   let handlePaymentCompletedUseCase: DeepMocked<HandlePaymentCompletedUseCase>
 
   beforeAll(async () => {
@@ -27,7 +27,7 @@ describe('StripeWebhookController', () => {
       .useMocker(() => createMock())
       .compile()
 
-    paymentGatewayPort = moduleRef.get(PaymentGatewayPort)
+    paymentGateway = moduleRef.get(PaymentGateway)
     handlePaymentCompletedUseCase = moduleRef.get(HandlePaymentCompletedUseCase)
 
     // The same option as main.ts: the signature is verified over the raw body.
@@ -61,7 +61,7 @@ describe('StripeWebhookController', () => {
       const signature = faker.string.alphanumeric(64)
       const reservationUuid = newUuid<ReservationUuid>()
       const gatewayPaymentId = getGatewayPaymentId()
-      paymentGatewayPort.parseIncomingWebhookEvent.mockReturnValue({
+      paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid,
         gatewayPaymentId,
@@ -70,7 +70,7 @@ describe('StripeWebhookController', () => {
       await postWebhook(signature).expect(200)
 
       expect(
-        paymentGatewayPort.parseIncomingWebhookEvent,
+        paymentGateway.parseIncomingWebhookEvent,
       ).toHaveBeenCalledExactlyOnceWith(Buffer.from(body), signature)
       expect(
         handlePaymentCompletedUseCase.execute,
@@ -78,7 +78,7 @@ describe('StripeWebhookController', () => {
     })
 
     it('should answer 200 without handling anything for an ignored event', async () => {
-      paymentGatewayPort.parseIncomingWebhookEvent.mockReturnValue({
+      paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.IGNORE,
       })
 
@@ -91,13 +91,13 @@ describe('StripeWebhookController', () => {
       await postWebhook().expect(400)
 
       expect(
-        paymentGatewayPort.parseIncomingWebhookEvent,
+        paymentGateway.parseIncomingWebhookEvent,
       ).not.toHaveBeenCalled()
       expect(handlePaymentCompletedUseCase.execute).not.toHaveBeenCalled()
     })
 
     it('should answer 500, so Stripe sends the event again, when handling the completed payment fails', async () => {
-      paymentGatewayPort.parseIncomingWebhookEvent.mockReturnValue({
+      paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
         gatewayPaymentId: getGatewayPaymentId(),
@@ -110,7 +110,7 @@ describe('StripeWebhookController', () => {
     })
 
     it('should answer 200, so Stripe does not send the event again, when the completed payment can never be applied', async () => {
-      paymentGatewayPort.parseIncomingWebhookEvent.mockReturnValue({
+      paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
         gatewayPaymentId: getGatewayPaymentId(),

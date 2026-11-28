@@ -11,7 +11,7 @@ import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.
 import { PaymentStatus } from './payment-status.enum.js'
 import { PaymentUuid } from './payment-uuid.type.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
-import { RefundablePayment } from '../shared/refundable-payment.js'
+import { RefundablePayment } from '../shared/refundable-payment.type.js'
 
 export class Payment {
   private constructor(

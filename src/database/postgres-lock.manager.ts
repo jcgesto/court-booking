@@ -4,7 +4,7 @@ import { LockManager } from '../shared/application/lock.manager.js'
 import { DrizzleTransactionManager } from './drizzle-transaction.manager.js'
 
 /**
- * PostgreSQL transaction-level advisory locks. The key is hashed to the 64-bit
+ * Adapter that implements LockManager with PostgreSQL transaction-level advisory locks. The key is hashed to the 64-bit
  * integer the lock needs: two keys with the same hash only make one wait for
  * the other without need, they never let both in.
  */

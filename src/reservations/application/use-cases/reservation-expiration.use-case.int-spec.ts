@@ -12,7 +12,7 @@ import { buildCourt } from '../../testing/builders/court.builder.js'
 import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { CheckoutExpirationResult } from '../ports/checkout-expiration-result.enum.js'
-import { PaymentGatewayPort } from '../ports/payment-gateway.port.js'
+import { PaymentGateway } from '../ports/payment.gateway.js'
 import { ReservationExpirationUseCase } from './reservation-expiration.use-case.js'
 
 describe('ReservationExpirationUseCase', () => {
@@ -21,12 +21,12 @@ describe('ReservationExpirationUseCase', () => {
   let useCase: ReservationExpirationUseCase
   let courtRepository: CourtRepository
 
-  const paymentGateway = createMock<PaymentGatewayPort>()
+  const paymentGateway = createMock<PaymentGateway>()
 
   beforeAll(async () => {
     moduleRef = await createTestModule(
       [ReservationsModule],
-      [{ provide: PaymentGatewayPort, useValue: paymentGateway }],
+      [{ provide: PaymentGateway, useValue: paymentGateway }],
     )
     useCase = moduleRef.get(ReservationExpirationUseCase)
     courtRepository = moduleRef.get(CourtRepository)

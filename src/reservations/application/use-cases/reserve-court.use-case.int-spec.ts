@@ -11,7 +11,7 @@ import { buildCourt } from '../../testing/builders/court.builder.js'
 import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
-import { PaymentGatewayPort } from '../ports/payment-gateway.port.js'
+import { PaymentGateway } from '../ports/payment.gateway.js'
 import { ReserveCourtUseCase } from './reserve-court.use-case.js'
 
 // The built court is open every day, so any day works.
@@ -24,12 +24,12 @@ describe('ReserveCourtUseCase', () => {
   let useCase: ReserveCourtUseCase
   let courtRepository: CourtRepository
 
-  const paymentGateway = createMock<PaymentGatewayPort>()
+  const paymentGateway = createMock<PaymentGateway>()
 
   beforeAll(async () => {
     moduleRef = await createTestModule(
       [ReservationsModule],
-      [{ provide: PaymentGatewayPort, useValue: paymentGateway }],
+      [{ provide: PaymentGateway, useValue: paymentGateway }],
     )
     useCase = moduleRef.get(ReserveCourtUseCase)
     courtRepository = moduleRef.get(CourtRepository)

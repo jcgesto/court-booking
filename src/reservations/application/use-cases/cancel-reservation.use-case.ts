@@ -3,9 +3,9 @@ import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { LockManager } from '../../../shared/application/lock.manager.js'
 import {
-  PaymentGatewayPort,
+  PaymentGateway,
   RefundCreationStatus,
-} from '../ports/payment-gateway.port.js'
+} from '../ports/payment.gateway.js'
 import { courtLockKey } from '../reservations.lock-key.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 import { ConfigService } from '@nestjs/config'
@@ -16,7 +16,7 @@ export class CancelReservationUseCase {
   constructor(
     private readonly courtRepository: CourtRepository,
     private readonly locks: LockManager,
-    private readonly paymentGateway: PaymentGatewayPort,
+    private readonly paymentGateway: PaymentGateway,
     private readonly configService: ConfigService,
   ) {}
 

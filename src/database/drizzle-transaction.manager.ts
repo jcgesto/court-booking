@@ -11,7 +11,7 @@ type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]
 export type Executor = Database | Transaction
 
 /**
- * Keeps the transaction in progress in an AsyncLocalStorage, so every
+ * Adapter that implements TransactionManager with Drizzle. It keeps the transaction in progress in an AsyncLocalStorage, so every
  * repository called inside `run` uses it. The store is per process and per
  * call chain: a transaction is one PostgreSQL connection, which never leaves
  * the instance that opened it.

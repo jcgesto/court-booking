@@ -1,13 +1,13 @@
 import {
   CreatePaymentParams,
   CreateRefundParams,
-  PaymentGatewayPort,
+  PaymentGateway,
   RefundCreationResult,
   RefundCreationStatus,
-} from '../application/ports/payment-gateway.port.js'
+} from '../application/ports/payment.gateway.js'
 import { ConfigService } from '@nestjs/config'
 import Stripe from 'stripe'
-import { PaymentCreationResponse } from '../application/ports/payment-creation-response.js'
+import { PaymentCreationResponse } from '../application/ports/payment-creation-response.type.js'
 import { Injectable, Logger } from '@nestjs/common'
 import { CheckoutExpirationResult } from '../application/ports/checkout-expiration-result.enum.js'
 import { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
@@ -16,7 +16,7 @@ import { InvalidUuidError } from '../../shared/domain/invalid-uuid.error.js'
 import {
   InboundPaymentEvent,
   InboundPaymentEventType,
-} from '../application/ports/inbound-payment-event.js'
+} from '../application/ports/inbound-payment-event.type.js'
 import { InvalidWebhookSignatureError } from '../application/errors/invalid-webhook-signature.error.js'
 
 const STRIPE_API_VERSION = '2026-11-18.endive'
@@ -56,9 +56,10 @@ const DELAYED_PAYMENT_METHOD_TYPES: Stripe.Checkout.SessionCreateParams.Excluded
  */
 const CHECKOUT_EXPIRATION_TIME = 31
 
+/** Adapter that implements PaymentGateway with Stripe. */
 @Injectable()
-export class StripePaymentGatewayAdapter implements PaymentGatewayPort {
-  private readonly logger = new Logger(StripePaymentGatewayAdapter.name)
+export class StripePaymentGateway implements PaymentGateway {
+  private readonly logger = new Logger(StripePaymentGateway.name)
   private readonly stripe: Stripe
 
   constructor(private readonly config: ConfigService) {

@@ -1,17 +1,17 @@
 import { faker } from '@faker-js/faker'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
-import { DrizzleGetExpiredReservationsAdapter } from './drizzle-get-expired-reservations.adapter.js'
+import { DrizzleExpiredReservationsQuery } from './drizzle-expired-reservations.query.js'
 import { DrizzleCourtRepository } from './drizzle-court.repository.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
 import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 
-describe('DrizzleGetExpiredReservationsAdapter', () => {
+describe('DrizzleExpiredReservationsQuery', () => {
   const db = useTestDatabase()
   const transactions = new DrizzleTransactionManager(db)
-  const adapter = new DrizzleGetExpiredReservationsAdapter(transactions)
+  const adapter = new DrizzleExpiredReservationsQuery(transactions)
   const courtRepository = new DrizzleCourtRepository(transactions)
 
   describe('when executing', () => {

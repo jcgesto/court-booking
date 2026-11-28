@@ -8,9 +8,9 @@ import {
   Headers,
   Logger,
 } from '@nestjs/common'
-import { PaymentGatewayPort } from '../../application/ports/payment-gateway.port.js'
+import { PaymentGateway } from '../../application/ports/payment.gateway.js'
 import { HandlePaymentCompletedUseCase } from '../../application/use-cases/handle-payment-completed.use-case.js'
-import { InboundPaymentEventType } from '../../application/ports/inbound-payment-event.js'
+import { InboundPaymentEventType } from '../../application/ports/inbound-payment-event.type.js'
 import { DomainError } from '../../../shared/domain/domain.error.js'
 
 const SIGNATURE_HEADER_KEY = 'stripe-signature'
@@ -20,7 +20,7 @@ export class StripeWebhookController {
   private readonly logger = new Logger(StripeWebhookController.name)
 
   constructor(
-    private readonly paymentGatewayPort: PaymentGatewayPort,
+    private readonly paymentGateway: PaymentGateway,
     private readonly handlePaymentCompletedUseCase: HandlePaymentCompletedUseCase,
   ) {}
 
@@ -37,7 +37,7 @@ export class StripeWebhookController {
       throw new Error('Raw body not available: is rawBody enabled?')
     }
 
-    const event = this.paymentGatewayPort.parseIncomingWebhookEvent(
+    const event = this.paymentGateway.parseIncomingWebhookEvent(
       req.rawBody,
       signature,
     )

@@ -1,12 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { CourtRepository } from '../../domain/court/court.repository.js'
-import { PaymentGatewayPort } from '../ports/payment-gateway.port.js'
+import { PaymentGateway } from '../ports/payment.gateway.js'
 import { LockManager } from '../../../shared/application/lock.manager.js'
 import { courtLockKey } from '../reservations.lock-key.js'
 import {
-  GetExpiredReservationsPort,
-  GetExpiredReservationsResult,
-} from '../ports/get-expired-reservations.port.js'
+  ExpiredReservationsQuery,
+  ExpiredReservationsQueryResult,
+} from '../ports/expired-reservations.query.js'
 import { CheckoutExpirationResult } from '../ports/checkout-expiration-result.enum.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 
@@ -15,14 +15,14 @@ export class ReservationExpirationUseCase {
   private readonly logger = new Logger(ReservationExpirationUseCase.name)
 
   constructor(
-    private readonly getExpiredReservationsPort: GetExpiredReservationsPort,
+    private readonly expiredReservationsQuery: ExpiredReservationsQuery,
     private readonly courtRepository: CourtRepository,
-    private readonly paymentGatewayPort: PaymentGatewayPort,
+    private readonly paymentGateway: PaymentGateway,
     private readonly locks: LockManager,
   ) {}
 
   async execute(): Promise<void> {
-    const expiredReservations = await this.getExpiredReservationsPort.execute()
+    const expiredReservations = await this.expiredReservationsQuery.execute()
 
     for (const expiredReservation of expiredReservations) {
       try {
@@ -37,13 +37,13 @@ export class ReservationExpirationUseCase {
   }
 
   private async expireReservation(
-    expiredReservation: GetExpiredReservationsResult,
+    expiredReservation: ExpiredReservationsQueryResult,
   ): Promise<void> {
     const { courtUuid, checkoutId, reservationUuid } = expiredReservation
 
     if (checkoutId) {
       const expirationResult =
-        await this.paymentGatewayPort.expireCheckout(checkoutId)
+        await this.paymentGateway.expireCheckout(checkoutId)
 
       if (expirationResult === CheckoutExpirationResult.ALREADY_PAID) {
         return

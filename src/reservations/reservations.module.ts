@@ -5,11 +5,11 @@ import { ReserveCourtUseCase } from './application/use-cases/reserve-court.use-c
 import { AdminCourtController } from './presentation/http/admin-court.controller.js'
 import { CourtController } from './presentation/http/court.controller.js'
 import { DrizzleCourtRepository } from './infrastructure/persistence/drizzle-court.repository.js'
-import { PaymentGatewayPort } from './application/ports/payment-gateway.port.js'
-import { StripePaymentGatewayAdapter } from './infrastructure/stripe-payment-gateway.adapter.js'
+import { PaymentGateway } from './application/ports/payment.gateway.js'
+import { StripePaymentGateway } from './infrastructure/stripe-payment.gateway.js'
 import { ReservationExpirationUseCase } from './application/use-cases/reservation-expiration.use-case.js'
-import { GetExpiredReservationsPort } from './application/ports/get-expired-reservations.port.js'
-import { DrizzleGetExpiredReservationsAdapter } from './infrastructure/persistence/drizzle-get-expired-reservations.adapter.js'
+import { ExpiredReservationsQuery } from './application/ports/expired-reservations.query.js'
+import { DrizzleExpiredReservationsQuery } from './infrastructure/persistence/drizzle-expired-reservations.query.js'
 import { ReservationExpirationJob } from './presentation/schedule/reservation-expiration.job.js'
 import { HandlePaymentCompletedUseCase } from './application/use-cases/handle-payment-completed.use-case.js'
 import { StripeWebhookController } from './presentation/http/stripe-webhook.controller.js'
@@ -20,10 +20,10 @@ import { CancelReservationUseCase } from './application/use-cases/cancel-reserva
   controllers: [AdminCourtController, CourtController, StripeWebhookController],
   providers: [
     { provide: CourtRepository, useClass: DrizzleCourtRepository },
-    { provide: PaymentGatewayPort, useClass: StripePaymentGatewayAdapter },
+    { provide: PaymentGateway, useClass: StripePaymentGateway },
     {
-      provide: GetExpiredReservationsPort,
-      useClass: DrizzleGetExpiredReservationsAdapter,
+      provide: ExpiredReservationsQuery,
+      useClass: DrizzleExpiredReservationsQuery,
     },
     CreateEmptyCourtUseCase,
     ReserveCourtUseCase,

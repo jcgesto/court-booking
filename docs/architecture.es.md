@@ -266,7 +266,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.entity.ts` | Entidad o raíz de agregado |
 | `.value-object.ts` | Objeto valor |
 | `.enum.ts` | Enum de TypeScript |
-| `.type.ts` | Definición de tipo, con su fábrica si la tiene (por ejemplo, los tipos de identificador) |
+| `.type.ts` | Definición de tipo, un alias `type` o una interfaz, con su fábrica si la tiene (por ejemplo, los tipos de identificador) |
 | `.regex.ts` | Expresión regular compartida |
 | `.use-case.ts` | Caso de uso, en `application/use-cases/commands/` o `application/use-cases/queries/` |
 | `.table.ts` | Tabla de Drizzle |
@@ -277,6 +277,9 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.error.ts` | Un error esperado, que extiende `DomainError` (ver "Errores") |
 | `.filter.ts` | Filtro de excepciones de Nest |
 | `.http-status.ts` | El contrato HTTP de un contexto: el status de cada uno de sus errores (ver "Errores") |
+| `.repository.ts` | Persistencia de un agregado: el puerto en `domain/<agregado>/`, el adaptador en `infrastructure/persistence/` |
+| `.gateway.ts` | Acceso a un servicio externo: el puerto en `application/ports/`, el adaptador en `infrastructure/` |
+| `.query.ts` | Una consulta de lectura que no carga ningún agregado: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/database/` (ver "Concurrencia") |
 | `.lock-key.ts` | Las claves de bloqueo de un contexto, en `application/` (ver "Concurrencia") |
 | `.setup.ts` | Configuración que se aplica a la aplicación Nest al arrancar (`app.setup.ts`, con `configureApp`), compartida por `main.ts` y los tests que arrancan la aplicación |
@@ -289,6 +292,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 - **El sufijo dice qué necesita un test para ejecutarse, no qué capa prueba**, y todo test vive junto al fichero que prueba. Los tests no se replican en un árbol aparte: una segunda estructura hay que mantenerla al paso de `src/`, y un test que se queda atrás tras mover algo pasa desapercibido. La carpeta `test/` de la raíz solo contiene infraestructura compartida de tests, como `test/integration/` (base de datos de test) y `test/e2e/` (arranque de la aplicación).
 
 - **`.schema.ts` queda reservado** para los esquemas de validación de la entrada en `presentation`, si se adopta una librería de Standard Schema como Zod. Por eso el esquema de base de datos usa `.db-schema.ts`.
+- **Un puerto y su adaptador comparten sufijo**, que dice qué tipo de pieza son, nunca si es puerto o adaptador: eso lo dice la carpeta (`domain/` o `application/` para el puerto, `infrastructure/` o `src/database/` para el adaptador), y el nombre del adaptador empieza por su tecnología (`court.repository.ts` y `drizzle-court.repository.ts`, `CourtRepository` y `DrizzleCourtRepository`). Los nombres de las clases tampoco llevan `Port` ni `Adapter`; su JSDoc lo dice en lenguaje natural: "Port that defines…" o "Adapter that implements <puerto> with…".
 - Un tipo de pieza nuevo se añade a esta tabla al aparecer.
 
 ## Estrategia de testing

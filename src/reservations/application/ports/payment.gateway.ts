@@ -1,8 +1,8 @@
 import { PaymentUuid } from '../../domain/payment/payment-uuid.type.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
-import { PaymentCreationResponse } from './payment-creation-response.js'
+import { PaymentCreationResponse } from './payment-creation-response.type.js'
 import { CheckoutExpirationResult } from './checkout-expiration-result.enum.js'
-import { InboundPaymentEvent } from './inbound-payment-event.js'
+import { InboundPaymentEvent } from './inbound-payment-event.type.js'
 
 export interface CreatePaymentParams {
   amountInCents: number
@@ -28,7 +28,8 @@ export interface RefundCreationResult {
   status: RefundCreationStatus
 }
 
-export abstract class PaymentGatewayPort {
+/** Port that defines the operations of the payment gateway: charging and refunding reservations. */
+export abstract class PaymentGateway {
   abstract createPayment(
     params: CreatePaymentParams,
   ): Promise<PaymentCreationResponse>

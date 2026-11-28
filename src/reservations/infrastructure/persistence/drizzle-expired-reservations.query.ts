@@ -2,15 +2,16 @@ import { Injectable } from '@nestjs/common'
 import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import {
-  GetExpiredReservationsPort,
-  GetExpiredReservationsResult,
-} from '../../application/ports/get-expired-reservations.port.js'
+  ExpiredReservationsQuery,
+  ExpiredReservationsQueryResult,
+} from '../../application/ports/expired-reservations.query.js'
 
+/** Adapter that implements ExpiredReservationsQuery with Drizzle and PostgreSQL. */
 @Injectable()
-export class DrizzleGetExpiredReservationsAdapter implements GetExpiredReservationsPort {
+export class DrizzleExpiredReservationsQuery implements ExpiredReservationsQuery {
   constructor(private readonly transactions: DrizzleTransactionManager) {}
 
-  async execute(): Promise<GetExpiredReservationsResult[]> {
+  async execute(): Promise<ExpiredReservationsQueryResult[]> {
     const now = new Date()
 
     const reservations =
