@@ -1,0 +1,37 @@
+import { Injectable } from '@nestjs/common'
+import { sql } from 'drizzle-orm'
+import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
+import { Payment } from '../../domain/payment/payment.entity.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
+import { paymentMapper } from './payment.mapper.js'
+import { payment } from './payment.table.js'
+
+/** Adapter that implements PaymentRepository with Drizzle and PostgreSQL. */
+@Injectable()
+export class DrizzlePaymentRepository implements PaymentRepository {
+  constructor(private readonly transactions: DrizzleTransactionManager) {}
+
+  async findByReservationUuid(uuid: ReservationUuid): Promise<Payment | null> {
+    const row = await this.transactions.executor.query.payment.findFirst({
+      where: { reservationUuid: uuid },
+    })
+
+    return row ? paymentMapper.toDomain(row) : null
+  }
+
+  async save(entity: Payment): Promise<void> {
+    await this.transactions.executor
+      .insert(payment)
+      .values(paymentMapper.toPersistence(entity))
+      .onConflictDoUpdate({
+        target: payment.uuid,
+        set: {
+          status: sql.raw('excluded."status"'),
+          checkoutId: sql.raw('excluded."checkout_id"'),
+          gatewayPaymentId: sql.raw('excluded."gateway_payment_id"'),
+          gatewayRefundId: sql.raw('excluded."gateway_refund_id"'),
+        },
+      })
+  }
+}

@@ -14,12 +14,15 @@ import { ReservationExpirationJob } from './presentation/schedule/reservation-ex
 import { HandlePaymentCompletedUseCase } from './application/use-cases/handle-payment-completed.use-case.js'
 import { StripeWebhookController } from './presentation/http/stripe-webhook.controller.js'
 import { CancelReservationUseCase } from './application/use-cases/cancel-reservation.use-case.js'
+import { PaymentRepository } from './domain/payment/payment.repository.js'
+import { DrizzlePaymentRepository } from './infrastructure/persistence/drizzle-payment.repository.js'
 
 @Module({
   imports: [],
   controllers: [AdminCourtController, CourtController, StripeWebhookController],
   providers: [
     { provide: CourtRepository, useClass: DrizzleCourtRepository },
+    { provide: PaymentRepository, useClass: DrizzlePaymentRepository },
     { provide: PaymentGateway, useClass: StripePaymentGateway },
     {
       provide: ExpiredReservationsQuery,
