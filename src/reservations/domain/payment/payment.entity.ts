@@ -10,11 +10,13 @@ import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
 import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
 import { PaymentStatus } from './payment-status.enum.js'
 import { PaymentUuid } from './payment-uuid.type.js'
+import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { RefundablePayment } from '../shared/refundable-payment.js'
 
 export class Payment {
   private constructor(
     readonly uuid: PaymentUuid,
+    readonly reservationUuid: ReservationUuid,
     readonly amount: number,
     private _status: PaymentStatus,
     private _checkoutId: string | null,
@@ -22,13 +24,14 @@ export class Payment {
     private _gatewayRefundId: string | null,
   ) {}
 
-  static create(amount: number) {
+  static create(reservationUuid: ReservationUuid, amount: number) {
     if (amount < 0) {
       throw new NegativeAmountError()
     }
 
     return new Payment(
       newUuid<PaymentUuid>(),
+      reservationUuid,
       amount,
       PaymentStatus.REGISTERED,
       null,
@@ -39,6 +42,7 @@ export class Payment {
 
   static restore(
     uuid: PaymentUuid,
+    reservationUuid: ReservationUuid,
     amount: number,
     status: PaymentStatus,
     checkoutId: string | null,
@@ -51,6 +55,7 @@ export class Payment {
 
     return new Payment(
       uuid,
+      reservationUuid,
       amount,
       status,
       checkoutId,

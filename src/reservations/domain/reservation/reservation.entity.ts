@@ -35,12 +35,14 @@ export class Reservation {
     reservationRange: ReservationRange,
     costPerSlot: number,
   ): Reservation {
+    const uuid = newUuid<ReservationUuid>()
     const payment = Payment.create(
+      uuid,
       reservationRange.getReservationSlots() * costPerSlot,
     )
 
     return new Reservation(
-      newUuid<ReservationUuid>(),
+      uuid,
       courtUuid,
       customer,
       payment,

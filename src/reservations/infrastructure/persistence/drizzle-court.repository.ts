@@ -71,7 +71,7 @@ export class DrizzleCourtRepository implements CourtRepository {
       customerMapper.toPersistence(r.customer, r.uuid),
     )
     const paymentRows = entity.activeAndPendingReservations.map((r) =>
-      paymentMapper.toPersistence(r.payment, r.uuid),
+      paymentMapper.toPersistence(r.payment),
     )
 
     // Joins the use case's transaction, or opens its own outside one.

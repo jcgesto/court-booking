@@ -12,6 +12,7 @@ import { NegativeAmountError } from './negative-amount.error.js'
 import { Payment } from './payment.entity.js'
 import { PaymentStatus } from './payment-status.enum.js'
 import { PaymentUuid } from './payment-uuid.type.js'
+import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
 import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
 import { InvalidStatusForRefundRequestError } from './invalid-status-for-refund-request.error.js'
@@ -21,12 +22,14 @@ import { NothingChargedToRefundError } from './nothing-charged-to-refund.error.j
 
 describe('Payment', () => {
   describe('when creating a payment', () => {
-    it('should create a registered payment without a checkout id', () => {
+    it('should create a registered payment of its reservation without a checkout id', () => {
+      const reservationUuid = newUuid<ReservationUuid>()
       const amount = faker.number.int({ min: 1, max: 50000 })
 
-      const payment = Payment.create(amount)
+      const payment = Payment.create(reservationUuid, amount)
 
       expect(payment.uuid).toBeDefined()
+      expect(payment.reservationUuid).toBe(reservationUuid)
       expect(payment.amount).toBe(amount)
       expect(payment.status).toBe(PaymentStatus.REGISTERED)
       expect(payment.checkoutId).toBeNull()
@@ -36,19 +39,22 @@ describe('Payment', () => {
 
     // A discount or coupon, not modelled yet, may cover the whole price.
     it('should accept a payment of 0', () => {
-      const payment = Payment.create(0)
+      const payment = Payment.create(newUuid<ReservationUuid>(), 0)
 
       expect(payment.amount).toBe(0)
     })
 
     it('should reject a negative amount', () => {
-      expect(() => Payment.create(-1)).toThrow(NegativeAmountError)
+      expect(() => Payment.create(newUuid<ReservationUuid>(), -1)).toThrow(
+        NegativeAmountError,
+      )
     })
   })
 
   describe('when restoring a payment', () => {
-    it('should keep the stored uuid, amount, status, checkout id, gateway payment id and gateway refund id', () => {
+    it('should keep the value of the stored properties', () => {
       const uuid = newUuid<PaymentUuid>()
+      const reservationUuid = newUuid<ReservationUuid>()
       const amount = faker.number.int({ min: 1, max: 50000 })
       const status = faker.helpers.enumValue(PaymentStatus)
       const checkoutId = getCheckoutId()
@@ -57,6 +63,7 @@ describe('Payment', () => {
 
       const payment = Payment.restore(
         uuid,
+        reservationUuid,
         amount,
         status,
         checkoutId,
@@ -65,6 +72,7 @@ describe('Payment', () => {
       )
 
       expect(payment.uuid).toBe(uuid)
+      expect(payment.reservationUuid).toBe(reservationUuid)
       expect(payment.amount).toBe(amount)
       expect(payment.status).toBe(status)
       expect(payment.checkoutId).toBe(checkoutId)
@@ -76,6 +84,7 @@ describe('Payment', () => {
       expect(() =>
         Payment.restore(
           newUuid<PaymentUuid>(),
+          newUuid<ReservationUuid>(),
           -1,
           PaymentStatus.REGISTERED,
           null,

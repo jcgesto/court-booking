@@ -3,9 +3,11 @@ import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 import { PaymentUuid } from '../../domain/payment/payment-uuid.type.js'
+import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 
 export type PaymentBuilderOptions = Partial<{
   uuid: PaymentUuid
+  reservationUuid: ReservationUuid
   amount: number
   status: PaymentStatus
   checkoutId: string | null
@@ -23,6 +25,7 @@ export class PaymentBuilder {
   build(): Payment {
     const {
       uuid = newUuid<PaymentUuid>(),
+      reservationUuid = newUuid<ReservationUuid>(),
       amount = faker.number.int({ min: 1, max: 50000 }),
       status = PaymentStatus.REGISTERED,
       checkoutId = null,
@@ -32,6 +35,7 @@ export class PaymentBuilder {
 
     return Payment.restore(
       uuid,
+      reservationUuid,
       amount,
       status,
       checkoutId,

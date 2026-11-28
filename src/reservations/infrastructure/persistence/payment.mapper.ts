@@ -1,5 +1,4 @@
 import { InferSelectModel } from 'drizzle-orm'
-import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { payment } from './payment.table.js'
 import { Payment } from '../../domain/payment/payment.entity.js'
 
@@ -9,6 +8,7 @@ export const paymentMapper = {
   toDomain(raw: PaymentRow): Payment {
     return Payment.restore(
       raw.uuid,
+      raw.reservationUuid,
       raw.amount,
       raw.status,
       raw.checkoutId,
@@ -17,10 +17,7 @@ export const paymentMapper = {
     )
   },
 
-  toPersistence(
-    entity: Payment,
-    reservationUuid: ReservationUuid,
-  ): Omit<PaymentRow, 'createdAt' | 'updatedAt'> {
+  toPersistence(entity: Payment): Omit<PaymentRow, 'createdAt' | 'updatedAt'> {
     return {
       uuid: entity.uuid,
       amount: entity.amount,
@@ -28,7 +25,7 @@ export const paymentMapper = {
       checkoutId: entity.checkoutId,
       gatewayPaymentId: entity.gatewayPaymentId,
       gatewayRefundId: entity.gatewayRefundId,
-      reservationUuid,
+      reservationUuid: entity.reservationUuid,
     }
   },
 }

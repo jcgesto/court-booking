@@ -59,7 +59,7 @@ export class ReservationBuilder {
       uuid,
       courtUuid,
       customer,
-      this.payment.build(),
+      this.payment.build(uuid),
       range.start,
       range.end,
       expiresAt,
