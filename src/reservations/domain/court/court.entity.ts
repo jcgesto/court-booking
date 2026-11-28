@@ -11,6 +11,7 @@ import { Customer } from '../customer/customer.entity.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
+import { RefundablePayment } from '../shared/refundable-payment.js'
 
 /**
  * Aggregate root representing a court, protecting the rules needed for ensuring reservation correctness..
@@ -172,13 +173,16 @@ export class Court {
 
   /**
    * Checks whether a reservation of the court can be cancelled at the instant of calling or not.
+   * Returns the information needed for the refund in case it is cancellable
    * @param requestedAt the club's local time when the cancellation was requested.
    */
   ensureReservationCanBeCancelled(
     reservationUuid: ReservationUuid,
     requestedAt: Temporal.PlainDateTime,
-  ): void {
-    this.findReservation(reservationUuid).ensureCanBeCancelled(requestedAt)
+  ): RefundablePayment {
+    return this.findReservation(reservationUuid).ensureCanBeCancelled(
+      requestedAt,
+    )
   }
 
   /**

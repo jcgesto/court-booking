@@ -10,6 +10,7 @@ import { PaymentNotRegisteredError } from './payment-not-registered.error.js'
 import { CheckoutAlreadyAssignedError } from './checkout-already-assigned.error.js'
 import { PaymentStatus } from './payment-status.enum.js'
 import { PaymentUuid } from './payment-uuid.type.js'
+import { RefundablePayment } from '../shared/refundable-payment.js'
 
 export class Payment {
   private constructor(
@@ -98,7 +99,7 @@ export class Payment {
     this._gatewayPaymentId = gatewayPaymentId
   }
 
-  ensureRefundCanBeRequested(): void {
+  ensureRefundCanBeRequested(): RefundablePayment {
     if (this._status !== PaymentStatus.COMPLETED) {
       throw new InvalidStatusForRefundRequestError(this._status)
     }
@@ -107,6 +108,11 @@ export class Payment {
     // Most likely discounts and coupons will be managed on the payment gateway so there will always be a gatewayPaymentId, but TBD
     if (this._gatewayPaymentId === null) {
       throw new NothingChargedToRefundError()
+    }
+
+    return {
+      paymentUuid: this.uuid,
+      gatewayPaymentId: this._gatewayPaymentId,
     }
   }
 

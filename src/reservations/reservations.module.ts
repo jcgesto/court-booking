@@ -13,6 +13,7 @@ import { DrizzleGetExpiredReservationsAdapter } from './infrastructure/persisten
 import { ReservationExpirationJob } from './presentation/schedule/reservation-expiration.job.js'
 import { HandlePaymentCompletedUseCase } from './application/use-cases/handle-payment-completed.use-case.js'
 import { StripeWebhookController } from './presentation/http/stripe-webhook.controller.js'
+import { CancelReservationUseCase } from './application/use-cases/cancel-reservation.use-case.js'
 
 @Module({
   imports: [],
@@ -29,6 +30,7 @@ import { StripeWebhookController } from './presentation/http/stripe-webhook.cont
     ReservationExpirationUseCase,
     ReservationExpirationJob,
     HandlePaymentCompletedUseCase,
+    CancelReservationUseCase,
   ],
 })
 export class ReservationsModule {}

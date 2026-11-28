@@ -11,6 +11,7 @@ import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationUuid } from './reservation-uuid.type.js'
 import { Payment } from '../payment/payment.entity.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
+import { RefundablePayment } from '../shared/refundable-payment.js'
 
 export const EXPIRATION_TIME_IN_MINUTES = 10
 
@@ -116,7 +117,7 @@ export class Reservation {
    * Checks whether a reserve can be cancelled at the instant of calling or not.
    * @param requestedAt the club's local time when the cancellation was requested.
    */
-  ensureCanBeCancelled(requestedAt: Temporal.PlainDateTime): void {
+  ensureCanBeCancelled(requestedAt: Temporal.PlainDateTime): RefundablePayment {
     if (this._status !== ReservationStatus.ACTIVE) {
       throw new ReservationStatusNotValidForCancelationError(this._status)
     }
@@ -135,7 +136,7 @@ export class Reservation {
       )
     }
 
-    this.payment.ensureRefundCanBeRequested()
+    return this.payment.ensureRefundCanBeRequested()
   }
 
   /**

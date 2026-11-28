@@ -11,6 +11,7 @@ export const testEnvironmentVariables = {
   STRIPE_SECRET_KEY: 'sk_test_made_up',
   STRIPE_TAX_RATE_ID: 'txr_made_up',
   STRIPE_WEBHOOK_SECRET: 'whsec_made_up',
+  LOCAL_TIME_ZONE: 'Europe/Madrid',
 } as const
 
 /**
