@@ -1,11 +1,8 @@
 import { faker } from '@faker-js/faker'
-import { createMock, type DeepMocked } from '@golevelup/ts-vitest'
-import type { INestApplication } from '@nestjs/common'
-import { Test } from '@nestjs/testing'
+import type { DeepMocked } from '@golevelup/ts-vitest'
 import request from 'supertest'
-import type { App } from 'supertest/types.js'
+import { useTestController } from '../../../../test/controller/test-controller.js'
 import { StripeWebhookController } from './stripe-webhook.controller.js'
-import { configureApp } from '../../../app.setup.js'
 import { PaymentGateway } from '../../application/ports/payment.gateway.js'
 import { HandlePaymentCompletedUseCase } from '../../application/use-cases/handle-payment-completed.use-case.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
@@ -15,40 +12,22 @@ import { ReservationNotFoundError } from '../../domain/court/reservation-not-fou
 import { getGatewayPaymentId } from '../../testing/payment.fixtures.js'
 
 describe('StripeWebhookController', () => {
-  let app: INestApplication<App>
+  const testController = useTestController(StripeWebhookController)
   let paymentGateway: DeepMocked<PaymentGateway>
   let handlePaymentCompletedUseCase: DeepMocked<HandlePaymentCompletedUseCase>
 
-  beforeAll(async () => {
-    // useMocker replaces every dependency of the controller with a mock.
-    const moduleRef = await Test.createTestingModule({
-      controllers: [StripeWebhookController],
-    })
-      .useMocker(() => createMock())
-      .compile()
-
-    paymentGateway = moduleRef.get(PaymentGateway)
-    handlePaymentCompletedUseCase = moduleRef.get(HandlePaymentCompletedUseCase)
-
-    // The same option as main.ts: the signature is verified over the raw body.
-    app = moduleRef.createNestApplication({ rawBody: true })
-    configureApp(app)
-    await app.init()
-  })
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  afterAll(async () => {
-    await app.close()
+  beforeAll(() => {
+    paymentGateway = testController.moduleRef.get(PaymentGateway)
+    handlePaymentCompletedUseCase = testController.moduleRef.get(
+      HandlePaymentCompletedUseCase,
+    )
   })
 
   describe('POST /stripe/webhook', () => {
     const body = JSON.stringify({ id: `evt_${faker.string.alphanumeric(24)}` })
 
     const postWebhook = (signature?: string) => {
-      const req = request(app.getHttpServer())
+      const req = request(testController.app.getHttpServer())
         .post('/stripe/webhook')
         .set('content-type', 'application/json')
 
@@ -90,9 +69,7 @@ describe('StripeWebhookController', () => {
     it('should answer 400 without parsing the event when the stripe-signature header is missing', async () => {
       await postWebhook().expect(400)
 
-      expect(
-        paymentGateway.parseIncomingWebhookEvent,
-      ).not.toHaveBeenCalled()
+      expect(paymentGateway.parseIncomingWebhookEvent).not.toHaveBeenCalled()
       expect(handlePaymentCompletedUseCase.execute).not.toHaveBeenCalled()
     })
 

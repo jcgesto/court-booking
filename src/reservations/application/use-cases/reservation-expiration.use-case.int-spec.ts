@@ -1,15 +1,15 @@
 import { faker } from '@faker-js/faker'
 import { createMock } from '@golevelup/ts-vitest'
-import type { TestingModule } from '@nestjs/testing'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
-import { createTestModule } from '../../../../test/integration/test-module.js'
+import { useTestModule } from '../../../../test/integration/test-module.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { ReservationsModule } from '../../reservations.module.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
-import { buildReservation } from '../../testing/builders/reservation.builder.js'
+import { buildPayment } from '../../testing/builders/payment.builder.js'
 import { getCheckoutId } from '../../testing/payment.fixtures.js'
 import { CheckoutExpirationResult } from '../ports/checkout-expiration-result.enum.js'
 import { PaymentGateway } from '../ports/payment.gateway.js'
@@ -17,53 +17,51 @@ import { ReservationExpirationUseCase } from './reservation-expiration.use-case.
 
 describe('ReservationExpirationUseCase', () => {
   const db = useTestDatabase()
-  let moduleRef: TestingModule
   let useCase: ReservationExpirationUseCase
   let courtRepository: CourtRepository
+  let paymentRepository: PaymentRepository
 
   const paymentGateway = createMock<PaymentGateway>()
 
-  beforeAll(async () => {
-    moduleRef = await createTestModule(
-      [ReservationsModule],
-      [{ provide: PaymentGateway, useValue: paymentGateway }],
-    )
-    useCase = moduleRef.get(ReservationExpirationUseCase)
-    courtRepository = moduleRef.get(CourtRepository)
+  const testModule = useTestModule(
+    [ReservationsModule],
+    [{ provide: PaymentGateway, useValue: paymentGateway }],
+  )
+
+  beforeAll(() => {
+    useCase = testModule.moduleRef.get(ReservationExpirationUseCase)
+    courtRepository = testModule.moduleRef.get(CourtRepository)
+    paymentRepository = testModule.moduleRef.get(PaymentRepository)
   })
 
   beforeEach(() => {
-    vi.clearAllMocks()
     paymentGateway.expireCheckout.mockResolvedValue(
       CheckoutExpirationResult.EXPIRATION_COMPLETED,
     )
   })
 
-  afterAll(async () => {
-    await moduleRef.close()
-  })
-
-  /** Saves a court with one pending reservation whose hold has already ended. */
-  const saveExpiredReservation = async (checkoutId: string | null) => {
+  /** Saves a court with one pending reservation whose hold has already ended, and its payment. */
+  const saveExpiredReservation = async (
+    checkoutId: string | null,
+  ): Promise<ReservationUuid> => {
     const court = buildCourt()
-      .withReservation(
-        buildReservation({ expiresAt: faker.date.recent() }).withPayment({
-          checkoutId,
-        }),
-      )
+      .withReservation({ expiresAt: faker.date.recent() })
       .build()
     await courtRepository.save(court)
     const [reservation] = court.activeAndPendingReservations
+    await paymentRepository.save(
+      buildPayment({ reservationUuid: reservation.uuid, checkoutId }).build(),
+    )
     return reservation.uuid
   }
 
   // The repository only loads active and pending reservations, so the
   // result is read from the tables.
   const findReservation = (uuid: ReservationUuid) =>
-    db.query.reservation.findFirst({
-      where: { uuid },
-      with: { payment: true },
-    })
+    db.query.reservation.findFirst({ where: { uuid } })
+
+  const findPayment = (reservationUuid: ReservationUuid) =>
+    paymentRepository.findByReservationUuid(reservationUuid)
 
   it.each([
     CheckoutExpirationResult.EXPIRATION_COMPLETED,
@@ -82,12 +80,14 @@ describe('ReservationExpirationUseCase', () => {
       )
       expect(await findReservation(reservationUuid)).toMatchObject({
         status: ReservationStatus.EXPIRED,
-        payment: { status: PaymentStatus.EXPIRED },
+      })
+      expect(await findPayment(reservationUuid)).toMatchObject({
+        status: PaymentStatus.EXPIRED,
       })
     },
   )
 
-  it('should leave the reservation pending when the customer already paid', async () => {
+  it('should leave the reservation pending and its payment registered when the customer already paid', async () => {
     const reservationUuid = await saveExpiredReservation(getCheckoutId())
     paymentGateway.expireCheckout.mockResolvedValue(
       CheckoutExpirationResult.ALREADY_PAID,
@@ -97,11 +97,13 @@ describe('ReservationExpirationUseCase', () => {
 
     expect(await findReservation(reservationUuid)).toMatchObject({
       status: ReservationStatus.PENDING,
-      payment: { status: PaymentStatus.REGISTERED },
+    })
+    expect(await findPayment(reservationUuid)).toMatchObject({
+      status: PaymentStatus.REGISTERED,
     })
   })
 
-  it('should expire a reservation without a checkout session without calling the payment gateway', async () => {
+  it('should expire a reservation without a checkout session and its payment without calling the payment gateway', async () => {
     const reservationUuid = await saveExpiredReservation(null)
 
     await useCase.execute()
@@ -109,7 +111,9 @@ describe('ReservationExpirationUseCase', () => {
     expect(paymentGateway.expireCheckout).not.toHaveBeenCalled()
     expect(await findReservation(reservationUuid)).toMatchObject({
       status: ReservationStatus.EXPIRED,
-      payment: { status: PaymentStatus.EXPIRED },
+    })
+    expect(await findPayment(reservationUuid)).toMatchObject({
+      status: PaymentStatus.EXPIRED,
     })
   })
 
@@ -129,8 +133,30 @@ describe('ReservationExpirationUseCase', () => {
     expect(await findReservation(failing)).toMatchObject({
       status: ReservationStatus.PENDING,
     })
+    expect(await findPayment(failing)).toMatchObject({
+      status: PaymentStatus.REGISTERED,
+    })
     expect(await findReservation(other)).toMatchObject({
       status: ReservationStatus.EXPIRED,
+    })
+    expect(await findPayment(other)).toMatchObject({
+      status: PaymentStatus.EXPIRED,
+    })
+  })
+
+  it('should expire neither the reservation nor the payment if saving the payment fails', async () => {
+    const reservationUuid = await saveExpiredReservation(getCheckoutId())
+    vi.spyOn(paymentRepository, 'save').mockRejectedValueOnce(
+      new Error('Saving the payment failed'),
+    )
+
+    await useCase.execute()
+
+    expect(await findReservation(reservationUuid)).toMatchObject({
+      status: ReservationStatus.PENDING,
+    })
+    expect(await findPayment(reservationUuid)).toMatchObject({
+      status: PaymentStatus.REGISTERED,
     })
   })
 })

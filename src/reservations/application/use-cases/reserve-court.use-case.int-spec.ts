@@ -1,7 +1,6 @@
 import { createMock } from '@golevelup/ts-vitest'
-import type { TestingModule } from '@nestjs/testing'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
-import { createTestModule } from '../../../../test/integration/test-module.js'
+import { useTestModule } from '../../../../test/integration/test-module.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
@@ -22,21 +21,21 @@ const DAY = '2026-11-16'
 describe('ReserveCourtUseCase', () => {
   // Only empties the tables before each test: the use case uses the module's pool.
   useTestDatabase()
-  let moduleRef: TestingModule
   let useCase: ReserveCourtUseCase
   let courtRepository: CourtRepository
   let paymentRepository: PaymentRepository
 
   const paymentGateway = createMock<PaymentGateway>()
 
-  beforeAll(async () => {
-    moduleRef = await createTestModule(
-      [ReservationsModule],
-      [{ provide: PaymentGateway, useValue: paymentGateway }],
-    )
-    useCase = moduleRef.get(ReserveCourtUseCase)
-    courtRepository = moduleRef.get(CourtRepository)
-    paymentRepository = moduleRef.get(PaymentRepository)
+  const testModule = useTestModule(
+    [ReservationsModule],
+    [{ provide: PaymentGateway, useValue: paymentGateway }],
+  )
+
+  beforeAll(() => {
+    useCase = testModule.moduleRef.get(ReserveCourtUseCase)
+    courtRepository = testModule.moduleRef.get(CourtRepository)
+    paymentRepository = testModule.moduleRef.get(PaymentRepository)
   })
 
   beforeEach(() => {
@@ -44,14 +43,6 @@ describe('ReserveCourtUseCase', () => {
       checkoutId: getCheckoutId(),
       checkoutUrl: 'https://checkout.example.com/pay',
     }))
-  })
-
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
-  afterAll(async () => {
-    await moduleRef.close()
   })
 
   const saveCourt = async () => {

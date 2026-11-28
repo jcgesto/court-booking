@@ -17,7 +17,6 @@ export const reservationRelations = defineRelationsPart(
         optional: false,
       }),
       customer: r.one.customer({ optional: false }),
-      payment: r.one.payment({ optional: false }),
     },
     customer: {
       reservation: r.one.reservation({

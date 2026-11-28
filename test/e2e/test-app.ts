@@ -11,7 +11,7 @@ import type { ProviderOverride } from '../integration/test-module.js'
  * The app is read through the returned object once the tests run.
  *
  * `overrides` replaces providers for the boundaries the project does not
- * control, such as Stripe (see `createTestModule`).
+ * control, such as Stripe (see `useTestModule`).
  */
 export const useTestApp = (
   overrides: ProviderOverride[] = [],

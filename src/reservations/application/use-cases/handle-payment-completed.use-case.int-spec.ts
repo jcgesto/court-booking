@@ -1,6 +1,5 @@
-import type { TestingModule } from '@nestjs/testing'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
-import { createTestModule } from '../../../../test/integration/test-module.js'
+import { useTestModule } from '../../../../test/integration/test-module.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
@@ -22,20 +21,16 @@ import { HandlePaymentCompletedUseCase } from './handle-payment-completed.use-ca
 
 describe('HandlePaymentCompletedUseCase', () => {
   const db = useTestDatabase()
-  let moduleRef: TestingModule
   let useCase: HandlePaymentCompletedUseCase
   let courtRepository: CourtRepository
   let paymentRepository: PaymentRepository
 
-  beforeAll(async () => {
-    moduleRef = await createTestModule([ReservationsModule])
-    useCase = moduleRef.get(HandlePaymentCompletedUseCase)
-    courtRepository = moduleRef.get(CourtRepository)
-    paymentRepository = moduleRef.get(PaymentRepository)
-  })
+  const testModule = useTestModule([ReservationsModule])
 
-  afterAll(async () => {
-    await moduleRef.close()
+  beforeAll(() => {
+    useCase = testModule.moduleRef.get(HandlePaymentCompletedUseCase)
+    courtRepository = testModule.moduleRef.get(CourtRepository)
+    paymentRepository = testModule.moduleRef.get(PaymentRepository)
   })
 
   const saveReservation = async (
@@ -61,10 +56,7 @@ describe('HandlePaymentCompletedUseCase', () => {
   // The repository only loads active and pending reservations, so the
   // result is read from the tables.
   const findReservation = (uuid: ReservationUuid) =>
-    db.query.reservation.findFirst({
-      where: { uuid },
-      with: { payment: true },
-    })
+    db.query.reservation.findFirst({ where: { uuid } })
 
   it('should activate a pending reservation and complete its payment with the gateway payment id', async () => {
     const reservationUuid = await saveReservationWithPayment()
@@ -74,8 +66,10 @@ describe('HandlePaymentCompletedUseCase', () => {
 
     expect(await findReservation(reservationUuid)).toMatchObject({
       status: ReservationStatus.ACTIVE,
-      payment: { status: PaymentStatus.COMPLETED, gatewayPaymentId },
     })
+    expect(
+      await paymentRepository.findByReservationUuid(reservationUuid),
+    ).toMatchObject({ status: PaymentStatus.COMPLETED, gatewayPaymentId })
   })
 
   it('should leave an active reservation and its completed payment unchanged', async () => {
@@ -89,8 +83,10 @@ describe('HandlePaymentCompletedUseCase', () => {
 
     expect(await findReservation(reservationUuid)).toMatchObject({
       status: ReservationStatus.ACTIVE,
-      payment: { status: PaymentStatus.COMPLETED, gatewayPaymentId },
     })
+    expect(
+      await paymentRepository.findByReservationUuid(reservationUuid),
+    ).toMatchObject({ status: PaymentStatus.COMPLETED, gatewayPaymentId })
   })
 
   it('should throw ReservationNotFoundError and leave an expired reservation unchanged', async () => {
@@ -105,8 +101,10 @@ describe('HandlePaymentCompletedUseCase', () => {
 
     expect(await findReservation(reservationUuid)).toMatchObject({
       status: ReservationStatus.EXPIRED,
-      payment: { status: PaymentStatus.EXPIRED },
     })
+    expect(
+      await paymentRepository.findByReservationUuid(reservationUuid),
+    ).toMatchObject({ status: PaymentStatus.EXPIRED })
   })
 
   it('should throw ReservationWithoutPaymentError and leave a reservation without a payment unchanged', async () => {

@@ -10,31 +10,50 @@ export interface ProviderOverride {
 }
 
 /**
- * Compiles the given modules with the application's real DatabaseModule, which
- * connects to the test database (vitest.config.int.ts points POSTGRES_DB at
- * it). For use case tests, which cannot import the adapters to build the use
- * case by hand. No HTTP server is started. Close the module after the tests.
+ * Call at the top of a use case test file. It compiles the given modules with
+ * the application's real DatabaseModule, which connects to the test database
+ * (vitest.config.int.ts points POSTGRES_DB at it), before the file's tests and
+ * closes them at the end. For use case tests, which cannot import the adapters
+ * to build the use case by hand. No HTTP server is started. The module is read
+ * through the returned object once the tests run.
  *
  * `overrides` replaces providers for the boundaries the project does not
  * control, such as Stripe. They are applied with `overrideProvider`, because a
  * provider added to the root module would not reach the modules that declare
  * their own.
  */
-export const createTestModule = (
+export const useTestModule = (
   imports: NonNullable<ModuleMetadata['imports']>,
   overrides: ProviderOverride[] = [],
-): Promise<TestingModule> => {
-  const builder = Test.createTestingModule({
-    imports: [
-      ConfigModule.forRoot({ isGlobal: true }),
-      DatabaseModule,
-      ...imports,
-    ],
+): { readonly moduleRef: TestingModule } => {
+  let moduleRef: TestingModule | undefined
+
+  beforeAll(async () => {
+    const builder = Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({ isGlobal: true }),
+        DatabaseModule,
+        ...imports,
+      ],
+    })
+
+    for (const { provide, useValue } of overrides) {
+      builder.overrideProvider(provide).useValue(useValue)
+    }
+
+    moduleRef = await builder.compile()
   })
 
-  for (const { provide, useValue } of overrides) {
-    builder.overrideProvider(provide).useValue(useValue)
-  }
+  afterAll(async () => {
+    await moduleRef?.close()
+  })
 
-  return builder.compile()
+  return {
+    get moduleRef() {
+      if (!moduleRef) {
+        throw new Error('The test module is only available inside the tests.')
+      }
+      return moduleRef
+    },
+  }
 }

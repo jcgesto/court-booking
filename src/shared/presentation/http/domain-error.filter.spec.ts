@@ -66,10 +66,6 @@ describe('DomainErrorFilter', () => {
     await app.close()
   })
 
-  afterEach(() => {
-    vi.restoreAllMocks()
-  })
-
   it('should answer a mapped error with its status, message and code', async () => {
     const response = await request(app.getHttpServer())
       .get('/mapped')

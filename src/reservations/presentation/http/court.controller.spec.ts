@@ -1,41 +1,19 @@
 import { faker } from '@faker-js/faker'
-import { createMock, type DeepMocked } from '@golevelup/ts-vitest'
-import type { INestApplication } from '@nestjs/common'
-import { Test } from '@nestjs/testing'
+import type { DeepMocked } from '@golevelup/ts-vitest'
 import request from 'supertest'
-import type { App } from 'supertest/types.js'
+import { useTestController } from '../../../../test/controller/test-controller.js'
 import { CourtController } from './court.controller.js'
-import { configureApp } from '../../../app.setup.js'
 import { ReserveCourtUseCase } from '../../application/use-cases/reserve-court.use-case.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
 
 describe('CourtController', () => {
-  let app: INestApplication<App>
+  const testController = useTestController(CourtController)
   let reserveCourtUseCase: DeepMocked<ReserveCourtUseCase>
 
-  beforeAll(async () => {
-    // useMocker replaces every dependency of the controller with a mock.
-    const moduleRef = await Test.createTestingModule({
-      controllers: [CourtController],
-    })
-      .useMocker(() => createMock())
-      .compile()
-
-    reserveCourtUseCase = moduleRef.get(ReserveCourtUseCase)
-
-    app = moduleRef.createNestApplication()
-    configureApp(app)
-    await app.init()
-  })
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-  })
-
-  afterAll(async () => {
-    await app.close()
+  beforeAll(() => {
+    reserveCourtUseCase = testController.moduleRef.get(ReserveCourtUseCase)
   })
 
   describe('POST /court/:courtUuid/reservation', () => {
@@ -46,7 +24,7 @@ describe('CourtController', () => {
       const checkoutUrl = faker.internet.url()
       reserveCourtUseCase.execute.mockResolvedValue(checkoutUrl)
 
-      const response = await request(app.getHttpServer())
+      const response = await request(testController.app.getHttpServer())
         .post(`/court/${courtUuid}/reservation`)
         .send(body)
         .expect(201)
@@ -61,7 +39,7 @@ describe('CourtController', () => {
     it('should reject an invalid body', async () => {
       const body = { ...getReserveCourtBody(), startTime: undefined }
 
-      await request(app.getHttpServer())
+      await request(testController.app.getHttpServer())
         .post(`/court/${courtUuid}/reservation`)
         .send(body)
         .expect(400)
@@ -72,7 +50,7 @@ describe('CourtController', () => {
     it('should reject an invalid court uuid in the URL', async () => {
       const body = getReserveCourtBody()
 
-      await request(app.getHttpServer())
+      await request(testController.app.getHttpServer())
         .post('/court/not-a-uuid/reservation')
         .send(body)
         .expect(400)

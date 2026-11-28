@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { sharedTestOptions } from './test/shared-test-options.js'
 import { readRequiredProcessVariable } from './src/database/database.config.js'
 import {
   loadTestEnvironment,
@@ -10,6 +11,7 @@ loadTestEnvironment()
 export default defineConfig({
   resolve: { tsconfigPaths: true },
   test: {
+    ...sharedTestOptions,
     globals: true,
     root: './',
     include: ['src/**/*.e2e-spec.ts'],

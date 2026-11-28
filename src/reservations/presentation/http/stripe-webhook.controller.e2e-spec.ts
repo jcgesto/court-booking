@@ -3,8 +3,10 @@ import { useTestApp } from '../../../../test/e2e/test-app.js'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
+import { buildPayment } from '../../testing/builders/payment.builder.js'
 import { getGatewayPaymentId } from '../../testing/payment.fixtures.js'
 import {
   getPaidCheckoutSessionEventPayload,
@@ -21,6 +23,10 @@ describe('StripeWebhookController (e2e)', () => {
       const court = buildCourt().withReservation().build()
       const [reservation] = court.activeAndPendingReservations
       await testApp.app.get(CourtRepository).save(court)
+      const paymentRepository = testApp.app.get(PaymentRepository)
+      await paymentRepository.save(
+        buildPayment({ reservationUuid: reservation.uuid }).build(),
+      )
       const gatewayPaymentId = getGatewayPaymentId()
       const payload = getPaidCheckoutSessionEventPayload(
         reservation.uuid,
@@ -36,12 +42,11 @@ describe('StripeWebhookController (e2e)', () => {
 
       const saved = await db.query.reservation.findFirst({
         where: { uuid: reservation.uuid },
-        with: { payment: true },
       })
-      expect(saved).toMatchObject({
-        status: ReservationStatus.ACTIVE,
-        payment: { status: PaymentStatus.COMPLETED, gatewayPaymentId },
-      })
+      expect(saved).toMatchObject({ status: ReservationStatus.ACTIVE })
+      expect(
+        await paymentRepository.findByReservationUuid(reservation.uuid),
+      ).toMatchObject({ status: PaymentStatus.COMPLETED, gatewayPaymentId })
     })
   })
 })
