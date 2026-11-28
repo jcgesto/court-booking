@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common'
 import { customerMapper } from './customer.mapper.js'
 import { reservation } from './reservation.table.js'
 import { sql } from 'drizzle-orm'
-import { paymentMapper } from './payment.mapper.js'
 import { reservationMapper } from './reservations.mapper.js'
 import { courtMapper } from './court.mapper.js'
 import { court } from './court.table.js'
@@ -11,7 +10,6 @@ import { CourtRepository } from '../../domain/court/court.repository.js'
 import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
 import { Court } from '../../domain/court/court.entity.js'
 import { customer } from './customer.table.js'
-import { payment } from './payment.table.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 
 /** Adapter that implements CourtRepository with Drizzle and PostgreSQL. */
@@ -26,7 +24,6 @@ export class DrizzleCourtRepository implements CourtRepository {
         reservations: {
           with: {
             customer: true,
-            payment: true,
           },
         },
       },
@@ -46,7 +43,6 @@ export class DrizzleCourtRepository implements CourtRepository {
         reservations: {
           with: {
             customer: true,
-            payment: true,
           },
         },
       },
@@ -70,9 +66,6 @@ export class DrizzleCourtRepository implements CourtRepository {
     )
     const customerRows = entity.activeAndPendingReservations.map((r) =>
       customerMapper.toPersistence(r.customer, r.uuid),
-    )
-    const paymentRows = entity.activeAndPendingReservations.map((r) =>
-      paymentMapper.toPersistence(r.payment),
     )
 
     // Joins the use case's transaction, or opens its own outside one.
@@ -105,22 +98,6 @@ export class DrizzleCourtRepository implements CourtRepository {
       // After reservations: customer.reservation_uuid references reservation.
       if (customerRows.length > 0) {
         await tx.insert(customer).values(customerRows).onConflictDoNothing()
-      }
-
-      // After reservations: payment.reservation_uuid references reservation.
-      if (paymentRows.length > 0) {
-        await tx
-          .insert(payment)
-          .values(paymentRows)
-          .onConflictDoUpdate({
-            target: payment.uuid,
-            set: {
-              status: sql.raw('excluded."status"'),
-              checkoutId: sql.raw('excluded."checkout_id"'),
-              gatewayPaymentId: sql.raw('excluded."gateway_payment_id"'),
-              gatewayRefundId: sql.raw('excluded."gateway_refund_id"'),
-            },
-          })
       }
     })
   }
