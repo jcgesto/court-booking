@@ -10,7 +10,6 @@ import type { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { CancellationDeadlinePassedError } from '../../domain/reservation/cancellation-deadline-passed.error.js'
-import { CANCELLATION_DEADLINE_IN_HOURS } from '../../domain/reservation/reservation.entity.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationStatusNotValidForCancellationError } from '../../domain/reservation/reservation-status-not-valid-for-cancellation.error.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
@@ -32,9 +31,10 @@ import {
 } from '../ports/payment.gateway.js'
 import { CancelReservationUseCase } from './cancel-reservation.use-case.js'
 
+const DEADLINE_IN_HOURS = 24
 // The club's local time when the cancellation is requested.
 const REQUESTED_AT = Temporal.PlainDateTime.from('2027-03-15T10:00')
-// More than CANCELLATION_DEADLINE_IN_HOURS after REQUESTED_AT.
+// More than DEADLINE_IN_HOURS after REQUESTED_AT.
 const DAY_BEFORE_THE_DEADLINE = '2027-03-20'
 
 describe('CancelReservationUseCase', () => {
@@ -169,7 +169,7 @@ describe('CancelReservationUseCase', () => {
       new CancellationDeadlinePassedError(
         REQUESTED_AT,
         Temporal.PlainDateTime.from('2027-03-15T09:00'),
-        CANCELLATION_DEADLINE_IN_HOURS,
+        DEADLINE_IN_HOURS,
       ),
     )
 

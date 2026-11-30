@@ -174,23 +174,30 @@ export class Court {
   /**
    * Checks whether a reservation of the court can be canceled at the instant of calling or not.
    * @param requestedAt the club's local time when the cancellation was requested.
+   * @param deadlineInHours how many hours before the reservation starts it can still be canceled, a whole number, zero or more.
    */
   ensureReservationCanBeCanceled(
     reservationUuid: ReservationUuid,
     requestedAt: Temporal.PlainDateTime,
+    deadlineInHours: number,
   ): void {
-    this.findReservation(reservationUuid).ensureCanBeCanceled(requestedAt)
+    this.findReservation(reservationUuid).ensureCanBeCanceled(
+      requestedAt,
+      deadlineInHours,
+    )
   }
 
   /**
    * Cancels a reservation of the court.
    * @param requestedAt the club's local time when the cancellation was requested.
+   * @param deadlineInHours how many hours before the reservation starts it can still be canceled, a whole number, zero or more.
    */
   cancelReservation(
     reservationUuid: ReservationUuid,
     requestedAt: Temporal.PlainDateTime,
+    deadlineInHours: number,
   ): void {
-    this.findReservation(reservationUuid).cancel(requestedAt)
+    this.findReservation(reservationUuid).cancel(requestedAt, deadlineInHours)
   }
 
   private findReservation(reservationUuid: ReservationUuid): Reservation {
@@ -203,5 +210,12 @@ export class Court {
     }
 
     return reservation
+  }
+
+  /**
+   * Cancels a reservation of the court whose payment has already been refunded. It must be active, but the cancellation deadline does not apply.
+   */
+  cancelReservationAfterRefund(reservationUuid: ReservationUuid): void {
+    this.findReservation(reservationUuid).cancelAfterRefund()
   }
 }

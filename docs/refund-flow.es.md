@@ -45,7 +45,7 @@ En todos los eventos el Refund va en `data.object`. En los eventos `*.updated`, 
 
 ### Payloads de ejemplo
 
-Recortados y con ids inventados. `metadata.bookingId` es lo que mandaríamos nosotros; Stripe no lo añade (ver "Decisiones pendientes").
+Recortados y con ids inventados. `metadata.bookingId` es lo que manda `createRefund`; Stripe no lo añade, así que un reembolso hecho en el Dashboard llega sin él.
 
 Respuesta de `refunds.create` (`pending` es igual con `"status": "pending"`):
 
@@ -142,7 +142,7 @@ Diseñado, todavía no implementado. Una cancelación toca dos sistemas, nuestra
 ### Reglas
 
 - **Solo se puede cancelar una reserva `ACTIVE`.** Un job marcará una reserva como `COMPLETED` cuando empiece (todavía no existe en el código); a partir de ahí ya no se puede cancelar.
-- **Un plazo:** una reserva no se puede cancelar a menos de 24 horas de su inicio (`CANCELLATION_DEADLINE_IN_HOURS`). El plazo se comprueba contra el momento en que se pide la cancelación (`requestedAt`), no contra el momento en que se aplica, así que comprobarlo dos veces siempre da el mismo resultado.
+- **Un plazo:** una reserva no se puede cancelar a menos de 24 horas de su inicio. Las horas no son una constante del dominio: el caso de uso de cancelar las pasa (`DEADLINE_IN_HOURS`) a `cancel` y a `ensureCanBeCanceled` como `deadlineInHours`, y con varios clubs vendrán de la configuración de cada club. El plazo se comprueba contra el momento en que se pide la cancelación (`requestedAt`), no contra el momento en que se aplica, así que comprobarlo dos veces siempre da el mismo resultado.
 - **Un pago en el que no se cobró nada** (sin `gatewayPaymentId`) no debe llamar a Stripe. De momento su reserva no se puede cancelar (ver "Decisiones").
 
 ### Pasos
@@ -185,7 +185,8 @@ CancelReservationUseCase.execute(reservationUuid)
 - **Entre ① y ③** la reserva solo puede cambiar por otra cancelación (misma idempotency key, así que Stripe devuelve el mismo reembolso; el court solo carga sus reservas activas y pendientes, así que la segunda cancelación no encuentra la reserva en el paso ③ y termina en `ReservationNotFoundError`, sin cambiar nada) o por el job de `COMPLETED`, que no puede actuar ahí: el plazo es mucho mayor que la llamada a Stripe.
 - **A Stripe se le llama sin ningún lock tomado,** como exige "Concurrency" en `docs/architecture.md`: el lock dura lo que una transacción.
 - **El caso de uso traduce el resultado del reembolso** a operaciones de dominio. El dominio no recibe los tipos del port (`RefundCreationStatus`), lo que prohíbe la regla de dependencias.
-- **El desajuste que queda:** Stripe reembolsa y el paso ③ no consigue guardar. Se corrige si el cliente reintenta, o con el webhook de reembolso (`refund.created` lleva nuestro `bookingId`), que entonces debe cancelar una reserva que sigue `ACTIVE` sin aplicar el plazo, porque el dinero ya está devuelto.
+- **El desajuste que queda:** Stripe reembolsa y el paso ③ no consigue guardar. Se corrige si el cliente reintenta, o con el webhook de reembolso (`refund.created`, que encuentra el pago por su `payment_intent`), que entonces debe cancelar una reserva que sigue `ACTIVE` sin aplicar el plazo, porque el dinero ya está devuelto.
+- **El webhook y la cancelación pueden aplicar el mismo reembolso.** Stripe manda `refund.created` en cuanto acepta el reembolso, así que puede llegar al lock antes que el paso ③. El que llega primero cancela la reserva y registra el reembolso; el otro encuentra el pago con un `gatewayRefundId` y termina sin cambiar nada ni fallar.
 
 ### Estados del pago
 
@@ -205,6 +206,8 @@ CancelReservationUseCase.execute(reservationUuid)
 - **Un plazo de cancelación** de 24 horas antes del inicio de la reserva, comprobado contra `requestedAt`. `requestedAt` es la hora local del club (`Temporal.PlainDateTime`), como el inicio de la reserva: el caso de uso convierte el instante actual con la zona horaria del club, así que el dominio no sabe nada de zonas horarias. Las 24 horas son de reloj, así que en torno a un cambio de hora el margen real es de 23 o 25 horas.
 - **De momento no se puede cancelar una reserva en la que no se cobró nada** (`NothingChargedToRefundError`), hasta que se decida el estado de su pago.
 - **El id del reembolso se guarda con el pago** como `gatewayRefundId`, al pedir el reembolso.
+- **Un evento de reembolso encuentra su pago por el `payment_intent`** (`gatewayPaymentId`), y la reserva a través del `reservationUuid` del pago. No se usa el `bookingId` de la `metadata`: los reembolsos hechos en el Dashboard no lo llevan. Un reembolso cuyo `payment_intent` no corresponde a ningún pago nuestro no se procesa (`PaymentNotFoundError`): el webhook lo registra en el log y responde 200.
+- **`refund.created` se procesa,** para corregir un paso ③ fallido y para registrar los reembolsos hechos en el Dashboard. Si el pago todavía no tiene `gatewayRefundId`, la reserva se cancela sin plazo (`cancelAfterRefund`) y el reembolso se registra con su estado inicial; si no, no cambia nada. Un estado que no sea `pending` ni `succeeded` se registra en el log y se ignora.
 
 ## Decisiones pendientes
 
@@ -212,8 +215,7 @@ CancelReservationUseCase.execute(reservationUuid)
 - **Quién pide el reembolso:** el cliente con el token secreto de la reserva (ver `docs/privacy.md`; todavía no existe en el código), un administrador, o los dos.
 - **El estado del pago** al cancelar una reserva en la que no se cobró nada. Hasta entonces, cancelarla se rechaza.
 - **Cómo se tratan los errores definitivos de Stripe en el paso ②,** por ejemplo `charge_already_refunded` (¿darlo por reembolsado?) o `refund_disputed_payment`.
-- **Cómo encuentra su reserva un evento de reembolso:** con `bookingId` en la `metadata` del reembolso (el único valor permitido en la `metadata` de Stripe, ver `docs/privacy.md`), o con el `payment_intent`.
-- **Qué eventos se procesan:** `refund.created` (para corregir un paso ③ fallido), `refund.updated` y `refund.failed`, decidiendo por el `status` del Refund; y qué hacer con los reembolsos hechos a mano en el Dashboard, que no llevan `bookingId`.
+- **Qué otros eventos se procesan:** `refund.updated` y `refund.failed`, decidiendo por el `status` del Refund.
 - **Si se registran los cambios de estado del pago,** para reconstruir qué pasó y en qué orden cuando un reembolso sale mal: con los webhooks de reembolso, los estados llegan tarde, desordenados o repetidos, y `REFUND_FAILED` puede llegar después de `REFUND_CONFIRMED`. Una columna por estado solo guarda la última vez que se entró en cada uno, así que la opción es una tabla en la que solo se añaden filas, guardada en la misma transacción que el pago: pago, estado anterior y nuevo, cuándo, y qué lo provocó (el caso de uso, o el webhook con su `event.id` y `event.type`). El `event.id` serviría además para no procesar dos veces el mismo webhook. Por decidir: qué hora se guarda de un evento, la nuestra o el `created` de Stripe, y si la reserva registra los suyos de la misma forma. Mientras no existan los webhooks, bastan el historial de Stripe (su API de eventos guarda 30 días) y nuestros logs, con los ids. Se decide junto con los eventos que se procesan.
 - **Reembolsos cancelados** (`canceled`): tratarlos como un fallo, o ignorarlos si nadie del club cancela reembolsos desde el Dashboard.
 - **Emails** al cliente cuando se pide el reembolso, sale bien o falla (también pendiente en `docs/reservation-flow.md`).

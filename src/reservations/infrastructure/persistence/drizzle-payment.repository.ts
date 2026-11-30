@@ -29,6 +29,16 @@ export class DrizzlePaymentRepository implements PaymentRepository {
     return row ? paymentMapper.toDomain(row) : null
   }
 
+  async findByGatewayPaymentId(
+    gatewayPaymentId: string,
+  ): Promise<Payment | null> {
+    const row = await this.transactions.executor.query.payment.findFirst({
+      where: { gatewayPaymentId },
+    })
+
+    return row ? paymentMapper.toDomain(row) : null
+  }
+
   async save(entity: Payment): Promise<void> {
     await this.transactions.executor
       .insert(payment)

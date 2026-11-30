@@ -13,6 +13,8 @@ import { ReservationNotFoundError } from '../../domain/court/reservation-not-fou
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 
+const DEADLINE_IN_HOURS = 24
+
 @Injectable()
 export class CancelReservationUseCase {
   constructor(
@@ -40,7 +42,11 @@ export class CancelReservationUseCase {
 
     const requestedAt = this.getLocalNow()
 
-    court.ensureReservationCanBeCanceled(reservationUuid, requestedAt)
+    court.ensureReservationCanBeCanceled(
+      reservationUuid,
+      requestedAt,
+      DEADLINE_IN_HOURS,
+    )
     const { paymentUuid, gatewayPaymentId } =
       payment.ensureRefundCanBeRequested()
 
@@ -66,9 +72,14 @@ export class CancelReservationUseCase {
         throw new ReservationWithoutPaymentError()
       }
 
+      // The refund.created webhook may have applied this refund while the gateway was being called.
+      if (payment.gatewayRefundId) {
+        return
+      }
+
       const { refundId, status } = refundRequestResult
 
-      court.cancelReservation(reservationUuid, requestedAt)
+      court.cancelReservation(reservationUuid, requestedAt, DEADLINE_IN_HOURS)
       payment.requestRefund(refundId)
 
       if (status === RefundCreationStatus.SUCCESS) {

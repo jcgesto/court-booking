@@ -1,0 +1,1 @@
+ALTER TABLE "reservations"."payment" ADD CONSTRAINT "payment_gateway_payment_id_key" UNIQUE("gateway_payment_id");

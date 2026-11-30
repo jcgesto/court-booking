@@ -72,6 +72,11 @@ Each environment (local, staging, CI) has its own key, so that one can be revoke
 - `stripe listen` receives the sandbox events. With `--forward-to localhost:3000/<webhook path>` it forwards them to the backend.
 - `--live` is never used.
 
+### Webhook events
+
+- The webhook processes `checkout.session.completed` and `refund.created`. Any other event is acknowledged and ignored.
+- `stripe listen` forwards every event, so nothing has to be configured locally. The webhook endpoint created in the Dashboard for any other environment must be subscribed to these events, and to `refund.updated` and `refund.failed` once they are processed.
+
 ### Test results
 
 - A €15.00 session with the VAT rate gives `amount_total: 1500` and `amount_tax: 260` (net €12.40 + VAT €2.60). The payment page shows VAT as included.

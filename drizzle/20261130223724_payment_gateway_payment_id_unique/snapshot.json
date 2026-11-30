@@ -1,0 +1,47 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "718d5c70-f012-4375-82cc-2144f05fbee3",
+  "prevIds": [
+    "bf8e8cb1-6c55-4e00-93e8-303b5c0792d0"
+  ],
+  "footprints": [
+    {
+      "statementType": "add_unique",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "payment"
+      ],
+      "writes": [
+        "s|uq|reservations.payment.payment_gateway_payment_id_key",
+        "n|uq|reservations.payment.payment_gateway_payment_id_key",
+        "e|uq|reservations.payment.payment_gateway_payment_id_key",
+        "n|con|reservations.payment.payment_gateway_payment_id_key",
+        "n|rel|reservations.payment_gateway_payment_id_key"
+      ],
+      "reads": [
+        "n|tbl|reservations.payment",
+        "n|sch|reservations",
+        "n|col|reservations.payment.gateway_payment_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "payment_gateway_payment_id_key",
+        "nameExplicit": false,
+        "columns": [
+          "gateway_payment_id"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

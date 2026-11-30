@@ -15,7 +15,6 @@ import { getReservationRange } from '../../testing/reservation-range.fixtures.js
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
-import { CANCELLATION_DEADLINE_IN_HOURS } from '../reservation/reservation.entity.js'
 import { CancellationDeadlinePassedError } from '../reservation/cancellation-deadline-passed.error.js'
 
 // Fixed dates so the weekday is known.
@@ -376,8 +375,9 @@ describe('Court', () => {
   })
 
   describe('when canceling a reservation', () => {
+    const DEADLINE_IN_HOURS = 24
     const start = Temporal.PlainDateTime.from('2026-12-10T10:00')
-    const deadline = start.subtract({ hours: CANCELLATION_DEADLINE_IN_HOURS })
+    const deadline = start.subtract({ hours: DEADLINE_IN_HOURS })
     const afterDeadline = deadline.add({ minutes: 1 })
 
     const buildCourtWithActiveReservation = () =>
@@ -395,7 +395,11 @@ describe('Court', () => {
         const [reservation] = court.activeAndPendingReservations
 
         expect(() =>
-          court.ensureReservationCanBeCanceled(reservation.uuid, deadline),
+          court.ensureReservationCanBeCanceled(
+            reservation.uuid,
+            deadline,
+            DEADLINE_IN_HOURS,
+          ),
         ).not.toThrow()
         expect(reservation.status).toBe(ReservationStatus.ACTIVE)
       })
@@ -405,12 +409,16 @@ describe('Court', () => {
         const [reservation] = court.activeAndPendingReservations
 
         expect(() =>
-          court.ensureReservationCanBeCanceled(reservation.uuid, afterDeadline),
+          court.ensureReservationCanBeCanceled(
+            reservation.uuid,
+            afterDeadline,
+            DEADLINE_IN_HOURS,
+          ),
         ).toThrow(
           new CancellationDeadlinePassedError(
             afterDeadline,
             deadline,
-            CANCELLATION_DEADLINE_IN_HOURS,
+            DEADLINE_IN_HOURS,
           ),
         )
       })
@@ -422,6 +430,7 @@ describe('Court', () => {
           court.ensureReservationCanBeCanceled(
             newUuid<ReservationUuid>(),
             deadline,
+            DEADLINE_IN_HOURS,
           ),
         ).toThrow(new ReservationNotFoundError())
       })
@@ -431,7 +440,7 @@ describe('Court', () => {
       const court = buildCourtWithActiveReservation()
       const [reservation] = court.activeAndPendingReservations
 
-      court.cancelReservation(reservation.uuid, deadline)
+      court.cancelReservation(reservation.uuid, deadline, DEADLINE_IN_HOURS)
 
       expect(reservation.status).toBe(ReservationStatus.CANCELED)
     })
@@ -440,8 +449,31 @@ describe('Court', () => {
       const court = buildCourtWithActiveReservation()
 
       expect(() =>
-        court.cancelReservation(newUuid<ReservationUuid>(), deadline),
+        court.cancelReservation(
+          newUuid<ReservationUuid>(),
+          deadline,
+          DEADLINE_IN_HOURS,
+        ),
       ).toThrow(new ReservationNotFoundError())
+    })
+
+    describe('when its payment has already been refunded', () => {
+      it('should cancel the reservation', () => {
+        const court = buildCourtWithActiveReservation()
+        const [reservation] = court.activeAndPendingReservations
+
+        court.cancelReservationAfterRefund(reservation.uuid)
+
+        expect(reservation.status).toBe(ReservationStatus.CANCELED)
+      })
+
+      it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
+        const court = buildCourtWithActiveReservation()
+
+        expect(() =>
+          court.cancelReservationAfterRefund(newUuid<ReservationUuid>()),
+        ).toThrow(new ReservationNotFoundError())
+      })
     })
   })
 })

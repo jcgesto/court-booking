@@ -72,6 +72,11 @@ Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una 
 - `stripe listen` recibe los eventos del sandbox. Con `--forward-to localhost:3000/<ruta del webhook>` los reenvía al backend.
 - Nunca se usa `--live`.
 
+### Eventos del webhook
+
+- El webhook procesa `checkout.session.completed` y `refund.created`. Cualquier otro evento se acepta y se ignora.
+- `stripe listen` reenvía todos los eventos, así que en local no hay que configurar nada. El endpoint del webhook que se cree en el Dashboard para cualquier otro entorno debe estar suscrito a estos eventos, y a `refund.updated` y `refund.failed` cuando se procesen.
+
 ### Resultados de la prueba
 
 - Una sesión de 15,00 € con el tipo de IVA da `amount_total: 1500` y `amount_tax: 260` (base 12,40 € + IVA 2,60 €). La página de pago muestra el IVA incluido.

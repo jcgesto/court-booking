@@ -6,5 +6,8 @@ import type { Payment } from './payment.entity.js'
 export abstract class PaymentRepository {
   abstract findByUuid(uuid: PaymentUuid): Promise<Payment | null>
   abstract findByReservationUuid(uuid: ReservationUuid): Promise<Payment | null>
+  abstract findByGatewayPaymentId(
+    gatewayPaymentId: string,
+  ): Promise<Payment | null>
   abstract save(payment: Payment): Promise<void>
 }

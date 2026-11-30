@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common'
 import type { HttpStatusByError } from '../../../shared/presentation/http/domain-error.filter.js'
 import { CourtNameAlreadyTakenError } from '../../application/errors/court-name-already-taken.error.js'
 import { CourtNotFoundError } from '../../application/errors/court-not-found.error.js'
+import { PaymentNotFoundError } from '../../application/errors/payment-not-found.error.js'
 import { ReservationWithoutPaymentError } from '../../application/errors/reservation-without-payment.error.js'
 import { InvalidWebhookSignatureError } from '../../application/errors/invalid-webhook-signature.error.js'
 import { InvalidOperatingIntervalError } from '../../domain/court/invalid-operating-interval.error.js'
@@ -36,6 +37,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
   // Not found
   [CourtNotFoundError, HttpStatus.NOT_FOUND],
   [ReservationNotFoundError, HttpStatus.NOT_FOUND],
+  [PaymentNotFoundError, HttpStatus.NOT_FOUND],
 
   // Conflicts with the current state or a business rule
   [CourtNameAlreadyTakenError, HttpStatus.CONFLICT],

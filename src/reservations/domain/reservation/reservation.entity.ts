@@ -9,10 +9,9 @@ import { ReservationDate } from '../shared/reservation-date.value-object.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationUuid } from './reservation-uuid.type.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
+import { InvalidDeadlineInHoursError } from './invalid-deadline-in-hours.error.js'
 
 export const EXPIRATION_TIME_IN_MINUTES = 10
-
-export const CANCELLATION_DEADLINE_IN_HOURS = 24
 
 export class Reservation {
   private constructor(
@@ -106,16 +105,24 @@ export class Reservation {
   }
 
   /**
-   * Checks whether a reserve can be canceled at the instant of calling or not.
+   * Checks whether a reservation can be canceled at the instant of calling or not. The status of the reservation is checked, as well as if the deadline to cancel a reservation has passed.
    * @param requestedAt the club's local time when the cancellation was requested.
+   * @param deadlineInHours how many hours before the reservation starts it can still be canceled, a whole number, zero or more.
    */
-  ensureCanBeCanceled(requestedAt: Temporal.PlainDateTime): void {
+  ensureCanBeCanceled(
+    requestedAt: Temporal.PlainDateTime,
+    deadlineInHours: number,
+  ): void {
+    if (!Number.isInteger(deadlineInHours) || deadlineInHours < 0) {
+      throw new InvalidDeadlineInHoursError(deadlineInHours)
+    }
+
     if (this._status !== ReservationStatus.ACTIVE) {
       throw new ReservationStatusNotValidForCancellationError(this._status)
     }
 
     const deadline = this.startTime.value.subtract({
-      hours: CANCELLATION_DEADLINE_IN_HOURS,
+      hours: deadlineInHours,
     })
     const hasDeadlinePassed =
       Temporal.PlainDateTime.compare(requestedAt, deadline) > 0
@@ -124,7 +131,7 @@ export class Reservation {
       throw new CancellationDeadlinePassedError(
         requestedAt,
         deadline,
-        CANCELLATION_DEADLINE_IN_HOURS,
+        deadlineInHours,
       )
     }
   }
@@ -132,13 +139,29 @@ export class Reservation {
   /**
    * Cancels a reservation.
    * @param requestedAt the club's local time when the cancellation was requested.
+   * @param deadlineInHours how many hours before the reservation starts it can still be canceled, a whole number, zero or more.
    */
-  cancel(requestedAt: Temporal.PlainDateTime): void {
+  cancel(requestedAt: Temporal.PlainDateTime, deadlineInHours: number): void {
     if (this._status === ReservationStatus.CANCELED) {
       return
     }
 
-    this.ensureCanBeCanceled(requestedAt)
+    this.ensureCanBeCanceled(requestedAt, deadlineInHours)
+
+    this._status = ReservationStatus.CANCELED
+  }
+
+  /**
+   * Cancels a reservation whose payment has already been refunded. It must be active, but the cancellation deadline does not apply.
+   */
+  cancelAfterRefund(): void {
+    if (this._status === ReservationStatus.CANCELED) {
+      return
+    }
+
+    if (this._status !== ReservationStatus.ACTIVE) {
+      throw new ReservationStatusNotValidForCancellationError(this._status)
+    }
 
     this._status = ReservationStatus.CANCELED
   }
