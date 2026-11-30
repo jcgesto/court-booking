@@ -63,9 +63,9 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 ### Save test data with payments in integration tests
 
-**Problem.** Since `Payment` became its own aggregate, saving a court no longer saves the payments of its reservations. Every reservation has a payment in production, and some queries count on it (`DrizzleExpiredReservationsQuery` reads `r.payment.checkoutId`), so an integration test that needs real reservations has to save the court and then one payment per reservation, in that order because of the foreign key. Two things go wrong:
+**Problem.** Since `Payment` became its own aggregate, saving a court no longer saves the payments of its reservations. Every reservation has a payment in production, and some queries count on it (`DrizzleExpiredReservationsQuery` starts from the payments, so it does not see a reservation without one), so an integration test that needs real reservations has to save the court and then one payment per reservation, in that order because of the foreign key. Two things go wrong:
 
-- **Duplicated code.** `drizzle-expired-reservations.query.int-spec.ts` does it with a local helper (`saveCourtWithPayments`), and the same loop is about to be repeated in the use case integration tests (payment webhook, expiration, cancellation, probably reserving).
+- **Duplicated code.** `drizzle-expired-reservations.query.int-spec.ts` does it with a local helper (`saveCourtWithPayments`), and the use case integration tests repeat it with their own (`saveReservationWithPayment` in the payment webhook and cancellation tests, `saveExpiredReservation` in the expiration test), as does the payment webhook e2e test, inline.
 - **A fragmented arrange.** The test data is no longer described in one place: the court and its reservations are built with the builder, the court is saved, and the payments are built and saved apart, in a loop over the reservations, so what each reservation's payment looks like is far from the reservation it belongs to.
 
 **Options.**
@@ -77,6 +77,32 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 **Decision.** Pending.
 
 **Done when** the chosen helper exists, the integration tests that need reservations with payments use it, and the `.seed.ts` suffix (if adopted) has its row in "File names" in `docs/architecture.md` (and its `.es.md` twin).
+
+### Store the payment gateway events we receive
+
+**Problem.** Stripe events carry much more than we model: the Refund's `failure_reason` and `failure_balance_transaction`, the reference number to trace a refund, and so on. Today only what decides the action is kept, and only as the payment's state. When something goes wrong (a refund that fails weeks later, events that arrive late, out of order or more than once), there is no record of what arrived, and Stripe's events API only keeps the last 30 days. With the refund webhooks, the same event can also be retried by Stripe and must not be applied twice.
+
+**Proposal.** A table with one row per event received, whatever its type, whether it was processed or not:
+
+- `event_id`, unique: it also stops the same event from being processed twice.
+- `type`, and Stripe's `created` next to our `received_at`, since the two do not always match.
+- `reservation_uuid` and `payment_uuid`, both optional: an event we cannot match (a refund made by hand in the Dashboard, a `bookingId` that is not valid) is recorded too, and is the one most worth looking at.
+- `payload`: the whole event as received, so nothing has to be parsed to keep it, and fields we do not model today can be read later.
+- `result`: what we did with it (applied, ignored, not found, failed).
+
+It is saved in the same transaction as the changes the event causes, so the record always matches the state.
+
+**What it changes in `docs/privacy.md`.** The payload of `checkout.session.completed` carries the customer's name, email, phone and sometimes address (`customer_details`). Storing it is allowed, but it goes against two decisions in that document, which would have to change: personal data living only in the customer entity ("Where personal data lives"), and only the fields in its table being kept ("Rules for the code", minimisation). For it to stay right:
+
+- **Erasure**: when a customer asks to be erased, the payloads of their events are anonymised or deleted too. They are found by `reservation_uuid`.
+- **Retention**: how long events are kept, to be decided together with the retention period for reservations (still pending in `docs/privacy.md`).
+- **Logs**: unchanged. The payload is stored, never logged.
+
+**Relation to `docs/refund-flow.md`.** It covers the part of the pending decision on recording the payment's state changes that comes from events, and the `event.id` to avoid processing an event twice. The changes made by our own use cases (the `REFUND_REQUESTED` of the cancellation) are not events and stay out.
+
+**Decision.** Pending. To be done with the refund webhooks, which is when deduplication is first needed.
+
+**Done when** the table and its migration exist, the webhook saves every event it receives with its result, a repeated event is not applied twice, and `docs/privacy.md` (and its `.es.md` twin) records the payloads as a place with personal data, with their erasure and retention.
 
 ## Low
 

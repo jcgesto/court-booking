@@ -63,9 +63,9 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 ### Guardar datos de prueba con sus pagos en los tests de integración
 
-**Problema.** Desde que `Payment` es un agregado propio, guardar un court ya no guarda los pagos de sus reservas. En producción toda reserva tiene su pago, y algunas consultas cuentan con ello (`DrizzleExpiredReservationsQuery` lee `r.payment.checkoutId`), así que un test de integración que necesita reservas reales tiene que guardar el court y después un pago por cada reserva, en ese orden por la clave foránea. Esto trae dos problemas:
+**Problema.** Desde que `Payment` es un agregado propio, guardar un court ya no guarda los pagos de sus reservas. En producción toda reserva tiene su pago, y algunas consultas cuentan con ello (`DrizzleExpiredReservationsQuery` parte de los pagos, así que no ve una reserva sin pago), así que un test de integración que necesita reservas reales tiene que guardar el court y después un pago por cada reserva, en ese orden por la clave foránea. Esto trae dos problemas:
 
-- **Código duplicado.** `drizzle-expired-reservations.query.int-spec.ts` lo hace con una función local (`saveCourtWithPayments`), y el mismo bucle está a punto de repetirse en los tests de integración de los casos de uso (webhook de pago, expiración, cancelación y, probablemente, reservar).
+- **Código duplicado.** `drizzle-expired-reservations.query.int-spec.ts` lo hace con una función local (`saveCourtWithPayments`), y los tests de integración de los casos de uso lo repiten con las suyas (`saveReservationWithPayment` en los del webhook de pago y la cancelación, `saveExpiredReservation` en el de la expiración), igual que el test e2e del webhook de pago, en línea.
 - **Un arrange fragmentado.** Los datos de prueba ya no se describen en un solo sitio: el court y sus reservas se construyen con el builder, el court se guarda, y los pagos se construyen y guardan aparte, en un bucle sobre las reservas, de modo que cómo es el pago de cada reserva queda lejos de la reserva a la que pertenece.
 
 **Opciones.**
@@ -77,6 +77,32 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 **Decisión.** Pendiente.
 
 **Hecho cuando** la función elegida existe, los tests de integración que necesitan reservas con pago la usan, y el sufijo `.seed.ts` (si se adopta) tiene su fila en "File names" de `docs/architecture.md` (y su gemelo `.es.md`).
+
+### Guardar los eventos que recibimos de la pasarela de pago
+
+**Problema.** Los eventos de Stripe traen mucho más de lo que modelamos: el `failure_reason` y el `failure_balance_transaction` del Refund, el número de referencia para rastrear un reembolso, etc. Hoy solo se guarda lo que decide la acción, y solo como el estado del pago. Cuando algo sale mal (un reembolso que falla semanas después, eventos que llegan tarde, desordenados o repetidos) no queda constancia de lo que llegó, y la API de eventos de Stripe solo guarda los últimos 30 días. Con los webhooks de reembolso, además, Stripe puede reintentar el mismo evento y no debe aplicarse dos veces.
+
+**Propuesta.** Una tabla con una fila por evento recibido, sea del tipo que sea y se procese o no:
+
+- `event_id`, único: sirve también para no procesar dos veces el mismo evento.
+- `type`, y el `created` de Stripe junto a nuestro `received_at`, porque no siempre coinciden.
+- `reservation_uuid` y `payment_uuid`, opcionales los dos: un evento que no encontramos (un reembolso hecho a mano en el Dashboard, un `bookingId` que no es válido) también queda registrado, y es el que más interesa revisar.
+- `payload`: el evento entero tal como llegó, para no tener que parsear nada al guardarlo y poder leer más adelante campos que hoy no modelamos.
+- `result`: qué hicimos con él (aplicado, ignorado, no encontrado, fallido).
+
+Se guarda en la misma transacción que los cambios que provoca el evento, así que el registro siempre cuadra con el estado.
+
+**Qué cambia en `docs/privacy.md`.** El payload de `checkout.session.completed` trae el nombre, el email, el teléfono y a veces la dirección del cliente (`customer_details`). Guardarlo está permitido, pero va contra dos decisiones de ese documento, que habría que cambiar: que los datos personales vivan solo en la entidad cliente ("Where personal data lives") y que solo se guarden los campos de su tabla ("Rules for the code", minimización). Para que siga bien:
+
+- **Borrado**: cuando un cliente pide que se borren sus datos, los payloads de sus eventos también se anonimizan o se borran. Se encuentran por `reservation_uuid`.
+- **Conservación**: cuánto tiempo se guardan los eventos, a decidir junto con el plazo de conservación de las reservas (todavía pendiente en `docs/privacy.md`).
+- **Logs**: sin cambios. El payload se guarda, nunca se registra en los logs.
+
+**Relación con `docs/refund-flow.md`.** Cubre la parte de la decisión pendiente sobre registrar los cambios de estado del pago que viene de los eventos, y el `event.id` para no procesar dos veces un evento. Los cambios que hacen nuestros propios casos de uso (el `REFUND_REQUESTED` de la cancelación) no son eventos y quedan fuera.
+
+**Decisión.** Pendiente. Se hace con los webhooks de reembolso, que es cuando la deduplicación empieza a hacer falta.
+
+**Hecho cuando** la tabla y su migración existen, el webhook guarda cada evento que recibe con su resultado, un evento repetido no se aplica dos veces, y `docs/privacy.md` (y su gemelo `.es.md`) recoge los payloads como un sitio con datos personales, con su borrado y su conservación.
 
 ## Baja
 
