@@ -36,6 +36,22 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 **Done when** the function exists with its tests, every place in the code that logs a whole error object has been reviewed and uses it instead, and `.claude/rules/personal-data.md` says to log errors through it.
 
+### Authorise customers with the reservation's secret token `[blocks production]`
+
+**Problem.** The customer endpoint that cancels a reservation (`DELETE /court/:courtUuid/reservation/:reservationUuid`) authorises with the reservation's id alone. "Reservation without registration" in `docs/privacy.md` and `.claude/rules/personal-data.md` forbid it: anyone who knows or guesses a reservation's id could cancel someone else's reservation, and trigger its refund. The endpoint goes ahead without it for now, so that the rest of the flow can be built and tested.
+
+**What is needed.** The secret token that `docs/privacy.md` describes: generated when the reservation is made, sent in the management link of the confirmation email (emails do not exist yet either), and required by every customer endpoint that reads or changes a reservation. How it is generated, stored (a hash, not the token itself) and checked is to be designed.
+
+**Done when** the token exists, the customer endpoints refuse a request without a valid token for that reservation, and their tests cover it.
+
+### Authenticate administrators and log their actions `[blocks production]`
+
+**Problem.** The administration endpoints (`/admin/court`: creating courts and canceling reservations) are not protected, so anyone can call them, and canceling one triggers a refund. "Administrators" in `docs/privacy.md` says they are protected by authentication and that their actions are logged: who, what and when, with ids and without personal data.
+
+**What is needed.** An authentication system for administrators, which does not exist yet and is not going to be built for now: who an administrator is, how they sign in (Nest has `@nestjs/authentication` and `@nestjs/authorization`, see `AGENTS.md`), and a guard on every `/admin` endpoint. Then the log of their actions.
+
+**Done when** every `/admin` endpoint refuses an unauthenticated request, each administration action is logged as `docs/privacy.md` says, and the tests cover both.
+
 ## Medium
 
 ### Make the court's reservations private

@@ -36,6 +36,22 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 **Hecho cuando** la función exista con sus tests, se hayan revisado todos los sitios del código que registran un objeto de error entero y usen la función en su lugar, y `.claude/rules/personal-data.md` diga que los errores se registran a través de ella.
 
+### Autorizar a los clientes con el token secreto de la reserva `[blocks production]`
+
+**Problema.** El endpoint de cliente que cancela una reserva (`DELETE /court/:courtUuid/reservation/:reservationUuid`) autoriza solo con el id de la reserva. "Reservation without registration" en `docs/privacy.md` y `.claude/rules/personal-data.md` lo prohíben: cualquiera que conozca o adivine el id de una reserva podría cancelar la de otro y provocar su reembolso. De momento el endpoint sigue adelante sin él, para poder construir y probar el resto del flujo.
+
+**Qué hace falta.** El token secreto que describe `docs/privacy.md`: se genera al hacer la reserva, va en el enlace de gestión del email de confirmación (los emails tampoco existen todavía) y lo exige todo endpoint de cliente que lea o cambie una reserva. Queda por diseñar cómo se genera, cómo se guarda (un hash, no el token) y cómo se comprueba.
+
+**Hecho cuando** el token existe, los endpoints de cliente rechazan una petición sin un token válido para esa reserva, y sus tests lo cubren.
+
+### Autenticar a los administradores y registrar sus acciones `[blocks production]`
+
+**Problema.** Los endpoints de administración (`/admin/court`: crear pistas y cancelar reservas) no están protegidos, así que cualquiera puede llamarlos, y cancelar una reserva provoca un reembolso. "Administrators" en `docs/privacy.md` dice que van protegidos por autenticación y que sus acciones se registran: quién, qué y cuándo, con ids y sin datos personales.
+
+**Qué hace falta.** Un sistema de autenticación para administradores, que no existe y que de momento no se va a construir: quién es administrador, cómo entra (Nest tiene `@nestjs/authentication` y `@nestjs/authorization`, ver `AGENTS.md`) y una guarda en cada endpoint de `/admin`. Después, el registro de sus acciones.
+
+**Hecho cuando** todo endpoint de `/admin` rechaza una petición sin autenticar, cada acción de administración queda registrada como dice `docs/privacy.md`, y los tests cubren las dos cosas.
+
 ## Media
 
 ### Hacer privadas las reservas de la pista
