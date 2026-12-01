@@ -21,7 +21,7 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
   - el error original de PostgreSQL en `error.cause` puede incluir valores: en `message` cuando un tipo no es válido (`invalid input syntax for type integer: "<valor>"`) y en `detail` cuando se viola una restricción única (`Key (email)=(<valor>) already exists.`);
   - guardar una pista también hace *upsert* de sus clientes (nombre, email, teléfono), así que un `save` fallido es justo el caso en que `detail` lleva datos personales.
 - **Stripe** (`expireCheckout`). Riesgo bajo: expirar y consultar una sesión no debería devolver datos del cliente. Pero el error del SDK guarda la respuesta original (`raw`) y las cabeceras, y no se ha comprobado qué contienen en todos los casos.
-- **El dominio** (`CourtNotFoundError`, `ReservationNotFoundError`, `ReservationNotPendingError`…). Seguros: sus mensajes los escribe el proyecto, y `.claude/rules/personal-data.md` prohíbe meter datos personales en ellos.
+- **El dominio** (`CourtNotFoundError`, `ReservationNotFoundError`, `ReservationOverlapError`…). Seguros: sus mensajes los escribe el proyecto, y `.claude/rules/personal-data.md` prohíbe meter datos personales en ellos.
 - **Cualquier otro** (un `TypeError`, por ejemplo). No lleva datos de consultas, pero su contenido no se conoce de antemano.
 
 **Qué basta para depurar.**

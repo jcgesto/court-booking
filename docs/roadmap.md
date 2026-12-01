@@ -21,7 +21,7 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
   - the original PostgreSQL error in `error.cause` can include values: in `message` when a type is not valid (`invalid input syntax for type integer: "<value>"`) and in `detail` when a unique constraint is violated (`Key (email)=(<value>) already exists.`);
   - saving a court also upserts its customers (name, email, phone), so a failed save is exactly the case where `detail` carries personal data.
 - **Stripe** (`expireCheckout`). Low risk: expiring and retrieving a session should not return customer data. But the SDK error keeps the raw response (`raw`) and the headers, and what they contain in every case has not been checked.
-- **The domain** (`CourtNotFoundError`, `ReservationNotFoundError`, `ReservationNotPendingError`…). Safe: their messages are written by the project, and `.claude/rules/personal-data.md` forbids personal data in them.
+- **The domain** (`CourtNotFoundError`, `ReservationNotFoundError`, `ReservationOverlapError`…). Safe: their messages are written by the project, and `.claude/rules/personal-data.md` forbids personal data in them.
 - **Anything else** (a `TypeError`, for example). It carries no query data, but its content is not known in advance.
 
 **What is enough to debug.**
