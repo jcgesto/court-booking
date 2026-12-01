@@ -7,7 +7,11 @@ import { InboundPaymentEventType } from '../application/ports/inbound-payment-ev
 import { newUuid } from '../../shared/domain/uuid.type.js'
 import type { ReservationUuid } from '../domain/reservation/reservation-uuid.type.js'
 import { testEnvironmentVariables } from '../../../test/test-environment.js'
-import { getGatewayPaymentId } from '../testing/payment.fixtures.js'
+import {
+  getGatewayPaymentId,
+  getGatewayRefundId,
+} from '../testing/payment.fixtures.js'
+import { GatewayRefundStatus } from '../application/ports/gateway-refund-status.enum.js'
 
 // Signing and verifying a webhook is a local HMAC: these tests need no network.
 describe('StripePaymentGateway', () => {
@@ -170,5 +174,51 @@ describe('StripePaymentGateway', () => {
         ),
       ).toThrow(InvalidWebhookSignatureError)
     })
+  })
+
+  describe('getRefund', () => {
+    const mockRetrievedRefund = ({
+      id = getGatewayRefundId(),
+      status = 'succeeded',
+    }: {
+      id?: string
+      status?: string | null
+    } = {}) =>
+      vi.spyOn(adapter['stripe'].refunds, 'retrieve').mockResolvedValue({
+        id,
+        object: 'refund',
+        status,
+        payment_intent: getGatewayPaymentId(),
+      } as unknown as Stripe.Response<Stripe.Refund>)
+
+    it('should retrieve the refund with its id and its status', async () => {
+      const refundId = getGatewayRefundId()
+      const retrieve = mockRetrievedRefund({ id: refundId })
+
+      const refund = await adapter.getRefund(refundId)
+
+      expect(retrieve).toHaveBeenCalledExactlyOnceWith(refundId)
+      expect(refund).toEqual({
+        refundId,
+        status: GatewayRefundStatus.SUCCEEDED,
+      })
+    })
+
+    it.each([
+      ['pending', GatewayRefundStatus.PENDING],
+      ['succeeded', GatewayRefundStatus.SUCCEEDED],
+      ['failed', GatewayRefundStatus.FAILED],
+      ['canceled', null],
+      ['requires_action', null],
+    ])(
+      'should translate the Stripe status %s into %s',
+      async (status, expected) => {
+        mockRetrievedRefund({ status })
+
+        const refund = await adapter.getRefund(getGatewayRefundId())
+
+        expect(refund.status).toBe(expected)
+      },
+    )
   })
 })

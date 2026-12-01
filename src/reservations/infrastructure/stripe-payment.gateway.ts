@@ -1,10 +1,12 @@
 import {
   CreatePaymentParams,
   CreateRefundParams,
+  GatewayRefund,
   PaymentGateway,
   RefundCreationResult,
   RefundCreationStatus,
 } from '../application/ports/payment.gateway.js'
+import { GatewayRefundStatus } from '../application/ports/gateway-refund-status.enum.js'
 import { ConfigService } from '@nestjs/config'
 import Stripe from 'stripe'
 import { PaymentCreationResponse } from '../application/ports/payment-creation-response.type.js'
@@ -160,15 +162,39 @@ export class StripePaymentGateway implements PaymentGateway {
     }
   }
 
+  async getRefund(refundId: string): Promise<GatewayRefund> {
+    const refund = await this.stripe.refunds.retrieve(refundId)
+
+    return {
+      refundId: refund.id,
+      status: this.toGatewayRefundStatus(refund.status),
+    }
+  }
+
+  /**
+   * Translates the status of a refund in Stripe into the port's status. `requires_action` and `canceled` are not handled and give null.
+   * @param status the refund's status in Stripe.
+   */
+  private toGatewayRefundStatus(
+    status: string | null,
+  ): GatewayRefundStatus | null {
+    switch (status) {
+      case 'pending':
+        return GatewayRefundStatus.PENDING
+      case 'succeeded':
+        return GatewayRefundStatus.SUCCEEDED
+      case 'failed':
+        return GatewayRefundStatus.FAILED
+      default:
+        return null
+    }
+  }
+
   parseIncomingWebhookEvent(
     rawBody: Buffer,
     signature: string,
   ): InboundPaymentEvent {
     const webhookSecret = this.config.getOrThrow('STRIPE_WEBHOOK_SECRET')
-    const paymentCompletedEventType = 'checkout.session.completed'
-    const refundCreatedEventType = 'refund.created'
-    const refundUpdatedEventType = 'refund.updated'
-    const refundFailedEventType = 'refund.failed'
 
     let event: Stripe.Event
     try {
@@ -185,23 +211,16 @@ export class StripePaymentGateway implements PaymentGateway {
       throw error
     }
 
-    if (event.type === paymentCompletedEventType) {
-      return this.parsePaymentCompletedEvent(event)
+    switch (event.type) {
+      case 'checkout.session.completed':
+        return this.parsePaymentCompletedEvent(event)
+      case 'refund.created':
+      case 'refund.updated':
+      case 'refund.failed':
+        return this.parseRefundUpdatedEvent(event)
+      default:
+        return { action: InboundPaymentEventType.IGNORE }
     }
-
-    if (event.type === refundCreatedEventType) {
-      return this.parseRefundCreatedEvent(event)
-    }
-
-    if (event.type === refundUpdatedEventType) {
-      return this.parseRefundUpdatedEvent(event)
-    }
-
-    if (event.type === refundFailedEventType) {
-      return this.parseRefundFailedEvent(event)
-    }
-
-    return { action: InboundPaymentEventType.IGNORE }
   }
 
   private parsePaymentCompletedEvent(
@@ -241,69 +260,13 @@ export class StripePaymentGateway implements PaymentGateway {
     }
   }
 
-  private parseRefundCreatedEvent(
-    event: Stripe.RefundCreatedEvent,
+  private parseRefundUpdatedEvent(
+    event:
+      | Stripe.RefundUpdatedEvent
+      | Stripe.RefundCreatedEvent
+      | Stripe.RefundFailedEvent,
   ): InboundPaymentEvent {
     const refundId = event.data.object.id
-
-    // The refund is matched by its payment, not by the bookingId in its
-    // metadata, which refunds made in the Dashboard do not carry.
-    const paymentIntent = event.data.object.payment_intent
-    const gatewayPaymentId =
-      typeof paymentIntent === 'string'
-        ? paymentIntent
-        : (paymentIntent?.id ?? null)
-
-    if (!gatewayPaymentId) {
-      this.logger.warn('Refund created without a payment intent', {
-        eventId: event.id,
-        refundId,
-      })
-      return { action: InboundPaymentEventType.IGNORE }
-    }
-
-    const status = this.toRefundCreationStatus(event.data.object.status)
-    if (!status) {
-      this.logger.warn('Refund created with a status we do not handle', {
-        eventId: event.id,
-        refundId,
-        status: event.data.object.status,
-      })
-      return { action: InboundPaymentEventType.IGNORE }
-    }
-
-    return {
-      action: InboundPaymentEventType.REFUND_CREATED,
-      gatewayPaymentId,
-      refundId,
-      status,
-    }
-  }
-
-  /**
-   * Translates the status of a newly created refund in Stripe into the port's status. A new refund is `pending` or `succeeded`; any other status (`requires_action`, `canceled`) is not handled and gives null.
-   * @param gatewayStatus the refund's status in Stripe.
-   */
-  private toRefundCreationStatus(
-    gatewayStatus: string | null,
-  ): RefundCreationStatus | null {
-    switch (gatewayStatus) {
-      case 'pending':
-        return RefundCreationStatus.PENDING
-      case 'succeeded':
-        return RefundCreationStatus.SUCCESS
-      default:
-        return null
-    }
-  }
-
-  /**
-   * Parses a refund updated event received from Stripe. This situation will happen when the response from Stripe to the original creation request marks the refund as pending, once the refund is succesfully completed on Stripe side.
-   */
-  private parseRefundUpdatedEvent(
-    event: Stripe.RefundUpdatedEvent,
-  ): InboundPaymentEvent {
-    const bookingId = event.data.object.metadata?.bookingId
 
     const paymentIntent = event.data.object.payment_intent
     const gatewayPaymentId =
@@ -315,7 +278,7 @@ export class StripePaymentGateway implements PaymentGateway {
       this.logger.warn(
         'Refund updated without valid gatewayPaymentId (paymentIntentId)',
         {
-          bookingId,
+          bookingId: event.data.object.metadata?.bookingId,
           eventId: event.id,
           paymentIntent,
         },
@@ -324,38 +287,9 @@ export class StripePaymentGateway implements PaymentGateway {
     }
 
     return {
-      action: InboundPaymentEventType.REFUND_SUCCEEDED,
+      action: InboundPaymentEventType.REFUND_UPDATED,
       gatewayPaymentId,
-    }
-  }
-
-  private parseRefundFailedEvent(
-    event: Stripe.RefundFailedEvent,
-  ): InboundPaymentEvent {
-    const bookingId = event.data.object.metadata?.bookingId
-
-    const paymentIntent = event.data.object.payment_intent
-    const gatewayPaymentId =
-      typeof paymentIntent === 'string'
-        ? paymentIntent
-        : (paymentIntent?.id ?? null)
-
-    if (!gatewayPaymentId) {
-      this.logger.warn(
-        'Refund failed without valid gatewayPaymentId (paymentIntentId)',
-        {
-          bookingId,
-          eventId: event.id,
-          paymentIntent,
-        },
-      )
-
-      return { action: InboundPaymentEventType.IGNORE }
-    }
-
-    return {
-      action: InboundPaymentEventType.REFUND_FAILED,
-      gatewayPaymentId,
+      refundId,
     }
   }
 

@@ -12,7 +12,7 @@ import { PaymentGateway } from '../../application/ports/payment.gateway.js'
 import { HandlePaymentCompletedUseCase } from '../../application/use-cases/handle-payment-completed.use-case.js'
 import { InboundPaymentEventType } from '../../application/ports/inbound-payment-event.type.js'
 import { DomainError } from '../../../shared/domain/domain.error.js'
-import { HandleRefundCreatedUseCase } from '../../application/use-cases/handle-refund-created.use-case.js'
+import { HandleRefundUpdatedUseCase } from '../../application/use-cases/handle-refund-updated.use-case.js'
 
 const SIGNATURE_HEADER_KEY = 'stripe-signature'
 
@@ -23,7 +23,7 @@ export class StripeWebhookController {
   constructor(
     private readonly paymentGateway: PaymentGateway,
     private readonly handlePaymentCompletedUseCase: HandlePaymentCompletedUseCase,
-    private readonly handleRefundCreatedUseCase: HandleRefundCreatedUseCase,
+    private readonly handleRefundUpdatedUseCase: HandleRefundUpdatedUseCase,
   ) {}
 
   @Post()
@@ -59,19 +59,18 @@ export class StripeWebhookController {
 
         this.logger.error('Error processing incoming Stripe webhook', {
           error, // TODO: toLoggableError
-          reservationUuid,
+          ...event,
         })
       }
     }
 
-    if (event.action === InboundPaymentEventType.REFUND_CREATED) {
-      const { gatewayPaymentId, status, refundId } = event
+    if (event.action === InboundPaymentEventType.REFUND_UPDATED) {
+      const { gatewayPaymentId, refundId } = event
 
       try {
-        await this.handleRefundCreatedUseCase.execute(
+        await this.handleRefundUpdatedUseCase.execute(
           gatewayPaymentId,
           refundId,
-          status,
         )
       } catch (error) {
         if (!(error instanceof DomainError)) {
@@ -80,8 +79,7 @@ export class StripeWebhookController {
 
         this.logger.error('Error processing incoming Stripe webhook', {
           error, // TODO: toLoggableError
-          gatewayPaymentId,
-          refundId,
+          ...event,
         })
       }
     }

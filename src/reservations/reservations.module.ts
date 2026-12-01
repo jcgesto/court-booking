@@ -16,7 +16,7 @@ import { StripeWebhookController } from './presentation/http/stripe-webhook.cont
 import { CancelReservationUseCase } from './application/use-cases/cancel-reservation.use-case.js'
 import { PaymentRepository } from './domain/payment/payment.repository.js'
 import { DrizzlePaymentRepository } from './infrastructure/persistence/drizzle-payment.repository.js'
-import { HandleRefundCreatedUseCase } from './application/use-cases/handle-refund-created.use-case.js'
+import { HandleRefundUpdatedUseCase } from './application/use-cases/handle-refund-updated.use-case.js'
 
 @Module({
   imports: [],
@@ -35,7 +35,7 @@ import { HandleRefundCreatedUseCase } from './application/use-cases/handle-refun
     ReservationExpirationJob,
     HandlePaymentCompletedUseCase,
     CancelReservationUseCase,
-    HandleRefundCreatedUseCase,
+    HandleRefundUpdatedUseCase,
   ],
 })
 export class ReservationsModule {}

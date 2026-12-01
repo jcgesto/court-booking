@@ -3,6 +3,7 @@ import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.
 import { PaymentCreationResponse } from './payment-creation-response.type.js'
 import { CheckoutExpirationResult } from './checkout-expiration-result.enum.js'
 import { InboundPaymentEvent } from './inbound-payment-event.type.js'
+import { GatewayRefundStatus } from './gateway-refund-status.enum.js'
 
 export interface CreatePaymentParams {
   amountInCents: number
@@ -28,6 +29,13 @@ export interface RefundCreationResult {
   status: RefundCreationStatus
 }
 
+/** A refund as the payment gateway has it now. */
+export interface GatewayRefund {
+  refundId: string
+  /** Null for a status the platform does not handle. */
+  status: GatewayRefundStatus | null
+}
+
 /** Port that defines the operations of the payment gateway: charging and refunding reservations. */
 export abstract class PaymentGateway {
   abstract createPayment(
@@ -42,6 +50,12 @@ export abstract class PaymentGateway {
   abstract createRefund(
     params: CreateRefundParams,
   ): Promise<RefundCreationResult>
+
+  /**
+   * Retrieves a refund from the payment gateway with its current status.
+   * @param refundId the payment gateway's id of the refund.
+   */
+  abstract getRefund(refundId: string): Promise<GatewayRefund>
 
   abstract parseIncomingWebhookEvent(
     rawBody: Buffer,

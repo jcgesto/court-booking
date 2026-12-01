@@ -317,10 +317,19 @@ describe('Payment', () => {
       expect(payment.status).toBe(PaymentStatus.REFUND_CONFIRMED)
     })
 
+    it('should leave a payment with a failed refund unchanged', () => {
+      const payment = buildPayment({
+        status: PaymentStatus.REFUND_FAILED,
+      }).build()
+
+      payment.confirmRefund()
+
+      expect(payment.status).toBe(PaymentStatus.REFUND_FAILED)
+    })
+
     it.each([
       PaymentStatus.REGISTERED,
       PaymentStatus.COMPLETED,
-      PaymentStatus.REFUND_FAILED,
       PaymentStatus.EXPIRED,
     ])(
       'should throw InvalidStatusForRefundConfirmationError for a payment in status %s',
@@ -328,7 +337,7 @@ describe('Payment', () => {
         const payment = buildPayment({ status }).build()
 
         expect(() => payment.confirmRefund()).toThrow(
-          InvalidStatusForRefundConfirmationError,
+          new InvalidStatusForRefundConfirmationError(status),
         )
         expect(payment.status).toBe(status)
       },
