@@ -5,9 +5,9 @@ paths:
 ---
 # Tests
 
-Estrategia de tests en `docs/architecture.md`, sección "Testing strategy".
+Testing strategy in `docs/architecture.md`, section "Testing strategy".
 
-- Al comprobar un error lanzado, compáralo con una instancia construida con los valores esperados: `toThrow(new ClaseDelError(...))`. Vitest compara su clase (`name`), su mensaje y sus propiedades, así que comprueba también los valores que solo se usan para construir el mensaje. `toThrow(ClaseDelError)` solo no basta si el error recibe valores:
+- When checking a thrown error, compare it with an instance built with the expected values: `toThrow(new ErrorClass(...))`. Vitest compares its class (`name`), its message and its properties, so it also checks the values that are only used to build the message. `toThrow(ErrorClass)` alone is not enough if the error takes values:
 
   ```ts
   expect(() =>
