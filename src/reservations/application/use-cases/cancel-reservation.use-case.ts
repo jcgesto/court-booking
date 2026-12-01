@@ -9,11 +9,16 @@ import {
 import { courtLockKey } from '../reservations.lock-key.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 import { ConfigService } from '@nestjs/config'
-import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
+import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
+import { CancellationRequester } from './cancellation-requester.enum.js'
 
-const DEADLINE_IN_HOURS = 24
+// TODO: with several clubs, each club will set these hours in its configuration.
+const DEADLINE_IN_HOURS_BY_REQUESTER: Record<CancellationRequester, number> = {
+  [CancellationRequester.CUSTOMER]: 24,
+  [CancellationRequester.CLUB]: 0,
+}
 
 @Injectable()
 export class CancelReservationUseCase {
@@ -25,13 +30,26 @@ export class CancelReservationUseCase {
     private readonly configService: ConfigService,
   ) {}
 
-  async execute(reservationUuid: ReservationUuid) {
-    const court =
-      await this.courtRepository.findByReservationUuid(reservationUuid)
+  async execute(
+    courtUuid: CourtUuid,
+    reservationUuid: ReservationUuid,
+    requestedBy: CancellationRequester,
+  ) {
+    const deadlineInHours = DEADLINE_IN_HOURS_BY_REQUESTER[requestedBy]
+
+    const court = await this.courtRepository.findByUuid(courtUuid)
 
     if (!court) {
-      throw new ReservationNotFoundError()
+      throw new CourtNotFoundError()
     }
+
+    const requestedAt = this.getLocalNow()
+
+    court.ensureReservationCanBeCanceled(
+      reservationUuid,
+      requestedAt,
+      deadlineInHours,
+    )
 
     const payment =
       await this.paymentRepository.findByReservationUuid(reservationUuid)
@@ -40,13 +58,6 @@ export class CancelReservationUseCase {
       throw new ReservationWithoutPaymentError()
     }
 
-    const requestedAt = this.getLocalNow()
-
-    court.ensureReservationCanBeCanceled(
-      reservationUuid,
-      requestedAt,
-      DEADLINE_IN_HOURS,
-    )
     const { paymentUuid, gatewayPaymentId } =
       payment.ensureRefundCanBeRequested()
 
@@ -55,8 +66,6 @@ export class CancelReservationUseCase {
       paymentUuid,
       gatewayPaymentId,
     })
-
-    const { uuid: courtUuid } = court
 
     await this.locks.withLock(courtLockKey(courtUuid), async () => {
       const court = await this.courtRepository.findByUuid(courtUuid)
@@ -79,7 +88,7 @@ export class CancelReservationUseCase {
 
       const { refundId, status } = refundRequestResult
 
-      court.cancelReservation(reservationUuid, requestedAt, DEADLINE_IN_HOURS)
+      court.cancelReservation(reservationUuid, requestedAt, deadlineInHours)
       payment.requestRefund(refundId)
 
       if (status === RefundCreationStatus.SUCCESS) {

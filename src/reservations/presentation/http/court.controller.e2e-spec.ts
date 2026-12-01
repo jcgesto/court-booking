@@ -1,7 +1,20 @@
 import { createMock } from '@golevelup/ts-vitest'
 import request from 'supertest'
-import { PaymentGateway } from '../../application/ports/payment.gateway.js'
-import { getCheckoutId } from '../../testing/payment.fixtures.js'
+import {
+  PaymentGateway,
+  RefundCreationStatus,
+} from '../../application/ports/payment.gateway.js'
+import {
+  getCheckoutId,
+  getGatewayPaymentId,
+  getGatewayRefundId,
+} from '../../testing/payment.fixtures.js'
+import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
+import { buildPayment } from '../../testing/builders/payment.builder.js'
+import { testEnvironmentVariables } from '../../../../test/test-environment.js'
+
+const LOCAL_TIME_ZONE = testEnvironmentVariables.LOCAL_TIME_ZONE
 import { useTestApp } from '../../../../test/e2e/test-app.js'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
@@ -50,6 +63,50 @@ describe('CourtController (e2e)', () => {
         endTime: `${DAY} 11:00:00`,
         status: ReservationStatus.PENDING,
         customer: body.customer,
+      })
+    })
+  })
+
+  describe('POST /court/:courtUuid/reservation/:reservationUuid/cancellation', () => {
+    it('should cancel the reservation and refund its payment', async () => {
+      const day = Temporal.Now.plainDateISO(LOCAL_TIME_ZONE)
+        .add({ days: 7 })
+        .toString()
+      const court = buildCourt()
+        .withReservation({ day, status: ReservationStatus.ACTIVE })
+        .build()
+      await testApp.app.get(CourtRepository).save(court)
+      const [reservation] = court.activeAndPendingReservations
+      const paymentRepository = testApp.app.get(PaymentRepository)
+      await paymentRepository.save(
+        buildPayment({
+          reservationUuid: reservation.uuid,
+          status: PaymentStatus.COMPLETED,
+          gatewayPaymentId: getGatewayPaymentId(),
+        }).build(),
+      )
+      const refundId = getGatewayRefundId()
+      paymentGateway.createRefund.mockResolvedValue({
+        refundId,
+        status: RefundCreationStatus.SUCCESS,
+      })
+
+      await request(testApp.app.getHttpServer())
+        .post(
+          `/court/${court.uuid}/reservation/${reservation.uuid}/cancellation`,
+        )
+        .expect(204)
+
+      expect(
+        await db.query.reservation.findFirst({
+          where: { uuid: reservation.uuid },
+        }),
+      ).toMatchObject({ status: ReservationStatus.CANCELED })
+      expect(
+        await paymentRepository.findByReservationUuid(reservation.uuid),
+      ).toMatchObject({
+        status: PaymentStatus.REFUND_CONFIRMED,
+        gatewayRefundId: refundId,
       })
     })
   })

@@ -9,10 +9,16 @@ import {
 } from '../../application/use-cases/reserve-court.use-case.js'
 import { type CourtUuid } from '../../domain/court/court-uuid.type.js'
 import z from 'zod'
+import { type ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
+import { CancelReservationUseCase } from '../../application/use-cases/cancel-reservation.use-case.js'
+import { CancellationRequester } from '../../application/use-cases/cancellation-requester.enum.js'
 
 @Controller('court')
 export class CourtController {
-  constructor(private readonly reserveCourtUseCase: ReserveCourtUseCase) {}
+  constructor(
+    private readonly reserveCourtUseCase: ReserveCourtUseCase,
+    private readonly cancelReservationUseCase: CancelReservationUseCase,
+  ) {}
 
   @Post(':courtUuid/reservation')
   @HttpCode(201)
@@ -26,5 +32,19 @@ export class CourtController {
     }
 
     return this.reserveCourtUseCase.execute(input)
+  }
+
+  @Post(':courtUuid/reservation/:reservationUuid/cancellation')
+  @HttpCode(204)
+  async cancelReservation(
+    @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
+    @Param('reservationUuid', { schema: z.uuid() })
+    reservationUuid: ReservationUuid,
+  ): Promise<void> {
+    await this.cancelReservationUseCase.execute(
+      courtUuid,
+      reservationUuid,
+      CancellationRequester.CUSTOMER,
+    )
   }
 }
