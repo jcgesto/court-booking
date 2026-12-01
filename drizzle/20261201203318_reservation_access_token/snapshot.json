@@ -1,0 +1,160 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "ab3fc756-4d90-4d71-837b-6722a27f1e78",
+  "prevIds": [
+    "718d5c70-f012-4375-82cc-2144f05fbee3"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "reservation_access_token"
+      ],
+      "writes": [
+        "s|tbl|reservations.reservation_access_token",
+        "n|tbl|reservations.reservation_access_token",
+        "e|tbl|reservations.reservation_access_token",
+        "n|rel|reservations.reservation_access_token",
+        "n|type|reservations.reservation_access_token",
+        "n|rel|reservations.reservation_access_token_pkey",
+        "n|rel|reservations.reservation_access_token_token_hash_key"
+      ],
+      "reads": [
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "reservations",
+        "reservation_access_token"
+      ],
+      "writes": [
+        "s|fk|reservations.reservation_access_token.reservation_access_token_reservation_uuid_reservation_uuid_fkey",
+        "n|fk|reservations.reservation_access_token.reservation_access_token_reservation_uuid_reservation_uuid_fkey",
+        "e|fk|reservations.reservation_access_token.reservation_access_token_reservation_uuid_reservation_uuid_fkey",
+        "n|con|reservations.reservation_access_token.reservation_access_token_reservation_uuid_reservation_uuid_fkey"
+      ],
+      "reads": [
+        "n|tbl|reservations.reservation_access_token",
+        "n|sch|reservations",
+        "n|tbl|reservations.reservation",
+        "n|sch|reservations",
+        "n|col|reservations.reservation_access_token.reservation_uuid",
+        "n|col|reservations.reservation.uuid",
+        "e|uniqueness|reservations.reservation.uuid"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "name": "reservation_access_token",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "reservation_access_token",
+        "name": "reservation_uuid",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "reservation_access_token",
+        "name": "token_hash",
+        "type": "char(64)",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "reservation_access_token",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "reservation_access_token",
+        "name": "reservation_access_token_reservation_uuid_reservation_uuid_fkey",
+        "nameExplicit": false,
+        "columns": [
+          "reservation_uuid"
+        ],
+        "schemaTo": "reservations",
+        "tableTo": "reservation",
+        "columnsTo": [
+          "uuid"
+        ],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "reservation_access_token",
+        "name": "reservation_access_token_pkey",
+        "columns": [
+          "reservation_uuid"
+        ],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "reservation_access_token",
+        "name": "reservation_access_token_token_hash_key",
+        "nameExplicit": false,
+        "columns": [
+          "token_hash"
+        ],
+        "nullsNotDistinct": false,
+        "entityType": "uniques"
+      }
+    }
+  ]
+}

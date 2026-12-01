@@ -40,7 +40,7 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 **Problema.** El endpoint de cliente que cancela una reserva (`DELETE /court/:courtUuid/reservation/:reservationUuid`) autoriza solo con el id de la reserva. "Reservation without registration" en `docs/privacy.md` y `.claude/rules/personal-data.md` lo prohíben: cualquiera que conozca o adivine el id de una reserva podría cancelar la de otro y provocar su reembolso. De momento el endpoint sigue adelante sin él, para poder construir y probar el resto del flujo.
 
-**Qué hace falta.** El token secreto que describe `docs/privacy.md`: se genera al hacer la reserva, va en el enlace de gestión del email de confirmación (los emails tampoco existen todavía) y lo exige todo endpoint de cliente que lea o cambie una reserva. Queda por diseñar cómo se genera, cómo se guarda (un hash, no el token) y cómo se comprueba.
+**Qué hace falta.** El token secreto que describe `docs/privacy.md`, que va en el enlace de gestión del email de confirmación (los emails tampoco existen todavía) y que exige todo endpoint de cliente que lea o cambie una reserva. Está diseñado en `docs/reservation-access-token.md`.
 
 **Hecho cuando** el token existe, los endpoints de cliente rechazan una petición sin un token válido para esa reserva, y sus tests lo cubren.
 

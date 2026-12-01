@@ -72,6 +72,35 @@ describe('HandlePaymentCompletedUseCase', () => {
     ).toMatchObject({ status: PaymentStatus.COMPLETED, gatewayPaymentId })
   })
 
+  it('should issue the access token of the reservation', async () => {
+    const reservationUuid = await saveReservationWithPayment()
+
+    await useCase.execute(reservationUuid, getGatewayPaymentId())
+
+    expect(
+      await db.query.reservationAccessToken.findFirst({
+        where: { reservationUuid },
+      }),
+    ).toBeDefined()
+  })
+
+  it('should not issue an access token when the reservation cannot be activated', async () => {
+    const reservationUuid = await saveReservationWithPayment(
+      { status: ReservationStatus.EXPIRED },
+      { status: PaymentStatus.EXPIRED },
+    )
+
+    await expect(
+      useCase.execute(reservationUuid, getGatewayPaymentId()),
+    ).rejects.toThrow(new ReservationNotFoundError())
+
+    expect(
+      await db.query.reservationAccessToken.findFirst({
+        where: { reservationUuid },
+      }),
+    ).toBeUndefined()
+  })
+
   it('should leave an active reservation and its completed payment unchanged', async () => {
     const gatewayPaymentId = getGatewayPaymentId()
     const reservationUuid = await saveReservationWithPayment(

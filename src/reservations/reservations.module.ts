@@ -17,6 +17,8 @@ import { CancelReservationUseCase } from './application/use-cases/cancel-reserva
 import { PaymentRepository } from './domain/payment/payment.repository.js'
 import { DrizzlePaymentRepository } from './infrastructure/persistence/drizzle-payment.repository.js'
 import { HandleRefundUpdatedUseCase } from './application/use-cases/handle-refund-updated.use-case.js'
+import { ReservationAccessTokenStore } from './application/ports/reservation-access-token.store.js'
+import { DrizzleReservationAccessTokenStore } from './infrastructure/persistence/drizzle-reservation-access-token.store.js'
 
 @Module({
   imports: [],
@@ -25,6 +27,10 @@ import { HandleRefundUpdatedUseCase } from './application/use-cases/handle-refun
     { provide: CourtRepository, useClass: DrizzleCourtRepository },
     { provide: PaymentRepository, useClass: DrizzlePaymentRepository },
     { provide: PaymentGateway, useClass: StripePaymentGateway },
+    {
+      provide: ReservationAccessTokenStore,
+      useClass: DrizzleReservationAccessTokenStore,
+    },
     {
       provide: ExpiredReservationsQuery,
       useClass: DrizzleExpiredReservationsQuery,

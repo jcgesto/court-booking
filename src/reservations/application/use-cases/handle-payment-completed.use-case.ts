@@ -6,6 +6,7 @@ import { LockManager } from '../../../shared/application/lock.manager.js'
 import { courtLockKey } from '../reservations.lock-key.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
+import { ReservationAccessTokenStore } from '../ports/reservation-access-token.store.js'
 
 @Injectable()
 export class HandlePaymentCompletedUseCase {
@@ -13,6 +14,7 @@ export class HandlePaymentCompletedUseCase {
     private readonly courtRepository: CourtRepository,
     private readonly paymentRepository: PaymentRepository,
     private readonly locks: LockManager,
+    private readonly reservationAccessTokenStore: ReservationAccessTokenStore,
   ) {}
 
   async execute(
@@ -47,6 +49,9 @@ export class HandlePaymentCompletedUseCase {
 
       payment.complete(gatewayPaymentId)
       await this.paymentRepository.save(payment)
+
+      // TODO: send the token in the confirmation email, once emails exist.
+      await this.reservationAccessTokenStore.issue(reservationUuid)
     })
   }
 }

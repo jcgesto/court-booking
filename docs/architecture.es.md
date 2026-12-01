@@ -281,6 +281,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.repository.ts` | Persistencia de un agregado: el puerto en `domain/<agregado>/`, el adaptador en `infrastructure/persistence/` |
 | `.gateway.ts` | Acceso a un servicio externo: el puerto en `application/ports/`, el adaptador en `infrastructure/` |
 | `.query.ts` | Una consulta de lectura que no carga ningún agregado: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
+| `.store.ts` | Guarda y comprueba valores que no son un agregado, como los tokens de acceso a las reservas: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/database/` (ver "Concurrencia") |
 | `.lock-key.ts` | Las claves de bloqueo de un contexto, en `application/` (ver "Concurrencia") |
 | `.setup.ts` | Configuración que se aplica a la aplicación Nest al arrancar (`app.setup.ts`, con `configureApp`), compartida por `main.ts` y los tests que arrancan la aplicación |

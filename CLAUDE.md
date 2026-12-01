@@ -50,6 +50,7 @@ Las decisiones del proyecto están en `docs/`. Antes de escribir o cambiar códi
 - Stripe y pagos: `docs/payments.md`.
 - Flujo de reserva y pago (retención de la pista, autorización y captura, estados): `docs/reservation-flow.md`.
 - Reembolsos (cómo funcionan en Stripe, estados y eventos, decisiones pendientes): `docs/refund-flow.md`.
+- Token de acceso del cliente a su reserva (cómo se genera, guarda y comprueba): `docs/reservation-access-token.md`.
 
 Lee la versión en inglés, que es la fuente de verdad, y solo la sección que necesites.
 
