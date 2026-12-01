@@ -182,6 +182,35 @@ describe('CancelReservationUseCase', () => {
     })
   })
 
+  it('should end without changing anything when the refund webhook records the refund while the payment gateway is called', async () => {
+    const { courtUuid, reservationUuid } = await saveReservationWithPayment()
+    paymentGateway.createRefund.mockImplementation(async () => {
+      const court = await courtRepository.findByUuid(courtUuid)
+      court!.cancelReservationAfterRefund(reservationUuid)
+      await courtRepository.save(court!)
+      const payment =
+        await paymentRepository.findByReservationUuid(reservationUuid)
+      payment!.requestRefund(gatewayRefundId)
+      payment!.confirmRefund()
+      await paymentRepository.save(payment!)
+      return { refundId: gatewayRefundId, status: RefundCreationStatus.PENDING }
+    })
+
+    await useCase.execute(
+      courtUuid,
+      reservationUuid,
+      CancellationRequester.CUSTOMER,
+    )
+
+    expect(await findReservation(reservationUuid)).toMatchObject({
+      status: ReservationStatus.CANCELED,
+    })
+    expect(await findPayment(reservationUuid)).toMatchObject({
+      status: PaymentStatus.REFUND_CONFIRMED,
+      gatewayRefundId,
+    })
+  })
+
   it.each([
     [CancellationRequester.CUSTOMER, '2027-03-16', CUSTOMER_DEADLINE_IN_HOURS],
     [CancellationRequester.CLUB, '2027-03-15', 0],

@@ -174,6 +174,70 @@ describe('StripePaymentGateway', () => {
         ),
       ).toThrow(InvalidWebhookSignatureError)
     })
+
+    describe('for a refund event', () => {
+      const buildRefundEventPayload = ({
+        type,
+        refundId = getGatewayRefundId(),
+        paymentIntent = getGatewayPaymentId(),
+      }: {
+        type: string
+        refundId?: string
+        paymentIntent?: string | null
+      }): string =>
+        JSON.stringify({
+          id: `evt_${faker.string.alphanumeric(24)}`,
+          object: 'event',
+          type,
+          data: {
+            object: {
+              id: refundId,
+              object: 'refund',
+              status: 'succeeded',
+              payment_intent: paymentIntent,
+              metadata: {},
+            },
+          },
+        })
+
+      it.each(['refund.created', 'refund.updated', 'refund.failed'])(
+        'should return a refund update with the gateway payment id and the refund id for a %s event',
+        (type) => {
+          const refundId = getGatewayRefundId()
+          const gatewayPaymentId = getGatewayPaymentId()
+          const payload = buildRefundEventPayload({
+            type,
+            refundId,
+            paymentIntent: gatewayPaymentId,
+          })
+
+          const event = adapter.parseIncomingWebhookEvent(
+            Buffer.from(payload),
+            sign(payload),
+          )
+
+          expect(event).toEqual({
+            action: InboundPaymentEventType.REFUND_UPDATED,
+            gatewayPaymentId,
+            refundId,
+          })
+        },
+      )
+
+      it('should ignore a refund event without a payment intent', () => {
+        const payload = buildRefundEventPayload({
+          type: 'refund.created',
+          paymentIntent: null,
+        })
+
+        const event = adapter.parseIncomingWebhookEvent(
+          Buffer.from(payload),
+          sign(payload),
+        )
+
+        expect(event).toEqual({ action: InboundPaymentEventType.IGNORE })
+      })
+    })
   })
 
   describe('getRefund', () => {
