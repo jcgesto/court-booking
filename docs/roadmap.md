@@ -187,3 +187,20 @@ It is saved in the same transaction as the changes the event causes, so the reco
 - **A lint rule keeps the style from coming back**: it rejects a number literal in `@HttpCode(…)` and in the tests' `.expect(…)`. Whether oxlint 1.93 supports `no-restricted-syntax`, which this item first suggested, has not been verified: it is not used anywhere in `.oxlintrc.json`. The project already has its own oxlint plugin (`tools/oxlint/architecture.plugin.js`, the `value-object-extends-base` rule), so the rule can go there.
 
 **Done when** no controller in `src/` passes a number literal to `@HttpCode`, no test checks a status or names it by its number, and the lint rule rejects both, with a test file that proves it.
+
+### Support partial refunds
+
+**Goal.** Refund only part of what was charged, for example a cancellation policy that keeps a fee, or a club that gives back part of a reservation it could not fully provide. Today every refund is full, and whether it should be is a pending decision in `docs/refund-flow.md` and `docs/payments.md`.
+
+**How it works in Stripe** (checked against "Create a refund", `/api/refunds/create`, and "Refund and cancel payments", `/refunds`): `refunds.create` takes an optional `amount`, in cents, up to what is still unrefunded. A payment can have several partial refunds, and each one has its own Refund object, status and events. The Dashboard also lets the club issue a partial refund by hand.
+
+**What changes in our system.**
+
+- **The payment holds one refund today**: one `gatewayRefundId`, and its states (`REFUND_REQUESTED`, `REFUND_CONFIRMED`, `REFUND_FAILED`) describe that single refund. Several refunds would need their own entity inside the payment, each with its id, amount and status, and the payment's status would come from them (partly or fully refunded).
+- **The idempotency key** of `createRefund` is `refund-<paymentUuid>`, so a second refund of the same payment would get the first one back. It would need a key per refund.
+- **The refund webhook** today ignores, with a warning, a refund other than the one the payment has (see "Decisions" in `docs/refund-flow.md`). It would have to record it instead.
+- **How much is refunded** depends on the cancellation policy, and on what was actually charged, which a discount can make lower than the price (see "Support discount codes").
+
+**Decision.** Pending: first, the cancellation policy.
+
+**Done when** a cancellation can refund part of the amount charged, a payment can hold several refunds with their own status, the refund webhook records refunds made in the Dashboard whatever their amount, and `docs/refund-flow.md` (and its `.es.md` twin) describes it.

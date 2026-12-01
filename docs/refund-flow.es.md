@@ -1,6 +1,6 @@
 # Flujo de reembolso
 
-Cómo se cancela y se reembolsa una reserva pagada: cómo funciona un reembolso en Stripe, y nuestro flujo para cancelar una reserva, que está diseñado pero todavía no implementado ("Cancelar una reserva"). Algunas partes siguen abiertas, ver "Decisiones pendientes". Los requisitos de pago y el setup de Stripe están en `docs/payments.md`. Cómo se retiene y se paga una reserva, en `docs/reservation-flow.md`.
+Cómo se cancela y se reembolsa una reserva pagada: cómo funciona un reembolso en Stripe, y nuestro flujo para cancelar una reserva ("Cancelar una reserva"), que implementan el caso de uso de cancelar y el webhook de reembolso. Algunas partes siguen abiertas, ver "Decisiones pendientes". Los requisitos de pago y el setup de Stripe están en `docs/payments.md`. Cómo se retiene y se paga una reserva, en `docs/reservation-flow.md`.
 
 ## Cómo funciona un reembolso en Stripe
 

@@ -1,6 +1,6 @@
 # Refund flow
 
-How a paid reservation is canceled and refunded: how a refund works in Stripe, and our flow to cancel a reservation, which is designed but not implemented yet ("Canceling a reservation"). Some parts are still open, see "Pending decisions". Payment requirements and the Stripe setup are in `docs/payments.md`. How a reservation is held and paid is in `docs/reservation-flow.md`.
+How a paid reservation is canceled and refunded: how a refund works in Stripe, and our flow to cancel a reservation ("Canceling a reservation"), implemented by the cancellation use case and the refund webhook. Some parts are still open, see "Pending decisions". Payment requirements and the Stripe setup are in `docs/payments.md`. How a reservation is held and paid is in `docs/reservation-flow.md`.
 
 ## How a refund works in Stripe
 

@@ -187,3 +187,20 @@ Se guarda en la misma transacción que los cambios que provoca el evento, así q
 - **Una regla de lint impide que el estilo vuelva**: rechaza un número literal en `@HttpCode(…)` y en el `.expect(…)` de los tests. No se ha verificado si oxlint 1.93 admite `no-restricted-syntax`, que es lo que sugería este item al principio: no se usa en ningún sitio de `.oxlintrc.json`. El proyecto ya tiene su propio plugin de oxlint (`tools/oxlint/architecture.plugin.js`, con la regla `value-object-extends-base`), así que la regla puede ir ahí.
 
 **Hecho cuando** ningún controller de `src/` pase un número literal a `@HttpCode`, ningún test compruebe un estado ni lo nombre por su número, y la regla de lint rechace las dos cosas, con un fichero de prueba que lo demuestre.
+
+### Admitir reembolsos parciales
+
+**Objetivo.** Devolver solo parte de lo cobrado, por ejemplo con una política de cancelación que se quede con una comisión, o cuando el club devuelve parte de una reserva que no pudo dar completa. Hoy todo reembolso es total, y si debe serlo es una decisión pendiente en `docs/refund-flow.md` y `docs/payments.md`.
+
+**Cómo funciona en Stripe** (comprobado en "Create a refund", `/api/refunds/create`, y "Refund and cancel payments", `/refunds`): `refunds.create` acepta un `amount` opcional, en céntimos, hasta lo que queda sin reembolsar. Un pago puede tener varios reembolsos parciales, y cada uno tiene su propio objeto Refund, su estado y sus eventos. El Dashboard también permite al club hacer un reembolso parcial a mano.
+
+**Qué cambia en nuestro sistema.**
+
+- **Hoy el pago guarda un solo reembolso**: un `gatewayRefundId`, y sus estados (`REFUND_REQUESTED`, `REFUND_CONFIRMED`, `REFUND_FAILED`) describen ese único reembolso. Varios reembolsos necesitarían su propia entidad dentro del pago, cada uno con su id, su importe y su estado, y el estado del pago saldría de ellos (reembolsado en parte o del todo).
+- **La clave de idempotencia** de `createRefund` es `refund-<paymentUuid>`, así que un segundo reembolso del mismo pago devolvería el primero. Haría falta una clave por reembolso.
+- **El webhook de reembolso** hoy ignora, con un aviso, un reembolso distinto del que tiene el pago (ver "Decisiones" en `docs/refund-flow.md`). Tendría que registrarlo.
+- **Cuánto se devuelve** depende de la política de cancelación y de lo que se cobró de verdad, que un descuento puede dejar por debajo del precio (ver "Admitir códigos de descuento").
+
+**Decisión.** Pendiente: antes, la política de cancelación.
+
+**Hecho cuando** una cancelación puede devolver parte de lo cobrado, un pago puede tener varios reembolsos con su propio estado, el webhook de reembolso registra los reembolsos hechos en el Dashboard sea cual sea su importe, y `docs/refund-flow.md` (y su gemelo `.es.md`) lo describe.
