@@ -117,7 +117,7 @@ export class ReserveCourtUseCase {
     const startTime = reservation.startTime.value.toPlainTime().toString()
     const endTime = reservation.endTime.value.toPlainTime().toString()
 
-    return `Reserva ${courtName} · ${reservationDate}, ${startTime} - ${endTime}`
+    return `Reservation ${courtName} · ${reservationDate}, ${startTime} - ${endTime}`
   }
 
   private getCallbackUrl(reservationUuid: ReservationUuid): string {
