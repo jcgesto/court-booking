@@ -19,6 +19,7 @@ Un cambio en un documento actualiza las dos versiones en el mismo commit. Si no 
 - No se agrupa por tipo de fichero (todos los controladores juntos, todos los servicios juntos…).
 - `src/shared/domain/` es el núcleo compartido: lo mínimo común a todos los contextos (clases base de agregado, objeto valor, evento de dominio…).
 - `src/database/` es infraestructura técnica compartida (conexión con Drizzle); ver `docs/database.es.md`.
+- `src/email/` también es infraestructura técnica compartida: configura `@nestjs/mail` una sola vez para toda la aplicación (remitente y transporte); ver "Emails al cliente" en `docs/privacy.es.md`.
 
 ## Capas de un contexto
 
@@ -211,10 +212,10 @@ La regla se comprueba con `no-restricted-imports` en `.oxlintrc.json`, por carpe
 
 | Capa | Importaciones que dan error |
 | --- | --- |
-| `domain` (y `shared/domain`) | carpetas `application`, `infrastructure`, `presentation` y `database`; paquetes `@nestjs/*`, `drizzle-orm`, `pg` y `stripe` |
-| `application` | carpetas `infrastructure`, `presentation` y `database`; paquetes `drizzle-orm`, `pg` y `stripe` |
+| `domain` (y `shared/domain`) | carpetas `application`, `infrastructure`, `presentation`, `database` y `email`; paquetes `@nestjs/*`, `drizzle-orm`, `pg` y `stripe` |
+| `application` | carpetas `infrastructure`, `presentation`, `database` y `email`; paquetes `drizzle-orm`, `pg` y `stripe` |
 | `infrastructure` | carpeta `presentation` |
-| `presentation` | carpetas `infrastructure` y `database`; paquetes `drizzle-orm`, `pg` y `stripe` |
+| `presentation` | carpetas `infrastructure`, `database` y `email`; paquetes `drizzle-orm`, `pg` y `stripe` |
 
 - Las reglas reconocen las carpetas por el nombre de cada tramo de la ruta importada (`../application/…`, `../../database/…`). Una carpeta o fichero con otro nombre que lo contenga (por ejemplo `application-fee.ts`) no cuenta.
 - También se bloquean los `import type` de esos paquetes, para que tampoco se filtren sus tipos.

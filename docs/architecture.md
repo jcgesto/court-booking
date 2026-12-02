@@ -19,6 +19,7 @@ A change to a document updates both versions in the same commit. If they disagre
 - Code is not grouped by file type (all controllers together, all services together…).
 - `src/shared/domain/` is the shared kernel: the minimum common to all contexts (base classes for aggregate, value object, domain event…).
 - `src/database/` is shared technical infrastructure (the Drizzle connection); see `docs/database.md`.
+- `src/email/` is shared technical infrastructure too: it configures `@nestjs/mail` once for the whole application (sender and transport); see "Emails to the customer" in `docs/privacy.md`.
 
 ## Layers of a context
 
@@ -211,10 +212,10 @@ The rule is checked with `no-restricted-imports` in `.oxlintrc.json`, by folder 
 
 | Layer | Imports that raise an error |
 | --- | --- |
-| `domain` (and `shared/domain`) | folders `application`, `infrastructure`, `presentation` and `database`; packages `@nestjs/*`, `drizzle-orm`, `pg` and `stripe` |
-| `application` | folders `infrastructure`, `presentation` and `database`; packages `drizzle-orm`, `pg` and `stripe` |
+| `domain` (and `shared/domain`) | folders `application`, `infrastructure`, `presentation`, `database` and `email`; packages `@nestjs/*`, `drizzle-orm`, `pg` and `stripe` |
+| `application` | folders `infrastructure`, `presentation`, `database` and `email`; packages `drizzle-orm`, `pg` and `stripe` |
 | `infrastructure` | folder `presentation` |
-| `presentation` | folders `infrastructure` and `database`; packages `drizzle-orm`, `pg` and `stripe` |
+| `presentation` | folders `infrastructure`, `database` and `email`; packages `drizzle-orm`, `pg` and `stripe` |
 
 - The rules recognise folders by the name of each segment of the imported path (`../application/…`, `../../database/…`). A folder or file with another name that contains it (for example `application-fee.ts`) does not count.
 - `import type` from those packages is also blocked, so their types do not leak either.

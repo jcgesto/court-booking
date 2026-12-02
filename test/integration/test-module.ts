@@ -1,7 +1,9 @@
 import type { ModuleMetadata } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { Test, type TestingModule } from '@nestjs/testing'
+import { InMemoryMailTransport, MailTransport } from '@nestjs/mail'
 import { DatabaseModule } from '../../src/database/database.module.js'
+import { EmailModule } from '../../src/email/email.module.js'
 
 /** A provider to replace, wherever it is declared, with the given value. */
 export interface ProviderOverride {
@@ -12,10 +14,12 @@ export interface ProviderOverride {
 /**
  * Call at the top of a use case test file. It compiles the given modules with
  * the application's real DatabaseModule, which connects to the test database
- * (vitest.config.int.ts points POSTGRES_DB at it), before the file's tests and
- * closes them at the end. For use case tests, which cannot import the adapters
- * to build the use case by hand. No HTTP server is started. The module is read
- * through the returned object once the tests run.
+ * (vitest.config.int.ts points POSTGRES_DB at it), and its EmailModule, whose
+ * emails are kept in an `InMemoryMailTransport` instead of being written,
+ * before the file's tests and closes them at the end. For use case tests,
+ * which cannot import the adapters to build the use case by hand. No HTTP
+ * server is started. The module is read through the returned object once the
+ * tests run.
  *
  * `overrides` replaces providers for the boundaries the project does not
  * control, such as Stripe. They are applied with `overrideProvider`, because a
@@ -33,9 +37,14 @@ export const useTestModule = (
       imports: [
         ConfigModule.forRoot({ isGlobal: true }),
         DatabaseModule,
+        EmailModule,
         ...imports,
       ],
     })
+
+    builder
+      .overrideProvider(MailTransport)
+      .useValue(new InMemoryMailTransport())
 
     for (const { provide, useValue } of overrides) {
       builder.overrideProvider(provide).useValue(useValue)
