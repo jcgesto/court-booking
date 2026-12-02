@@ -204,3 +204,26 @@ It is saved in the same transaction as the changes the event causes, so the reco
 **Decision.** Pending: first, the cancellation policy.
 
 **Done when** a cancellation can refund part of the amount charged, a payment can hold several refunds with their own status, the refund webhook records refunds made in the Dashboard whatever their amount, and `docs/refund-flow.md` (and its `.es.md` twin) describes it.
+
+### Model the club, for several clubs
+
+**Goal.** Let the platform serve several clubs, each with its own configuration. Today there is a single, implicit club: its settings are constants and environment variables spread over the code.
+
+**What becomes the club's configuration** (today, and where):
+
+- Time zone: `LOCAL_TIME_ZONE`, read by `CancelReservationUseCase` (TODO there).
+- Currency: `CURRENCY` in `StripePaymentGateway` and again in `ReservationConfirmedMail` (TODO in the email only).
+- Cancellation deadlines by who cancels: `DEADLINE_IN_HOURS_BY_REQUESTER` in `CancelReservationUseCase` (TODO there).
+- Email sender: the constant in `src/email/email.module.ts` (TODO there).
+- Possibly its own Stripe account, if each club charges for itself (Stripe Connect; see "Who sells" in `docs/payments.md`). A topic of its own.
+
+**Proposed design.**
+
+- **`Club` is an aggregate of its own**, with its repository, like `Payment`. Its rules are those of its configuration: a valid time zone, whole non-negative deadline hours, a supported currency.
+- **Other aggregates reference it by id, not by containment**: `Court` gets a `clubUuid`, and so do club administrators (see "Authenticate administrators and log their actions"). The club does not hold its courts: a reservation on any court would lock the whole club and load all its courts.
+- **The reservations use cases read it, they do not change it**: they read the club's configuration (time zone, deadline hours, currency) before calling the domain, without taking the club's lock. A read-only query (a `.query.ts`) may be enough, instead of loading the aggregate.
+- **What was applied is copied, not looked up again later**: changing the club's configuration must not rewrite the past. The payment already keeps its amount; it would also keep its currency, taken from the club when the payment is created, and the email and the refund would read it from the payment.
+
+**Decision.** Pending: whether the club lives in the reservations context or in a context of its own for managing clubs that publishes its configuration to reservations. Within reservations is the simplest start.
+
+**Done when** clubs exist with their configuration, courts and club administrators belong to one, every constant and variable listed above is read from the club (or from the payment, for the currency) and their TODOs are gone, and `docs/architecture.md` (and its `.es.md` twin) describes the club aggregate.

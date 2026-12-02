@@ -204,3 +204,26 @@ Se guarda en la misma transacción que los cambios que provoca el evento, así q
 **Decisión.** Pendiente: antes, la política de cancelación.
 
 **Hecho cuando** una cancelación puede devolver parte de lo cobrado, un pago puede tener varios reembolsos con su propio estado, el webhook de reembolso registra los reembolsos hechos en el Dashboard sea cual sea su importe, y `docs/refund-flow.md` (y su gemelo `.es.md`) lo describe.
+
+### Modelar el club, para varios clubs
+
+**Objetivo.** Que la plataforma dé servicio a varios clubs, cada uno con su configuración. Hoy hay un único club implícito: su configuración son constantes y variables de entorno repartidas por el código.
+
+**Qué pasa a ser configuración del club** (hoy, y dónde):
+
+- Zona horaria: `LOCAL_TIME_ZONE`, que lee `CancelReservationUseCase` (con TODO).
+- Moneda: `CURRENCY` en `StripePaymentGateway` y otra vez en `ReservationConfirmedMail` (con TODO solo en el email).
+- Plazos de cancelación según quién cancela: `DEADLINE_IN_HOURS_BY_REQUESTER` en `CancelReservationUseCase` (con TODO).
+- Remitente de los emails: la constante de `src/email/email.module.ts` (con TODO).
+- Quizá su propia cuenta de Stripe, si cada club cobra lo suyo (Stripe Connect; ver "Who sells" en `docs/payments.md`). Un tema en sí mismo.
+
+**Diseño propuesto.**
+
+- **`Club` es un agregado propio**, con su repositorio, como `Payment`. Sus reglas son las de su configuración: una zona horaria válida, horas de plazo enteras y no negativas, una moneda soportada.
+- **Los demás agregados lo referencian por id, no lo contienen**: `Court` lleva un `clubUuid`, y también los administradores de club (ver "Autenticar a los administradores y registrar sus acciones"). El club no contiene sus pistas: una reserva en cualquier pista bloquearía el club entero y cargaría todas sus pistas.
+- **Los casos de uso de reservas lo leen, no lo cambian**: leen la configuración del club (zona horaria, horas de plazo, moneda) antes de llamar al dominio, sin tomar el lock del club. Puede bastar una consulta de solo lectura (un `.query.ts`) en lugar de cargar el agregado.
+- **Lo que se aplicó se copia, no se vuelve a consultar después**: cambiar la configuración del club no debe reescribir el pasado. El pago ya guarda su importe; guardaría también su moneda, tomada del club al crear el pago, y el email y el reembolso la leerían del pago.
+
+**Decisión.** Pendiente: si el club vive en el contexto de reservas o en un contexto propio de gestión de clubs que publica su configuración a reservas. Dentro de reservas es lo más simple para empezar.
+
+**Hecho cuando** existen los clubs con su configuración, las pistas y los administradores de club pertenecen a uno, cada constante y variable de la lista se lee del club (o del pago, en el caso de la moneda) y sus TODO han desaparecido, y `docs/architecture.md` (y su gemelo `.es.md`) describe el agregado del club.
