@@ -282,6 +282,7 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.repository.ts` | Persistence of an aggregate: the port in `domain/<aggregate>/`, the adapter in `infrastructure/persistence/` |
 | `.gateway.ts` | Access to an external service: the port in `application/ports/`, the adapter in `infrastructure/` |
 | `.query.ts` | A read query that loads no aggregate: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
+| `.mail.ts` | An email: a `Mailable` class of `@nestjs/mail` that builds its subject and body, next to the adapter that sends it in `infrastructure/` |
 | `.store.ts` | Stores and checks values that are not an aggregate, such as the reservation access tokens: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
 | `.manager.ts` | Transactions and locks: the ports in `shared/application`, the adapters in `src/database/` (see "Concurrency") |
 | `.lock-key.ts` | A context's lock keys, in `application/` (see "Concurrency") |

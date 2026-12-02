@@ -282,6 +282,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.repository.ts` | Persistencia de un agregado: el puerto en `domain/<agregado>/`, el adaptador en `infrastructure/persistence/` |
 | `.gateway.ts` | Acceso a un servicio externo: el puerto en `application/ports/`, el adaptador en `infrastructure/` |
 | `.query.ts` | Una consulta de lectura que no carga ningún agregado: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
+| `.mail.ts` | Un email: una clase `Mailable` de `@nestjs/mail` que compone su asunto y su cuerpo, junto al adaptador que lo manda en `infrastructure/` |
 | `.store.ts` | Guarda y comprueba valores que no son un agregado, como los tokens de acceso a las reservas: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/database/` (ver "Concurrencia") |
 | `.lock-key.ts` | Las claves de bloqueo de un contexto, en `application/` (ver "Concurrencia") |

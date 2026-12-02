@@ -12,6 +12,7 @@ export const testEnvironmentVariables = {
   STRIPE_TAX_RATE_ID: 'txr_made_up',
   STRIPE_WEBHOOK_SECRET: 'whsec_made_up',
   LOCAL_TIME_ZONE: 'Europe/Madrid',
+  FRONTEND_BASE_URL: 'https://frontend.example',
 } as const
 
 /**

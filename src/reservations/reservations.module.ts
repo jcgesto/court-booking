@@ -19,6 +19,8 @@ import { DrizzlePaymentRepository } from './infrastructure/persistence/drizzle-p
 import { HandleRefundUpdatedUseCase } from './application/use-cases/handle-refund-updated.use-case.js'
 import { ReservationAccessTokenStore } from './application/ports/reservation-access-token.store.js'
 import { DrizzleReservationAccessTokenStore } from './infrastructure/persistence/drizzle-reservation-access-token.store.js'
+import { CustomerNotificationGateway } from './application/ports/customer-notification.gateway.js'
+import { MailCustomerNotificationGateway } from './infrastructure/email/mail-customer-notification.gateway.js'
 
 @Module({
   imports: [],
@@ -27,6 +29,10 @@ import { DrizzleReservationAccessTokenStore } from './infrastructure/persistence
     { provide: CourtRepository, useClass: DrizzleCourtRepository },
     { provide: PaymentRepository, useClass: DrizzlePaymentRepository },
     { provide: PaymentGateway, useClass: StripePaymentGateway },
+    {
+      provide: CustomerNotificationGateway,
+      useClass: MailCustomerNotificationGateway,
+    },
     {
       provide: ReservationAccessTokenStore,
       useClass: DrizzleReservationAccessTokenStore,
