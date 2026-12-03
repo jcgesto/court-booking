@@ -38,11 +38,13 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 ### Autorizar a los clientes con el token secreto de la reserva `[blocks production]`
 
-**Problema.** El endpoint de cliente que cancela una reserva (`DELETE /court/:courtUuid/reservation/:reservationUuid`) autoriza solo con el id de la reserva. "Reservation without registration" en `docs/privacy.md` y `.claude/rules/personal-data.md` lo prohíben: cualquiera que conozca o adivine el id de una reserva podría cancelar la de otro y provocar su reembolso. De momento el endpoint sigue adelante sin él, para poder construir y probar el resto del flujo.
+**Problema.** El endpoint de cliente que cancela una reserva (`POST /court/:courtUuid/reservation/:reservationUuid/cancellation`) autoriza solo con el id de la reserva. "Reservation without registration" en `docs/privacy.md` y `.claude/rules/personal-data.md` lo prohíben: cualquiera que conozca o adivine el id de una reserva podría cancelar la de otro y provocar su reembolso. De momento el endpoint sigue adelante sin él, para poder construir y probar el resto del flujo.
 
-**Qué hace falta.** El token secreto que describe `docs/privacy.md`, que va en el enlace de gestión del email de confirmación (los emails tampoco existen todavía) y que exige todo endpoint de cliente que lea o cambie una reserva. Está diseñado en `docs/reservation-access-token.md`.
+**Qué está hecho.** El token secreto que describe `docs/privacy.md` existe, como lo diseña `docs/reservation-access-token.md`: se emite cuando el pago activa la reserva y se manda en el enlace del email de confirmación.
 
-**Hecho cuando** el token existe, los endpoints de cliente rechazan una petición sin un token válido para esa reserva, y sus tests lo cubren.
+**Qué hace falta.** La guarda que lo exige en todo endpoint de cliente que lea o cambie una reserva: lee la cabecera `X-Reservation-Token`, lo verifica contra la reserva de la ruta y responde 404 si falta o no coincide (ver "Cómo se comprueba" en `docs/reservation-access-token.md`). Y un transporte de correo de producción, sin el que ningún cliente recibe el token.
+
+**Hecho cuando** los endpoints de cliente rechazan una petición sin un token válido para esa reserva, sus tests lo cubren, y el email de confirmación llega a los clientes en producción.
 
 ### Autenticar a los administradores y registrar sus acciones `[blocks production]`
 
@@ -227,3 +229,15 @@ Se guarda en la misma transacción que los cambios que provoca el evento, así q
 **Decisión.** Pendiente: si el club vive en el contexto de reservas o en un contexto propio de gestión de clubs que publica su configuración a reservas. Dentro de reservas es lo más simple para empezar.
 
 **Hecho cuando** existen los clubs con su configuración, las pistas y los administradores de club pertenecen a uno, cada constante y variable de la lista se lee del club (o del pago, en el caso de la moneda) y sus TODO han desaparecido, y `docs/architecture.md` (y su gemelo `.es.md`) describe el agregado del club.
+
+### Mandar los emails con una bandeja de salida transaccional
+
+**Problema.** El email de confirmación se manda después de confirmar la transacción y antes de que responda el webhook de pago (ver el paso 4 en `docs/reservation-flow.md`). Si el proceso muere entre las dos cosas, la reserva queda confirmada pero el email nunca se manda; si el envío falla tras los reintentos de `@nestjs/mail`, solo queda en el log. Las dos cosas son raras, y de momento un email perdido se resuelve a mano.
+
+**Propuesta.** `@nestjs/outbox`, que `@nestjs/mail` documenta como la forma de mandar después de confirmar: el caso de uso añade un mensaje a una tabla de bandeja de salida en la misma transacción (`outbox.add(tx, …)`), un proceso aparte lo manda desde un manejador `@OnOutboxMessage` con los reintentos del mailer desactivados, y los fallos definitivos van a una tabla de mensajes muertos. Los casos de uso no cambiarían, solo el adaptador de `CustomerNotificationGateway`; la llamada pasaría a estar dentro de la transacción.
+
+**Coste.** Sus propias tablas y migraciones, un proceso de reenvío funcionando, una tabla de mensajes muertos que alguien tiene que vigilar, que `withLock` pase la transacción en curso a su función, y un paquete joven (ver "Alternatives considered" en `docs/refund-flow.md`).
+
+**Decisión.** Pendiente: compensa cuando haya varios efectos que no deben perderse (más emails, avisos al club) o cuando empiecen a perderse emails.
+
+**Hecho cuando** los emails se mandan desde la bandeja de salida, un fallo se reintenta y después queda como mensaje muerto, y `docs/reservation-flow.md` (y su gemelo `.es.md`) lo describe.

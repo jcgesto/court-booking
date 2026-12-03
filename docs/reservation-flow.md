@@ -50,8 +50,8 @@ On Stripe's page. The payment is charged directly; there is no separate authoriz
 
 The webhook verifies that the notification comes from Stripe and handles `checkout.session.completed`. It finds the reservation by its `bookingId` and, holding the court's lock:
 
-- **The reservation is `PENDING`.** It becomes `ACTIVE` and the payment `COMPLETED`, and they are saved. The payment keeps the session's `payment_intent` as `gatewayPaymentId`, which refunds are made against (see `docs/refund-flow.md`). It is null when the session has none (a total of 0 creates no PaymentIntent).
-- **The reservation is already `ACTIVE` or `COMPLETED`** (a repeated notification: a `COMPLETED` reservation was `ACTIVE` before, so its payment was already applied). Nothing changes.
+- **The reservation is `PENDING`.** It becomes `ACTIVE` and the payment `COMPLETED`, and they are saved. The payment keeps the session's `payment_intent` as `gatewayPaymentId`, which refunds are made against (see `docs/refund-flow.md`). It is null when the session has none (a total of 0 creates no PaymentIntent). The reservation's access token is issued in the same transaction, and once the transaction commits, and before the webhook answers, the confirmation email is sent with the link to manage the reservation (see `docs/reservation-access-token.md`). If the email cannot be sent, it is logged with the reservation's id and the webhook still answers 200: the reservation is paid and stays active.
+- **The reservation is already `ACTIVE` or `COMPLETED`** (a repeated notification: a `COMPLETED` reservation was `ACTIVE` before, so its payment was already applied). Nothing changes: no new token is issued and no email is sent.
 - **Any other case** (the reservation is `EXPIRED` or `CANCELED`, or does not exist) should not happen, because the job expires the session before the reservation leaves `PENDING`. It is logged as an error with the ids only, the webhook answers 200 so Stripe does not retry a notification that can never succeed, and it is resolved by hand. There is no automatic refund.
 
 The reservation is only confirmed when the session's `payment_status` is `paid`. With asynchronous payment methods a session can be `complete` while the money has not arrived yet; they are excluded when the session is created (step 2), so `checkout.session.async_payment_succeeded` and `checkout.session.async_payment_failed` are not handled.
@@ -112,15 +112,14 @@ Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_
 
 ### Differences from the current code
 
-- There is no webhook, so reservations never become `ACTIVE` and payments never become `COMPLETED` yet.
 - The scheduled job runs on every instance of the application: nothing makes it run on a single one yet. `waitForCompletion` only stops a run from overlapping the previous one within the same instance. Two instances running it at once is safe, because each reservation is expired only if it is still `PENDING`, but it does the work twice.
 - A failed expiration is logged with the whole error object, not with the ids only, and a database error can carry personal data. See "Log errors without personal data" in `docs/roadmap.md`.
 
 ## Pending decisions
 
 - Whether `checkout.session.expired` is also processed, or the job alone marks reservations as `EXPIRED`.
-- How repeated webhook events are discarded (storing `event.id`, or relying on the transitions being idempotent).
+- Whether repeated webhook events are also discarded by their `event.id` (see "Store the payment gateway events we receive" in `docs/roadmap.md`). Today the transitions are idempotent: a repeated event changes nothing.
 - What the job does when it finds a session `complete` whose webhook never arrived: wait, or confirm the reservation itself.
-- Emails: which ones are sent (confirmed, expired, refunded) and with which provider.
+- Emails: the confirmation is sent; whether the customer is also emailed when a reservation expires or is refunded, and the production provider (there is no production mail transport yet).
 - Return pages: URLs, whether `cancel_url` is used, and the endpoint that returns the status with the secret token.
 - Cancellation policy and refunds (also pending in `docs/payments.md`; how a refund works in Stripe and its own pending decisions are in `docs/refund-flow.md`).

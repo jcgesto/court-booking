@@ -30,8 +30,8 @@ Tabla `reservation_access_token`:
 
 ## Cuándo se emite y cómo llega al cliente
 
-- **Cuando se confirma el pago**, en el mismo paso que manda el email de confirmación: se genera el token, se guarda su hash y se manda el token, y después desaparece. No se puede emitir al hacer la reserva, porque el email se manda más tarde, cuando llega el webhook del pago, y para entonces el token en claro se habría perdido.
-- **En el email**, el token va en el fragmento del enlace (`https://…/reserva#token=…`). El fragmento no se manda al servidor, así que no acaba en los registros de acceso ni en la cabecera `Referer`.
+- **Cuando se confirma el pago**, en el mismo paso que manda el email de confirmación: se genera el token, se guarda su hash y se manda el token, y después desaparece. Solo cuando el pago activa de verdad la reserva (lo dice `activateReservation`): un evento de pago repetido la encuentra ya activa, y ni emite un token nuevo ni manda un segundo email. No se puede emitir al hacer la reserva, porque el email se manda más tarde, cuando llega el webhook del pago, y para entonces el token en claro se habría perdido.
+- **En el email**, el token va en el fragmento del enlace para gestionar la reserva: `{FRONTEND_BASE_URL}/court/{courtUuid}/reservation/{reservationUuid}#token=…`. El fragmento no se manda al servidor, así que no acaba en los registros de acceso ni en la cabecera `Referer`.
 - **En cada petición**, el frontend lo manda en una cabecera, `X-Reservation-Token`. Nunca en la ruta ni en la query, y nunca en las URLs que pasan por Stripe (`success_url`), que Stripe guarda en sus registros.
 
 ## Cómo se comprueba
@@ -66,5 +66,6 @@ export abstract class ReservationAccessTokenStore {
 
 ## Decisiones
 
-- **Mientras no haya emails, el token se emite pero no se entrega.** El caso de uso del pago completado lo emite y guarda su hash, con un TODO para mandarlo en el email de confirmación; nada lo devuelve. Así que ningún cliente tiene todavía un token, y los endpoints de cliente siguen sin proteger hasta que haya emails (un bloqueante de producción, ver el roadmap).
+- **El token se entrega en el email de confirmación.** El caso de uso del pago completado lo emite y se lo pasa a `CustomerNotificationGateway.sendReservationConfirmed` (ver "Pasos" en `docs/reservation-flow.md`). Todavía no hay transporte de correo de producción, así que en desarrollo el email se escribe en `var/mail` (ver "Emails al cliente" en `docs/privacy.md`).
+- **Los endpoints de cliente todavía no exigen el token.** Falta la guarda que lo comprueba: un bloqueante de producción, ver el roadmap.
 - **El sufijo del fichero del puerto es `.store.ts`**: algo que guarda y comprueba valores sin ser el repositorio de un agregado (ver "File names" en `docs/architecture.md`).

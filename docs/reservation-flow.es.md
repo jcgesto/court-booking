@@ -50,8 +50,8 @@ En la página de Stripe. El pago se cobra directamente; no hay autorización y c
 
 El webhook comprueba que el aviso viene de Stripe y procesa `checkout.session.completed`. Busca la reserva por su `bookingId` y, con el bloqueo de la pista:
 
-- **La reserva está `PENDING`.** Pasa a `ACTIVE` y el pago a `COMPLETED`, y se guardan. El pago guarda el `payment_intent` de la sesión como `gatewayPaymentId`, contra el que se hacen los reembolsos (ver `docs/refund-flow.md`). Es null si la sesión no tiene ninguno (un total de 0 no crea PaymentIntent).
-- **La reserva ya está `ACTIVE` o `COMPLETED`** (un aviso repetido: una reserva `COMPLETED` estuvo antes `ACTIVE`, así que su pago ya se aplicó). No cambia nada.
+- **La reserva está `PENDING`.** Pasa a `ACTIVE` y el pago a `COMPLETED`, y se guardan. El pago guarda el `payment_intent` de la sesión como `gatewayPaymentId`, contra el que se hacen los reembolsos (ver `docs/refund-flow.md`). Es null si la sesión no tiene ninguno (un total de 0 no crea PaymentIntent). En la misma transacción se emite el token de acceso a la reserva, y cuando la transacción se confirma, y antes de que el webhook responda, se manda el email de confirmación con el enlace para gestionar la reserva (ver `docs/reservation-access-token.md`). Si el email no se puede mandar, se registra con el id de la reserva y el webhook responde 200 igualmente: la reserva está pagada y sigue activa.
+- **La reserva ya está `ACTIVE` o `COMPLETED`** (un aviso repetido: una reserva `COMPLETED` estuvo antes `ACTIVE`, así que su pago ya se aplicó). No cambia nada: no se emite un token nuevo ni se manda un email.
 - **Cualquier otro caso** (la reserva está `EXPIRED` o `CANCELED`, o no existe) no debería ocurrir, porque el job expira la sesión antes de que la reserva salga de `PENDING`. Se registra como error, solo con los ids, el webhook responde 200 para que Stripe no reintente un aviso que nunca va a funcionar, y se resuelve a mano. No hay reembolso automático.
 
 La reserva solo se confirma cuando el `payment_status` de la sesión es `paid`. Con métodos de pago asíncronos, una sesión puede estar `complete` sin que el dinero haya llegado todavía; se excluyen al crear la sesión (paso 2), así que no se procesan `checkout.session.async_payment_succeeded` ni `checkout.session.async_payment_failed`.
@@ -112,15 +112,14 @@ Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_
 
 ### Diferencias con el código actual
 
-- No hay webhook, así que todavía ninguna reserva pasa a `ACTIVE` ni ningún pago a `COMPLETED`.
 - El job programado se ejecuta en todas las instancias de la aplicación: todavía nada hace que se ejecute en una sola. `waitForCompletion` solo evita que una pasada se solape con la anterior dentro de la misma instancia. Que dos instancias lo ejecuten a la vez es seguro, porque cada reserva solo se expira si sigue `PENDING`, pero se hace el trabajo dos veces.
 - Una expiración fallida se registra con el objeto de error entero, no solo con los ids, y un error de base de datos puede llevar datos personales. Ver "Registrar errores sin datos personales" en `docs/roadmap.md`.
 
 ## Decisiones pendientes
 
 - Si se procesa también `checkout.session.expired`, o solo el job marca las reservas como `EXPIRED`.
-- Cómo se descartan los eventos repetidos del webhook (guardando `event.id`, o confiando en que las transiciones sean idempotentes).
+- Si los eventos repetidos del webhook se descartan también por su `event.id` (ver "Guardar los eventos que recibimos de la pasarela de pago" en `docs/roadmap.md`). Hoy las transiciones son idempotentes: un evento repetido no cambia nada.
 - Qué hace el job cuando encuentra una sesión `complete` cuyo webhook nunca llegó: esperar, o confirmar él mismo la reserva.
-- Emails: cuáles se mandan (confirmada, caducada, reembolsada) y con qué proveedor.
+- Emails: el de confirmación se manda; falta decidir si también se escribe al cliente cuando una reserva caduca o se reembolsa, y el proveedor de producción (todavía no hay transporte de correo de producción).
 - Páginas de vuelta: URLs, si se usa `cancel_url`, y el endpoint que devuelve el estado con el token secreto.
 - Política de cancelación y reembolsos (también pendiente en `docs/payments.md`; cómo funciona un reembolso en Stripe y sus propias decisiones pendientes están en `docs/refund-flow.md`).

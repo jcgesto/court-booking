@@ -30,8 +30,8 @@ Table `reservation_access_token`:
 
 ## When it is issued and how it reaches the customer
 
-- **When the payment is confirmed**, in the same step that sends the confirmation email: the token is generated, its hash stored and the token sent, and then it is gone. It cannot be issued when the reservation is made, because the email is sent later, when the payment webhook arrives, and by then the token in clear would be lost.
-- **In the email**, the token goes in the link's fragment (`https://…/reservation#token=…`). A fragment is not sent to the server, so it ends up neither in access logs nor in the `Referer` header.
+- **When the payment is confirmed**, in the same step that sends the confirmation email: the token is generated, its hash stored and the token sent, and then it is gone. Only when the payment actually activates the reservation (`activateReservation` says so): a repeated payment event finds it already active, and neither issues a new token nor sends a second email. It cannot be issued when the reservation is made, because the email is sent later, when the payment webhook arrives, and by then the token in clear would be lost.
+- **In the email**, the token goes in the fragment of the link to manage the reservation: `{FRONTEND_BASE_URL}/court/{courtUuid}/reservation/{reservationUuid}#token=…`. A fragment is not sent to the server, so it ends up neither in access logs nor in the `Referer` header.
 - **In every request**, the frontend sends it in a header, `X-Reservation-Token`. Never in the path or the query, and never in the URLs that go through Stripe (`success_url`), which Stripe keeps in its records.
 
 ## How it is checked
@@ -66,5 +66,6 @@ export abstract class ReservationAccessTokenStore {
 
 ## Decisions
 
-- **Until there are emails, the token is issued but not delivered.** The payment completed use case issues it and stores its hash, with a TODO to send it in the confirmation email; nothing returns it. So no customer has a token yet, and the customer endpoints stay unprotected until emails exist (a production blocker, see the roadmap).
+- **The token is delivered in the confirmation email.** The payment completed use case issues it and passes it to `CustomerNotificationGateway.sendReservationConfirmed` (see "Steps" in `docs/reservation-flow.md`). There is no production mail transport yet, so in development the email is written to `var/mail` (see "Emails to the customer" in `docs/privacy.md`).
+- **The customer endpoints do not require the token yet.** The guard that checks it is still to be written: a production blocker, see the roadmap.
 - **The port's file suffix is `.store.ts`**: something that stores and checks values without being the repository of an aggregate (see "File names" in `docs/architecture.md`).

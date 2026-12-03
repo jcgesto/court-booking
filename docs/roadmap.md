@@ -38,11 +38,13 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 ### Authorise customers with the reservation's secret token `[blocks production]`
 
-**Problem.** The customer endpoint that cancels a reservation (`DELETE /court/:courtUuid/reservation/:reservationUuid`) authorises with the reservation's id alone. "Reservation without registration" in `docs/privacy.md` and `.claude/rules/personal-data.md` forbid it: anyone who knows or guesses a reservation's id could cancel someone else's reservation, and trigger its refund. The endpoint goes ahead without it for now, so that the rest of the flow can be built and tested.
+**Problem.** The customer endpoint that cancels a reservation (`POST /court/:courtUuid/reservation/:reservationUuid/cancellation`) authorises with the reservation's id alone. "Reservation without registration" in `docs/privacy.md` and `.claude/rules/personal-data.md` forbid it: anyone who knows or guesses a reservation's id could cancel someone else's reservation, and trigger its refund. The endpoint goes ahead without it for now, so that the rest of the flow can be built and tested.
 
-**What is needed.** The secret token that `docs/privacy.md` describes, sent in the management link of the confirmation email (emails do not exist yet either) and required by every customer endpoint that reads or changes a reservation. It is designed in `docs/reservation-access-token.md`.
+**What is done.** The secret token that `docs/privacy.md` describes exists, as `docs/reservation-access-token.md` designs it: it is issued when the payment activates the reservation and sent in the link of the confirmation email.
 
-**Done when** the token exists, the customer endpoints refuse a request without a valid token for that reservation, and their tests cover it.
+**What is needed.** The guard that requires it on every customer endpoint that reads or changes a reservation: it reads the `X-Reservation-Token` header, verifies it against the reservation in the path, and answers 404 when it is missing or wrong (see "How it is checked" in `docs/reservation-access-token.md`). Also a production mail transport, without which no customer receives the token.
+
+**Done when** the customer endpoints refuse a request without a valid token for that reservation, their tests cover it, and the confirmation email reaches customers in production.
 
 ### Authenticate administrators and log their actions `[blocks production]`
 
@@ -227,3 +229,15 @@ It is saved in the same transaction as the changes the event causes, so the reco
 **Decision.** Pending: whether the club lives in the reservations context or in a context of its own for managing clubs that publishes its configuration to reservations. Within reservations is the simplest start.
 
 **Done when** clubs exist with their configuration, courts and club administrators belong to one, every constant and variable listed above is read from the club (or from the payment, for the currency) and their TODOs are gone, and `docs/architecture.md` (and its `.es.md` twin) describes the club aggregate.
+
+### Send emails through a transactional outbox
+
+**Problem.** The confirmation email is sent after the transaction commits and before the payment webhook answers (see step 4 in `docs/reservation-flow.md`). If the process dies between the two, the reservation is confirmed but the email is never sent; if sending fails after `@nestjs/mail`'s retries, it is only logged. Both are rare, and a lost email is resolved by hand for now.
+
+**Proposal.** `@nestjs/outbox`, which `@nestjs/mail` documents as the way to send after a commit: the use case adds a message to an outbox table in the same transaction (`outbox.add(tx, …)`), a relay process sends it from an `@OnOutboxMessage` handler with the mailer's own retries off, and permanent failures go to a dead letter table. The use cases would not change, only the adapter of `CustomerNotificationGateway`; the call to it would move inside the transaction.
+
+**Cost.** Its own tables and migrations, a relay running, a dead letter table that someone has to watch, `withLock` passing the transaction in progress to its callback, and a young package (see "Alternatives considered" in `docs/refund-flow.md`).
+
+**Decision.** Pending: worth it when there are several side effects that must not be lost (more emails, notices to the club) or when lost emails start to happen.
+
+**Done when** emails are sent from the outbox, a failure is retried and then kept as a dead letter, and `docs/reservation-flow.md` (and its `.es.md` twin) describes it.
