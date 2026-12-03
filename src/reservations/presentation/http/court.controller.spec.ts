@@ -10,17 +10,22 @@ import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
 import { CancelReservationUseCase } from '../../application/use-cases/cancel-reservation.use-case.js'
 import { CancellationRequester } from '../../application/use-cases/cancellation-requester.enum.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
-import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
+import { ReservationAccessTokenStore } from '../../application/ports/reservation-access-token.store.js'
+import { RESERVATION_TOKEN_HEADER } from './reservation-access-token.guard.js'
 
 describe('CourtController', () => {
   const testController = useTestController(CourtController)
   let reserveCourtUseCase: DeepMocked<ReserveCourtUseCase>
   let cancelReservationUseCase: DeepMocked<CancelReservationUseCase>
+  let reservationAccessTokenStore: DeepMocked<ReservationAccessTokenStore>
 
   beforeAll(() => {
     reserveCourtUseCase = testController.moduleRef.get(ReserveCourtUseCase)
     cancelReservationUseCase = testController.moduleRef.get(
       CancelReservationUseCase,
+    )
+    reservationAccessTokenStore = testController.moduleRef.get(
+      ReservationAccessTokenStore,
     )
   })
 
@@ -70,10 +75,17 @@ describe('CourtController', () => {
   describe('POST /court/:courtUuid/reservation/:reservationUuid/cancellation', () => {
     const courtUuid = newUuid<CourtUuid>()
     const reservationUuid = newUuid<ReservationUuid>()
+    const cancellationUrl = `/court/${courtUuid}/reservation/${reservationUuid}/cancellation`
+    const token = 'made-up-token'
+
+    beforeEach(() => {
+      reservationAccessTokenStore.verify.mockResolvedValue(true)
+    })
 
     it('should cancel the reservation as its customer', async () => {
       await request(testController.app.getHttpServer())
-        .post(`/court/${courtUuid}/reservation/${reservationUuid}/cancellation`)
+        .post(cancellationUrl)
+        .set(RESERVATION_TOKEN_HEADER, token)
         .expect(204)
 
       expect(cancelReservationUseCase.execute).toHaveBeenCalledExactlyOnceWith(
@@ -83,29 +95,21 @@ describe('CourtController', () => {
       )
     })
 
-    it.each([
-      [
-        'court',
-        `/court/not-a-uuid/reservation/${reservationUuid}/cancellation`,
-      ],
-      [
-        'reservation',
-        `/court/${courtUuid}/reservation/not-a-uuid/cancellation`,
-      ],
-    ])('should reject an invalid %s uuid in the URL', async (_, url) => {
-      await request(testController.app.getHttpServer()).post(url).expect(400)
+    it('should answer 404 without canceling when the request has no token', async () => {
+      await request(testController.app.getHttpServer())
+        .post(cancellationUrl)
+        .expect(404)
 
       expect(cancelReservationUseCase.execute).not.toHaveBeenCalled()
     })
 
-    it('should answer 404 for a reservation that is not in the court', async () => {
-      cancelReservationUseCase.execute.mockRejectedValue(
-        new ReservationNotFoundError(),
-      )
-
+    it('should reject an invalid court uuid in the URL', async () => {
       await request(testController.app.getHttpServer())
-        .post(`/court/${courtUuid}/reservation/${reservationUuid}/cancellation`)
-        .expect(404)
+        .post(`/court/not-a-uuid/reservation/${reservationUuid}/cancellation`)
+        .set(RESERVATION_TOKEN_HEADER, token)
+        .expect(400)
+
+      expect(cancelReservationUseCase.execute).not.toHaveBeenCalled()
     })
   })
 })

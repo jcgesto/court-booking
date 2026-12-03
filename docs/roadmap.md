@@ -40,17 +40,19 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 **Problem.** The customer endpoint that cancels a reservation (`POST /court/:courtUuid/reservation/:reservationUuid/cancellation`) authorises with the reservation's id alone. "Reservation without registration" in `docs/privacy.md` and `.claude/rules/personal-data.md` forbid it: anyone who knows or guesses a reservation's id could cancel someone else's reservation, and trigger its refund. The endpoint goes ahead without it for now, so that the rest of the flow can be built and tested.
 
-**What is done.** The secret token that `docs/privacy.md` describes exists, as `docs/reservation-access-token.md` designs it: it is issued when the payment activates the reservation and sent in the link of the confirmation email.
+**What is done.** The secret token that `docs/privacy.md` describes exists, as `docs/reservation-access-token.md` designs it: it is issued when the payment activates the reservation and sent in the link of the confirmation email. `ReservationAccessTokenGuard` requires it on the customer endpoint that cancels a reservation, and answers 404 when it is missing or wrong.
 
-**What is needed.** The guard that requires it on every customer endpoint that reads or changes a reservation: it reads the `X-Reservation-Token` header, verifies it against the reservation in the path, and answers 404 when it is missing or wrong (see "How it is checked" in `docs/reservation-access-token.md`). Also a production mail transport, without which no customer receives the token.
+**What is needed.** A production mail transport, without which no customer receives the token. Every new customer endpoint that reads or changes a reservation takes the same guard.
 
-**Done when** the customer endpoints refuse a request without a valid token for that reservation, their tests cover it, and the confirmation email reaches customers in production.
+**Done when** the confirmation email reaches customers in production.
 
 ### Authenticate administrators and log their actions `[blocks production]`
 
 **Problem.** The administration endpoints (`/admin/court`: creating courts and canceling reservations) are not protected, so anyone can call them, and canceling one triggers a refund. "Administrators" in `docs/privacy.md` says they are protected by authentication and that their actions are logged: who, what and when, with ids and without personal data.
 
 **What is needed.** An authentication system for administrators, which does not exist yet and is not going to be built for now: who an administrator is, how they sign in (Nest has `@nestjs/authentication` and `@nestjs/authorization`, see `AGENTS.md`), and a guard on every `/admin` endpoint. Then the log of their actions.
+
+**Separate who asks from whether they may.** The customer's guard authenticates and authorises at once, because a token per reservation is both. With administrators, guards would only resolve who is asking (the holder of reservation X, an administrator of club Y, the platform administrator) and leave it on the request; the use case would receive that requester instead of today's `CancellationRequester` and decide whether they may act and with which deadline. The authorisation rules would then live in the application and be tested there, as `@nestjs/authorization` proposes with its policies.
 
 **Done when** every `/admin` endpoint refuses an unauthenticated request, each administration action is logged as `docs/privacy.md` says, and the tests cover both.
 

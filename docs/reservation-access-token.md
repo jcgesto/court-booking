@@ -67,5 +67,5 @@ export abstract class ReservationAccessTokenStore {
 ## Decisions
 
 - **The token is delivered in the confirmation email.** The payment completed use case issues it and passes it to `CustomerNotificationGateway.sendReservationConfirmed` (see "Steps" in `docs/reservation-flow.md`). There is no production mail transport yet, so in development the email is written to `var/mail` (see "Emails to the customer" in `docs/privacy.md`).
-- **The customer endpoints do not require the token yet.** The guard that checks it is still to be written: a production blocker, see the roadmap.
+- **The guard is `ReservationAccessTokenGuard`** (`presentation/http`), on the customer endpoint that cancels a reservation. It validates the route's `reservationUuid` itself before calling `verify`, because guards run before the route's pipes. It both authenticates and authorises, since a token per reservation is both: when administrators sign in, the request's requester would be resolved by guards and authorised by the use case (see "Authenticate administrators and log their actions" in the roadmap).
 - **The port's file suffix is `.store.ts`**: something that stores and checks values without being the repository of an aggregate (see "File names" in `docs/architecture.md`).

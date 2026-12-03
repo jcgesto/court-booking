@@ -281,6 +281,7 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.http-status.ts` | A context's HTTP contract: the status for each of its errors (see "Errors") |
 | `.repository.ts` | Persistence of an aggregate: the port in `domain/<aggregate>/`, the adapter in `infrastructure/persistence/` |
 | `.gateway.ts` | Access to an external service: the port in `application/ports/`, the adapter in `infrastructure/` |
+| `.guard.ts` | A Nest guard that decides whether a request reaches its endpoint, in `presentation/http/` |
 | `.query.ts` | A read query that loads no aggregate: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
 | `.mail.ts` | An email: a `Mailable` class of `@nestjs/mail` that builds its subject and body, next to the adapter that sends it in `infrastructure/` |
 | `.store.ts` | Stores and checks values that are not an aggregate, such as the reservation access tokens: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |

@@ -21,6 +21,8 @@ import { ReservationStatus } from '../../domain/shared/reservation-status.enum.j
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
+import { ReservationAccessTokenStore } from '../../application/ports/reservation-access-token.store.js'
+import { RESERVATION_TOKEN_HEADER } from './reservation-access-token.guard.js'
 
 describe('CourtController (e2e)', () => {
   const db = useTestDatabase()
@@ -77,14 +79,16 @@ describe('CourtController (e2e)', () => {
         .build()
       await testApp.app.get(CourtRepository).save(court)
       const [reservation] = court.activeAndPendingReservations
-      const paymentRepository = testApp.app.get(PaymentRepository)
-      await paymentRepository.save(
+      await testApp.app.get(PaymentRepository).save(
         buildPayment({
           reservationUuid: reservation.uuid,
           status: PaymentStatus.COMPLETED,
           gatewayPaymentId: getGatewayPaymentId(),
         }).build(),
       )
+      const token = await testApp.app
+        .get(ReservationAccessTokenStore)
+        .issue(reservation.uuid)
       const refundId = getGatewayRefundId()
       paymentGateway.createRefund.mockResolvedValue({
         refundId,
@@ -95,6 +99,7 @@ describe('CourtController (e2e)', () => {
         .post(
           `/court/${court.uuid}/reservation/${reservation.uuid}/cancellation`,
         )
+        .set(RESERVATION_TOKEN_HEADER, token)
         .expect(204)
 
       expect(
@@ -103,7 +108,9 @@ describe('CourtController (e2e)', () => {
         }),
       ).toMatchObject({ status: ReservationStatus.CANCELED })
       expect(
-        await paymentRepository.findByReservationUuid(reservation.uuid),
+        await testApp.app
+          .get(PaymentRepository)
+          .findByReservationUuid(reservation.uuid),
       ).toMatchObject({
         status: PaymentStatus.REFUND_CONFIRMED,
         gatewayRefundId: refundId,

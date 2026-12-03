@@ -1,4 +1,12 @@
-import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  HttpCode,
+  Param,
+  Post,
+  UseGuards,
+} from '@nestjs/common'
+import { ReservationAccessTokenGuard } from './reservation-access-token.guard.js'
 import {
   type ReserveCourtBody,
   reserveCourtSchema,
@@ -36,6 +44,7 @@ export class CourtController {
 
   @Post(':courtUuid/reservation/:reservationUuid/cancellation')
   @HttpCode(204)
+  @UseGuards(ReservationAccessTokenGuard)
   async cancelReservation(
     @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
     @Param('reservationUuid', { schema: z.uuid() })

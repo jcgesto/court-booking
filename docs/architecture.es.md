@@ -281,6 +281,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.http-status.ts` | El contrato HTTP de un contexto: el status de cada uno de sus errores (ver "Errores") |
 | `.repository.ts` | Persistencia de un agregado: el puerto en `domain/<agregado>/`, el adaptador en `infrastructure/persistence/` |
 | `.gateway.ts` | Acceso a un servicio externo: el puerto en `application/ports/`, el adaptador en `infrastructure/` |
+| `.guard.ts` | Una guarda de Nest que decide si una petición llega a su endpoint, en `presentation/http/` |
 | `.query.ts` | Una consulta de lectura que no carga ningún agregado: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.mail.ts` | Un email: una clase `Mailable` de `@nestjs/mail` que compone su asunto y su cuerpo, junto al adaptador que lo manda en `infrastructure/` |
 | `.store.ts` | Guarda y comprueba valores que no son un agregado, como los tokens de acceso a las reservas: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |

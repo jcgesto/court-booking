@@ -40,17 +40,19 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 **Problema.** El endpoint de cliente que cancela una reserva (`POST /court/:courtUuid/reservation/:reservationUuid/cancellation`) autoriza solo con el id de la reserva. "Reservation without registration" en `docs/privacy.md` y `.claude/rules/personal-data.md` lo prohíben: cualquiera que conozca o adivine el id de una reserva podría cancelar la de otro y provocar su reembolso. De momento el endpoint sigue adelante sin él, para poder construir y probar el resto del flujo.
 
-**Qué está hecho.** El token secreto que describe `docs/privacy.md` existe, como lo diseña `docs/reservation-access-token.md`: se emite cuando el pago activa la reserva y se manda en el enlace del email de confirmación.
+**Qué está hecho.** El token secreto que describe `docs/privacy.md` existe, como lo diseña `docs/reservation-access-token.md`: se emite cuando el pago activa la reserva y se manda en el enlace del email de confirmación. `ReservationAccessTokenGuard` lo exige en el endpoint de cliente que cancela una reserva, y responde 404 si falta o no coincide.
 
-**Qué hace falta.** La guarda que lo exige en todo endpoint de cliente que lea o cambie una reserva: lee la cabecera `X-Reservation-Token`, lo verifica contra la reserva de la ruta y responde 404 si falta o no coincide (ver "Cómo se comprueba" en `docs/reservation-access-token.md`). Y un transporte de correo de producción, sin el que ningún cliente recibe el token.
+**Qué hace falta.** Un transporte de correo de producción, sin el que ningún cliente recibe el token. Todo endpoint de cliente nuevo que lea o cambie una reserva lleva la misma guarda.
 
-**Hecho cuando** los endpoints de cliente rechazan una petición sin un token válido para esa reserva, sus tests lo cubren, y el email de confirmación llega a los clientes en producción.
+**Hecho cuando** el email de confirmación llega a los clientes en producción.
 
 ### Autenticar a los administradores y registrar sus acciones `[blocks production]`
 
 **Problema.** Los endpoints de administración (`/admin/court`: crear pistas y cancelar reservas) no están protegidos, así que cualquiera puede llamarlos, y cancelar una reserva provoca un reembolso. "Administrators" en `docs/privacy.md` dice que van protegidos por autenticación y que sus acciones se registran: quién, qué y cuándo, con ids y sin datos personales.
 
 **Qué hace falta.** Un sistema de autenticación para administradores, que no existe y que de momento no se va a construir: quién es administrador, cómo entra (Nest tiene `@nestjs/authentication` y `@nestjs/authorization`, ver `AGENTS.md`) y una guarda en cada endpoint de `/admin`. Después, el registro de sus acciones.
+
+**Separar quién pide de si puede.** La guarda del cliente autentica y autoriza a la vez, porque un token por reserva es las dos cosas. Con administradores, las guardas solo resolverían quién pide (el titular de la reserva X, un administrador del club Y, el administrador de la plataforma) y lo dejarían en la petición; el caso de uso recibiría ese solicitante en lugar del `CancellationRequester` actual y decidiría si puede actuar y con qué plazo. Las reglas de autorización vivirían entonces en la aplicación y se probarían allí, como propone `@nestjs/authorization` con sus políticas.
 
 **Hecho cuando** todo endpoint de `/admin` rechaza una petición sin autenticar, cada acción de administración queda registrada como dice `docs/privacy.md`, y los tests cubren las dos cosas.
 
