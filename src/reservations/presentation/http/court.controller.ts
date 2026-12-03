@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   HttpCode,
+  HttpStatus,
   Param,
   Post,
   UseGuards,
@@ -29,7 +30,7 @@ export class CourtController {
   ) {}
 
   @Post(':courtUuid/reservation')
-  @HttpCode(201)
+  @HttpCode(HttpStatus.CREATED)
   async reserveCourt(
     @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
     @Body({ schema: reserveCourtSchema }) body: ReserveCourtBody,
@@ -43,7 +44,7 @@ export class CourtController {
   }
 
   @Post(':courtUuid/reservation/:reservationUuid/cancellation')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   @UseGuards(ReservationAccessTokenGuard)
   async cancelReservation(
     @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
