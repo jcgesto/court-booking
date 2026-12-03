@@ -1,3 +1,4 @@
+import { InMemoryMailTransport, MailTransport } from '@nestjs/mail'
 import request from 'supertest'
 import { useTestApp } from '../../../../test/e2e/test-app.js'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
@@ -19,7 +20,7 @@ describe('StripeWebhookController (e2e)', () => {
   const testApp = useTestApp()
 
   describe('POST /stripe/webhook', () => {
-    it('should activate the reservation of a paid checkout session', async () => {
+    it('should activate the reservation of a paid checkout session and email its confirmation to the customer', async () => {
       const court = buildCourt().withReservation().build()
       const [reservation] = court.activeAndPendingReservations
       await testApp.app.get(CourtRepository).save(court)
@@ -47,6 +48,9 @@ describe('StripeWebhookController (e2e)', () => {
       expect(
         await paymentRepository.findByReservationUuid(reservation.uuid),
       ).toMatchObject({ status: PaymentStatus.COMPLETED, gatewayPaymentId })
+      testApp.app
+        .get<InMemoryMailTransport>(MailTransport)
+        .assertSent({ to: reservation.customer.email.value })
     })
   })
 })

@@ -1,4 +1,7 @@
+import { createMock } from '@golevelup/ts-vitest'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
+import { CustomerNotificationGateway } from '../ports/customer-notification.gateway.js'
+import { ReservationAccessTokenStore } from '../ports/reservation-access-token.store.js'
 import { useTestModule } from '../../../../test/integration/test-module.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtRepository } from '../../domain/court/court.repository.js'
@@ -24,13 +27,27 @@ describe('HandlePaymentCompletedUseCase', () => {
   let useCase: HandlePaymentCompletedUseCase
   let courtRepository: CourtRepository
   let paymentRepository: PaymentRepository
+  let reservationAccessTokenStore: ReservationAccessTokenStore
 
-  const testModule = useTestModule([ReservationsModule])
+  const customerNotificationGateway = createMock<CustomerNotificationGateway>()
+
+  const testModule = useTestModule(
+    [ReservationsModule],
+    [
+      {
+        provide: CustomerNotificationGateway,
+        useValue: customerNotificationGateway,
+      },
+    ],
+  )
 
   beforeAll(() => {
     useCase = testModule.moduleRef.get(HandlePaymentCompletedUseCase)
     courtRepository = testModule.moduleRef.get(CourtRepository)
     paymentRepository = testModule.moduleRef.get(PaymentRepository)
+    reservationAccessTokenStore = testModule.moduleRef.get(
+      ReservationAccessTokenStore,
+    )
   })
 
   const saveReservation = async (
@@ -74,17 +91,98 @@ describe('HandlePaymentCompletedUseCase', () => {
 
   it('should issue the access token of the reservation', async () => {
     const reservationUuid = await saveReservationWithPayment()
+    const issue = vi.spyOn(reservationAccessTokenStore, 'issue')
+
+    await useCase.execute(reservationUuid, getGatewayPaymentId())
+
+    expect(issue).toHaveBeenCalledExactlyOnceWith(reservationUuid)
+  })
+
+  it('should not issue an access token when the reservation cannot be activated', async () => {
+    const reservationUuid = await saveReservationWithPayment(
+      { status: ReservationStatus.EXPIRED },
+      { status: PaymentStatus.EXPIRED },
+    )
+    const issue = vi.spyOn(reservationAccessTokenStore, 'issue')
+
+    await expect(
+      useCase.execute(reservationUuid, getGatewayPaymentId()),
+    ).rejects.toThrow(new ReservationNotFoundError())
+
+    expect(issue).not.toHaveBeenCalled()
+  })
+
+  describe('when the reservation is activated', () => {
+    it('should send the reservation confirmation to the customer with a valid access token', async () => {
+      const court = buildCourt().withReservation().build()
+      const [reservation] = court.activeAndPendingReservations
+      await courtRepository.save(court)
+      const payment = buildPayment({
+        reservationUuid: reservation.uuid,
+      }).build()
+      await paymentRepository.save(payment)
+
+      await useCase.execute(reservation.uuid, getGatewayPaymentId())
+
+      expect(
+        customerNotificationGateway.sendReservationConfirmed,
+      ).toHaveBeenCalledOnce()
+      const [message] =
+        customerNotificationGateway.sendReservationConfirmed.mock.calls[0]
+      expect(message).toMatchObject({
+        customerName: reservation.customer.fullName,
+        customerEmail: reservation.customer.email.value,
+        courtUuid: court.uuid,
+        courtName: court.name,
+        reservationUuid: reservation.uuid,
+        amountInCents: payment.amount,
+        cancellationDeadlineInHours: 24,
+      })
+      expect(message.start.toString()).toBe(
+        reservation.startTime.value.toString(),
+      )
+      expect(message.end.toString()).toBe(reservation.endTime.value.toString())
+      expect(
+        await reservationAccessTokenStore.verify(
+          reservation.uuid,
+          message.accessToken,
+        ),
+      ).toBe(true)
+    })
+
+    it('should keep the reservation active when the confirmation email cannot be sent', async () => {
+      const reservationUuid = await saveReservationWithPayment()
+      customerNotificationGateway.sendReservationConfirmed.mockRejectedValueOnce(
+        new Error('Sending the email failed'),
+      )
+
+      await useCase.execute(reservationUuid, getGatewayPaymentId())
+
+      expect(await findReservation(reservationUuid)).toMatchObject({
+        status: ReservationStatus.ACTIVE,
+      })
+    })
+  })
+
+  it('should neither send an email nor issue a token for a reservation that already was active', async () => {
+    const reservationUuid = await saveReservationWithPayment(
+      { status: ReservationStatus.ACTIVE },
+      {
+        status: PaymentStatus.COMPLETED,
+        gatewayPaymentId: getGatewayPaymentId(),
+      },
+    )
+    const issue = vi.spyOn(reservationAccessTokenStore, 'issue')
 
     await useCase.execute(reservationUuid, getGatewayPaymentId())
 
     expect(
-      await db.query.reservationAccessToken.findFirst({
-        where: { reservationUuid },
-      }),
-    ).toBeDefined()
+      customerNotificationGateway.sendReservationConfirmed,
+    ).not.toHaveBeenCalled()
+    expect(issue).not.toHaveBeenCalled()
   })
 
-  it('should not issue an access token when the reservation cannot be activated', async () => {
+  it('should not send an email when the reservation cannot be activated', async () => {
     const reservationUuid = await saveReservationWithPayment(
       { status: ReservationStatus.EXPIRED },
       { status: PaymentStatus.EXPIRED },
@@ -95,10 +193,8 @@ describe('HandlePaymentCompletedUseCase', () => {
     ).rejects.toThrow(new ReservationNotFoundError())
 
     expect(
-      await db.query.reservationAccessToken.findFirst({
-        where: { reservationUuid },
-      }),
-    ).toBeUndefined()
+      customerNotificationGateway.sendReservationConfirmed,
+    ).not.toHaveBeenCalled()
   })
 
   it('should leave an active reservation and its completed payment unchanged', async () => {

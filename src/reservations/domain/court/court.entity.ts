@@ -167,8 +167,12 @@ export class Court {
     this.findReservation(reservationUuid).expire()
   }
 
-  activateReservation(reservationUuid: ReservationUuid): void {
-    this.findReservation(reservationUuid).activate()
+  /**
+   * Activates a pending reservation of the court once it is paid. An active or completed reservation is left as it is.
+   * @returns whether this call activated it: false when it already was.
+   */
+  activateReservation(reservationUuid: ReservationUuid): boolean {
+    return this.findReservation(reservationUuid).activate()
   }
 
   /**
@@ -200,7 +204,10 @@ export class Court {
     this.findReservation(reservationUuid).cancel(requestedAt, deadlineInHours)
   }
 
-  private findReservation(reservationUuid: ReservationUuid): Reservation {
+  /**
+   * Finds an active or pending reservation of the court, and throws ReservationNotFoundError if the court has none with that uuid.
+   */
+  findReservation(reservationUuid: ReservationUuid): Reservation {
     const reservation = this.activeAndPendingReservations.find(
       (r) => r.uuid === reservationUuid,
     )

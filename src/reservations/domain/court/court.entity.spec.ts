@@ -355,14 +355,44 @@ describe('Court', () => {
     })
   })
 
+  describe('when finding a reservation', () => {
+    it('should return the reservation of the court with that uuid', () => {
+      const court = buildCourt()
+        .withReservation({ start: '10:00', end: '11:00' })
+        .withReservation({ start: '12:00', end: '13:00' })
+        .build()
+      const [, reservation] = court.activeAndPendingReservations
+
+      expect(court.findReservation(reservation.uuid)).toBe(reservation)
+    })
+
+    it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {
+      const court = buildCourt().withReservation().build()
+
+      expect(() => court.findReservation(newUuid<ReservationUuid>())).toThrow(
+        new ReservationNotFoundError(),
+      )
+    })
+  })
+
   describe('when activating a reservation', () => {
-    it('should activate the reservation', () => {
+    it('should activate the reservation and say it did', () => {
       const court = buildCourt().withReservation().build()
       const [reservation] = court.activeAndPendingReservations
 
-      court.activateReservation(reservation.uuid)
+      const activated = court.activateReservation(reservation.uuid)
 
+      expect(activated).toBe(true)
       expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+    })
+
+    it('should say it did not activate a reservation that already was active', () => {
+      const court = buildCourt()
+        .withReservation({ status: ReservationStatus.ACTIVE })
+        .build()
+      const [reservation] = court.activeAndPendingReservations
+
+      expect(court.activateReservation(reservation.uuid)).toBe(false)
     })
 
     it('should throw ReservationNotFoundError for a reservation uuid that is not in the court', () => {

@@ -150,21 +150,23 @@ describe('Reservation', () => {
   })
 
   describe('when activating a reservation', () => {
-    it('should activate a pending reservation', () => {
+    it('should activate a pending reservation and say it did', () => {
       const reservation = buildReservation().build()
 
-      reservation.activate()
+      const activated = reservation.activate()
 
+      expect(activated).toBe(true)
       expect(reservation.status).toBe(ReservationStatus.ACTIVE)
     })
 
     it.each([ReservationStatus.ACTIVE, ReservationStatus.COMPLETED])(
-      'should leave a reservation in status %s unchanged',
+      'should leave a reservation in status %s unchanged and say it did not activate it',
       (status) => {
         const reservation = buildReservation({ status }).build()
 
-        reservation.activate()
+        const activated = reservation.activate()
 
+        expect(activated).toBe(false)
         expect(reservation.status).toBe(status)
       },
     )

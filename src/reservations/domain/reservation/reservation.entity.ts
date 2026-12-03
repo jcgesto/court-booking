@@ -86,12 +86,16 @@ export class Reservation {
     this._status = ReservationStatus.EXPIRED
   }
 
-  activate(): void {
+  /**
+   * Activates a pending reservation once it is paid. An active or completed reservation is left as it is.
+   * @returns whether this call activated it: false when it already was.
+   */
+  activate(): boolean {
     if (
       this._status === ReservationStatus.ACTIVE ||
       this._status === ReservationStatus.COMPLETED
     ) {
-      return
+      return false
     }
 
     if (
@@ -102,6 +106,8 @@ export class Reservation {
     }
 
     this._status = ReservationStatus.ACTIVE
+
+    return true
   }
 
   /**
