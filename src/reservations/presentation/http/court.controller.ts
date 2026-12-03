@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -21,13 +22,23 @@ import z from 'zod'
 import { type ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { CancelReservationUseCase } from '../../application/use-cases/cancel-reservation.use-case.js'
 import { CancellationRequester } from '../../application/use-cases/cancellation-requester.enum.js'
+import {
+  ListCourtsQuery,
+  ListCourtsQueryResult,
+} from '../../application/ports/list-courts.query.js'
 
 @Controller('court')
 export class CourtController {
   constructor(
     private readonly reserveCourtUseCase: ReserveCourtUseCase,
     private readonly cancelReservationUseCase: CancelReservationUseCase,
+    private readonly listCourtsQuery: ListCourtsQuery,
   ) {}
+
+  @Get()
+  async listCourts(): Promise<ListCourtsQueryResult[]> {
+    return this.listCourtsQuery.execute()
+  }
 
   @Post(':courtUuid/reservation')
   @HttpCode(HttpStatus.CREATED)

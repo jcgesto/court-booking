@@ -39,6 +39,21 @@ describe('CourtController (e2e)', () => {
     })
   })
 
+  describe('GET /court', () => {
+    it('should list the stored courts', async () => {
+      const court = buildCourt().build()
+      await testApp.app.get(CourtRepository).save(court)
+
+      const response = await request(testApp.app.getHttpServer())
+        .get('/court')
+        .expect(200)
+
+      expect(response.body).toEqual([
+        { uuid: court.uuid, name: court.name, sport: court.sport },
+      ])
+    })
+  })
+
   describe('POST /court/:courtUuid/reservation', () => {
     it('should reserve the court', async () => {
       // The built court is open every day, so any day works.

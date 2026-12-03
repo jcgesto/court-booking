@@ -21,6 +21,8 @@ import { ReservationAccessTokenStore } from './application/ports/reservation-acc
 import { DrizzleReservationAccessTokenStore } from './infrastructure/persistence/drizzle-reservation-access-token.store.js'
 import { CustomerNotificationGateway } from './application/ports/customer-notification.gateway.js'
 import { MailCustomerNotificationGateway } from './infrastructure/email/mail-customer-notification.gateway.js'
+import { ListCourtsQuery } from './application/ports/list-courts.query.js'
+import { DrizzleListCourtsQuery } from './infrastructure/persistence/drizzle-list-courts.query.js'
 
 @Module({
   imports: [],
@@ -40,6 +42,10 @@ import { MailCustomerNotificationGateway } from './infrastructure/email/mail-cus
     {
       provide: ExpiredReservationsQuery,
       useClass: DrizzleExpiredReservationsQuery,
+    },
+    {
+      provide: ListCourtsQuery,
+      useClass: DrizzleListCourtsQuery,
     },
     CreateEmptyCourtUseCase,
     ReserveCourtUseCase,

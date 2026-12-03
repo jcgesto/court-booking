@@ -12,12 +12,18 @@ import { CancellationRequester } from '../../application/use-cases/cancellation-
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationAccessTokenStore } from '../../application/ports/reservation-access-token.store.js'
 import { RESERVATION_TOKEN_HEADER } from './reservation-access-token.guard.js'
+import {
+  ListCourtsQuery,
+  type ListCourtsQueryResult,
+} from '../../application/ports/list-courts.query.js'
+import { Sport } from '../../domain/court/sport.enum.js'
 
 describe('CourtController', () => {
   const testController = useTestController(CourtController)
   let reserveCourtUseCase: DeepMocked<ReserveCourtUseCase>
   let cancelReservationUseCase: DeepMocked<CancelReservationUseCase>
   let reservationAccessTokenStore: DeepMocked<ReservationAccessTokenStore>
+  let listCourtsQuery: DeepMocked<ListCourtsQuery>
 
   beforeAll(() => {
     reserveCourtUseCase = testController.moduleRef.get(ReserveCourtUseCase)
@@ -27,6 +33,26 @@ describe('CourtController', () => {
     reservationAccessTokenStore = testController.moduleRef.get(
       ReservationAccessTokenStore,
     )
+    listCourtsQuery = testController.moduleRef.get(ListCourtsQuery)
+  })
+
+  describe('GET /court', () => {
+    it('should answer 200 with the courts from the query', async () => {
+      const courts: ListCourtsQueryResult[] = [
+        {
+          uuid: newUuid<CourtUuid>(),
+          name: 'Court A',
+          sport: Sport.TENNIS,
+        },
+      ]
+      listCourtsQuery.execute.mockResolvedValue(courts)
+
+      const response = await request(testController.app.getHttpServer())
+        .get('/court')
+        .expect(200)
+
+      expect(response.body).toEqual(courts)
+    })
   })
 
   describe('POST /court/:courtUuid/reservation', () => {
