@@ -4,7 +4,7 @@ import { court } from './court.table.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { reservation } from './reservation.table.js'
 import { customer } from './customer.table.js'
-import { reservationMapper } from './reservations.mapper.js'
+import { reservationMapper } from './reservation.mapper.js'
 import { CourtOperatingInterval } from '../../domain/court/court-operating-interval.value-object.js'
 
 type CourtRow = InferSelectModel<typeof court>
