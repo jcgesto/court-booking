@@ -7,6 +7,13 @@ paths:
 
 Testing strategy in `docs/architecture.md`, section "Testing strategy".
 
+- **Before writing or changing a test, read "Testing strategy" in `docs/architecture.md`**, even if you think you remember it.
+- **One e2e per endpoint, with a single happy path.** Error paths, status codes and validation belong to the controller tests.
+- **Controller tests check the HTTP contract** (validation, status codes, which use case is called and with what), with the use cases mocked. They do not test the translation of each error to its status: the filter's own test does.
+- **Use case tests stop at their ports.** External boundaries (payment gateway, email) are replaced behind their port, never one layer below (no mail transport, no Stripe client); what an adapter stores and how (a table, a hash) is checked in the adapter's own test.
+- **Test behaviour, not configuration.** Do not read decorator metadata to check that a guard or a pipe is applied; check what the endpoint does with and without it.
+- **A unit with branches of its own** (a guard, a mail class) gets its own unit test; the controller test keeps only what proves it is wired.
+
 - When checking a thrown error, compare it with an instance built with the expected values: `toThrow(new ErrorClass(...))`. Vitest compares its class (`name`), its message and its properties, so it also checks the values that are only used to build the message. `toThrow(ErrorClass)` alone is not enough if the error takes values:
 
   ```ts
