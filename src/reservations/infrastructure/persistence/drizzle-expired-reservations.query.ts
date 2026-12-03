@@ -15,6 +15,9 @@ export class DrizzleExpiredReservationsQuery implements ExpiredReservationsQuery
     const now = new Date()
 
     const payments = await this.transactions.executor.query.payment.findMany({
+      with: {
+        reservation: true,
+      },
       where: {
         reservation: {
           expiresAt: {
@@ -22,9 +25,6 @@ export class DrizzleExpiredReservationsQuery implements ExpiredReservationsQuery
           },
           status: ReservationStatus.PENDING,
         },
-      },
-      with: {
-        reservation: true,
       },
     })
 
