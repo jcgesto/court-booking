@@ -56,20 +56,6 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 **Done when** every `/admin` endpoint refuses an unauthenticated request, each administration action is logged as `docs/privacy.md` says, and the tests cover both.
 
-### Show the courts and their free slots
-
-**Problem.** The API has no read endpoint. A customer cannot list the courts (name, sport, price per slot, opening hours) nor see which slots of a court are free on a day. To reserve today they must already know the court's uuid and guess a free slot; a wrong guess only shows up as the overlap error.
-
-**What is needed.**
-
-- A public endpoint that lists the courts with what a customer needs to choose one.
-- A public endpoint that returns the free slots of a court on a day, from its opening hours for that weekday minus its active and pending reservations (a pending reservation holds the court while it is paid, see `docs/reservation-flow.md`).
-- They expose no customer data and no reservation ids: only which slots are taken.
-
-**Open questions.** Whether the free slots are returned slot by slot (half an hour) or as free ranges; whether past slots of today are left out; how many days ahead a customer may look.
-
-**Done when** a customer can list the courts and see the free slots of one on a day through the API, with their tests.
-
 ### Notify the customer of every change to their reservation
 
 **Problem.** The only email is the confirmation. The customer is not told when their reservation is canceled (above all when the club cancels it), how its refund ends, or when the payment window runs out and the reservation expires.

@@ -56,20 +56,6 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 **Hecho cuando** todo endpoint de `/admin` rechaza una petición sin autenticar, cada acción de administración queda registrada como dice `docs/privacy.md`, y los tests cubren las dos cosas.
 
-### Mostrar las pistas y sus tramos libres
-
-**Problema.** La API no tiene ningún endpoint de lectura. Un cliente no puede listar las pistas (nombre, deporte, precio por tramo, horario) ni ver qué tramos de una pista están libres un día. Para reservar hoy tiene que saber ya el uuid de la pista y adivinar un tramo libre; si se equivoca, solo se entera por el error de solapamiento.
-
-**Qué hace falta.**
-
-- Un endpoint público que liste las pistas con lo que un cliente necesita para elegir una.
-- Un endpoint público que devuelva los tramos libres de una pista un día, a partir de su horario de ese día de la semana menos sus reservas activas y pendientes (una reserva pendiente retiene la pista mientras se paga, ver `docs/reservation-flow.md`).
-- No exponen datos de clientes ni ids de reservas: solo qué tramos están ocupados.
-
-**Preguntas abiertas.** Si los tramos libres se devuelven uno a uno (media hora) o como rangos libres; si se omiten los tramos ya pasados de hoy; cuántos días hacia delante puede mirar un cliente.
-
-**Hecho cuando** un cliente puede listar las pistas y ver los tramos libres de una un día a través de la API, con sus tests.
-
 ### Avisar al cliente de cada cambio en su reserva
 
 **Problema.** El único email es el de confirmación. Al cliente no se le avisa cuando se cancela su reserva (sobre todo si la cancela el club), de cómo acaba su reembolso, ni cuando se agota el plazo de pago y la reserva expira.
