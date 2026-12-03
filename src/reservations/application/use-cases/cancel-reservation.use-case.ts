@@ -13,12 +13,7 @@ import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { CancellationRequester } from './cancellation-requester.enum.js'
-
-// TODO: with several clubs, each club will set these hours in its configuration.
-const DEADLINE_IN_HOURS_BY_REQUESTER: Record<CancellationRequester, number> = {
-  [CancellationRequester.CUSTOMER]: 24,
-  [CancellationRequester.CLUB]: 0,
-}
+import { DEADLINE_IN_HOURS_BY_REQUESTER } from '../reservations.cancellation-deadline.js'
 
 @Injectable()
 export class CancelReservationUseCase {
