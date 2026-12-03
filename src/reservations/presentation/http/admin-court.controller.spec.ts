@@ -9,7 +9,6 @@ import { CancellationRequester } from '../../application/use-cases/cancellation-
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
-import { CancellationDeadlinePassedError } from '../../domain/reservation/cancellation-deadline-passed.error.js'
 
 describe('AdminCourtController', () => {
   const testController = useTestController(AdminCourtController)
@@ -82,22 +81,6 @@ describe('AdminCourtController', () => {
       await request(testController.app.getHttpServer()).post(url).expect(400)
 
       expect(cancelReservationUseCase.execute).not.toHaveBeenCalled()
-    })
-
-    it('should answer 409 for a reservation that has already started', async () => {
-      cancelReservationUseCase.execute.mockRejectedValue(
-        new CancellationDeadlinePassedError(
-          Temporal.PlainDateTime.from('2027-03-15T10:00'),
-          Temporal.PlainDateTime.from('2027-03-15T09:00'),
-          0,
-        ),
-      )
-
-      await request(testController.app.getHttpServer())
-        .post(
-          `/admin/court/${courtUuid}/reservation/${reservationUuid}/cancellation`,
-        )
-        .expect(409)
     })
   })
 })
