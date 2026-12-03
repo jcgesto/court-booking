@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common'
 import { ReservationAccessTokenGuard } from './reservation-access-token.guard.js'
@@ -26,6 +27,15 @@ import {
   ListCourtsQuery,
   ListCourtsQueryResult,
 } from '../../application/ports/list-courts.query.js'
+import {
+  type ListCourtReservationsParams,
+  listCourtReservationsSchema,
+} from './list-court-reservations.schema.js'
+import {
+  ListCourtReservationsUseCase,
+  ListCourtReservationsUseCaseInput,
+  ListCourtReservationsUseCaseResult,
+} from '../../application/use-cases/list-court-reservations.use-case.js'
 
 @Controller('court')
 export class CourtController {
@@ -33,11 +43,26 @@ export class CourtController {
     private readonly reserveCourtUseCase: ReserveCourtUseCase,
     private readonly cancelReservationUseCase: CancelReservationUseCase,
     private readonly listCourtsQuery: ListCourtsQuery,
+    private readonly listCourtReservationsUseCase: ListCourtReservationsUseCase,
   ) {}
 
   @Get()
   async listCourts(): Promise<ListCourtsQueryResult[]> {
     return this.listCourtsQuery.execute()
+  }
+
+  @Get(':courtUuid/reservation')
+  async listCourtReservations(
+    @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
+    @Query({ schema: listCourtReservationsSchema })
+    params: ListCourtReservationsParams,
+  ): Promise<ListCourtReservationsUseCaseResult[]> {
+    const input: ListCourtReservationsUseCaseInput = {
+      uuid: courtUuid,
+      day: params.day,
+    }
+
+    return this.listCourtReservationsUseCase.execute(input)
   }
 
   @Post(':courtUuid/reservation')

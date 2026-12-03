@@ -23,6 +23,9 @@ import { CustomerNotificationGateway } from './application/ports/customer-notifi
 import { MailCustomerNotificationGateway } from './infrastructure/email/mail-customer-notification.gateway.js'
 import { ListCourtsQuery } from './application/ports/list-courts.query.js'
 import { DrizzleListCourtsQuery } from './infrastructure/persistence/drizzle-list-courts.query.js'
+import { ListCourtReservationsQuery } from './application/ports/list-court-reservations.query.js'
+import { DrizzleListCourtReservationsQuery } from './infrastructure/persistence/drizzle-list-court-reservations.query.js'
+import { ListCourtReservationsUseCase } from './application/use-cases/list-court-reservations.use-case.js'
 
 @Module({
   imports: [],
@@ -47,6 +50,10 @@ import { DrizzleListCourtsQuery } from './infrastructure/persistence/drizzle-lis
       provide: ListCourtsQuery,
       useClass: DrizzleListCourtsQuery,
     },
+    {
+      provide: ListCourtReservationsQuery,
+      useClass: DrizzleListCourtReservationsQuery,
+    },
     CreateEmptyCourtUseCase,
     ReserveCourtUseCase,
     ReservationExpirationUseCase,
@@ -54,6 +61,7 @@ import { DrizzleListCourtsQuery } from './infrastructure/persistence/drizzle-lis
     HandlePaymentCompletedUseCase,
     CancelReservationUseCase,
     HandleRefundUpdatedUseCase,
+    ListCourtReservationsUseCase,
   ],
 })
 export class ReservationsModule {}

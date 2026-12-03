@@ -1,5 +1,6 @@
 import { faker } from '@faker-js/faker'
 import type { DeepMocked } from '@golevelup/ts-vitest'
+import { HttpStatus } from '@nestjs/common'
 import request from 'supertest'
 import { useTestController } from '../../../../test/controller/test-controller.js'
 import { CourtController } from './court.controller.js'
@@ -17,6 +18,10 @@ import {
   type ListCourtsQueryResult,
 } from '../../application/ports/list-courts.query.js'
 import { Sport } from '../../domain/court/sport.enum.js'
+import {
+  ListCourtReservationsUseCase,
+  type ListCourtReservationsUseCaseResult,
+} from '../../application/use-cases/list-court-reservations.use-case.js'
 
 describe('CourtController', () => {
   const testController = useTestController(CourtController)
@@ -24,6 +29,7 @@ describe('CourtController', () => {
   let cancelReservationUseCase: DeepMocked<CancelReservationUseCase>
   let reservationAccessTokenStore: DeepMocked<ReservationAccessTokenStore>
   let listCourtsQuery: DeepMocked<ListCourtsQuery>
+  let listCourtReservationsUseCase: DeepMocked<ListCourtReservationsUseCase>
 
   beforeAll(() => {
     reserveCourtUseCase = testController.moduleRef.get(ReserveCourtUseCase)
@@ -34,6 +40,9 @@ describe('CourtController', () => {
       ReservationAccessTokenStore,
     )
     listCourtsQuery = testController.moduleRef.get(ListCourtsQuery)
+    listCourtReservationsUseCase = testController.moduleRef.get(
+      ListCourtReservationsUseCase,
+    )
   })
 
   describe('GET /court', () => {
@@ -52,6 +61,48 @@ describe('CourtController', () => {
         .expect(200)
 
       expect(response.body).toEqual(courts)
+    })
+  })
+
+  describe('GET /court/:courtUuid/reservation', () => {
+    const courtUuid = newUuid<CourtUuid>()
+
+    it('should answer with the reservations of the day from the use case', async () => {
+      const reservations: ListCourtReservationsUseCaseResult[] = [
+        {
+          uuid: newUuid<ReservationUuid>(),
+          startTime: Temporal.PlainDateTime.from('2027-03-15T10:00'),
+          endTime: Temporal.PlainDateTime.from('2027-03-15T11:00'),
+        },
+      ]
+      listCourtReservationsUseCase.execute.mockResolvedValue(reservations)
+
+      const response = await request(testController.app.getHttpServer())
+        .get(`/court/${courtUuid}/reservation`)
+        .query({ day: '2027-03-15' })
+        .expect(HttpStatus.OK)
+
+      expect(
+        listCourtReservationsUseCase.execute,
+      ).toHaveBeenCalledExactlyOnceWith({ uuid: courtUuid, day: '2027-03-15' })
+      expect(response.body).toEqual(JSON.parse(JSON.stringify(reservations)))
+    })
+
+    it('should reject a query string that does not match the schema', async () => {
+      await request(testController.app.getHttpServer())
+        .get(`/court/${courtUuid}/reservation`)
+        .query({ day: '15/03/2027' })
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(listCourtReservationsUseCase.execute).not.toHaveBeenCalled()
+    })
+
+    it('should reject route parameters that do not match their schema', async () => {
+      await request(testController.app.getHttpServer())
+        .get('/court/not-a-uuid/reservation')
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(listCourtReservationsUseCase.execute).not.toHaveBeenCalled()
     })
   })
 

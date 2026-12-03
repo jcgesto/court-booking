@@ -1,4 +1,5 @@
 import { createMock } from '@golevelup/ts-vitest'
+import { HttpStatus } from '@nestjs/common'
 import request from 'supertest'
 import {
   PaymentGateway,
@@ -50,6 +51,29 @@ describe('CourtController (e2e)', () => {
 
       expect(response.body).toEqual([
         { uuid: court.uuid, name: court.name, sport: court.sport },
+      ])
+    })
+  })
+
+  describe('GET /court/:courtUuid/reservation', () => {
+    it('should list the reservations of the court on the given day', async () => {
+      const court = buildCourt()
+        .withReservation({ day: '2027-03-15', start: '10:00', end: '11:00' })
+        .build()
+      await testApp.app.get(CourtRepository).save(court)
+      const [reservation] = court.activeAndPendingReservations
+
+      const response = await request(testApp.app.getHttpServer())
+        .get(`/court/${court.uuid}/reservation`)
+        .query({ day: '2027-03-15' })
+        .expect(HttpStatus.OK)
+
+      expect(response.body).toEqual([
+        {
+          uuid: reservation.uuid,
+          startTime: JSON.parse(JSON.stringify(reservation.startTime.value)),
+          endTime: JSON.parse(JSON.stringify(reservation.endTime.value)),
+        },
       ])
     })
   })
