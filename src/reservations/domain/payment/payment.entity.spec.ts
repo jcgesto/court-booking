@@ -149,7 +149,9 @@ describe('Payment', () => {
     ])('should reject a payment in status %s', (status) => {
       const payment = buildPayment({ status }).build()
 
-      expect(() => payment.expire()).toThrow(InvalidStatusForExpirationError)
+      expect(() => payment.expire()).toThrow(
+        new InvalidStatusForExpirationError(status),
+      )
       expect(payment.status).toBe(status)
     })
   })
