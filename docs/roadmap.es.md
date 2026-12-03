@@ -56,6 +56,36 @@ Sea cual sea su prioridad, un item marcado con **`[blocks production]`** tiene q
 
 **Hecho cuando** todo endpoint de `/admin` rechaza una petición sin autenticar, cada acción de administración queda registrada como dice `docs/privacy.md`, y los tests cubren las dos cosas.
 
+### Mostrar las pistas y sus tramos libres
+
+**Problema.** La API no tiene ningún endpoint de lectura. Un cliente no puede listar las pistas (nombre, deporte, precio por tramo, horario) ni ver qué tramos de una pista están libres un día. Para reservar hoy tiene que saber ya el uuid de la pista y adivinar un tramo libre; si se equivoca, solo se entera por el error de solapamiento.
+
+**Qué hace falta.**
+
+- Un endpoint público que liste las pistas con lo que un cliente necesita para elegir una.
+- Un endpoint público que devuelva los tramos libres de una pista un día, a partir de su horario de ese día de la semana menos sus reservas activas y pendientes (una reserva pendiente retiene la pista mientras se paga, ver `docs/reservation-flow.md`).
+- No exponen datos de clientes ni ids de reservas: solo qué tramos están ocupados.
+
+**Preguntas abiertas.** Si los tramos libres se devuelven uno a uno (media hora) o como rangos libres; si se omiten los tramos ya pasados de hoy; cuántos días hacia delante puede mirar un cliente.
+
+**Hecho cuando** un cliente puede listar las pistas y ver los tramos libres de una un día a través de la API, con sus tests.
+
+### Avisar al cliente de cada cambio en su reserva
+
+**Problema.** El único email es el de confirmación. Al cliente no se le avisa cuando se cancela su reserva (sobre todo si la cancela el club), de cómo acaba su reembolso, ni cuando se agota el plazo de pago y la reserva expira.
+
+**Qué hace falta.** Métodos nuevos en `CustomerNotificationGateway`, cada uno con su mail, enviados desde el caso de uso donde ocurre el cambio:
+
+- reserva cancelada, por el cliente o por el club, con lo que se reembolsa;
+- reembolso confirmado y reembolso fallido (`HandleRefundUpdatedUseCase`);
+- plazo de pago agotado (`ReservationExpirationUseCase`).
+
+Un recordatorio antes de que empiece la reserva es opcional: necesita un job programado propio.
+
+**Relacionado.** "Mandar los emails con una bandeja de salida transaccional": cada email nuevo tiene la misma decisión sobre cuándo enviarlo que la confirmación.
+
+**Hecho cuando** cada cambio anterior envía su email, los tests de los casos de uso comprueban la llamada al puerto, y `docs/reservation-flow.md` y `docs/refund-flow.md` los describen.
+
 ## Media
 
 ### Hacer privadas las reservas de la pista
@@ -123,6 +153,34 @@ Se guarda en la misma transacción que los cambios que provoca el evento, así q
 **Decisión.** Pendiente. Se hace con los webhooks de reembolso, que es cuando la deduplicación empieza a hacer falta.
 
 **Hecho cuando** la tabla y su migración existen, el webhook guarda cada evento que recibe con su resultado, un evento repetido no se aplica dos veces, y `docs/privacy.md` (y su gemelo `.es.md`) recoge los payloads como un sitio con datos personales, con su borrado y su conservación.
+
+### Permitir al club reservar una pista sin pago
+
+**Objetivo.** Que el club pueda ocupar una pista para sí mismo (mantenimiento, clases, torneos) o para alguien que paga en el mostrador, desde la administración y sin pasar por Stripe.
+
+**Qué hace falta.** Un endpoint de `/admin` que cree una reserva sin pago, activa desde el principio, y un asunto opcional en la reserva que diga para qué es. Sigue las mismas reglas de horario y de solapamiento que cualquier reserva.
+
+**Preguntas abiertas.**
+
+- Si una reserva del club tiene cliente: hoy toda reserva tiene uno.
+- El asunto es texto libre, así que puede acabar guardando datos personales (un nombre, un teléfono). Hay que justificarlo en `docs/privacy.md` antes de añadirlo, como exige `.claude/rules/personal-data.md`.
+- Cómo la cancela el club: sin reembolso y sin el plazo del cliente.
+
+**Hecho cuando** el club puede reservar un tramo sin pago, con o sin asunto, la reserva bloquea el tramo como cualquier otra, y los tests lo cubren.
+
+### Gestionar las pistas
+
+**Problema.** Una pista solo se puede crear. El club no puede cambiar su precio por tramo ni su horario, ni dejarla fuera de servicio.
+
+**Qué hace falta.** Endpoints de `/admin` para editar el precio y el horario de una pista, y para desactivarla (deja de aceptar reservas) o borrarla.
+
+**Preguntas abiertas.**
+
+- Si un precio nuevo se aplica solo a las reservas nuevas. Una reserva pendiente ya tiene el importe de su pago.
+- Qué pasa con las reservas existentes que quedan fuera de un horario nuevo.
+- Desactivar o borrar: una pista con reservas, pasadas o futuras, probablemente no se pueda borrar sin perder su historial.
+
+**Hecho cuando** el club puede editar el precio y el horario de una pista y dejarla fuera de servicio, las respuestas a las preguntas anteriores están escritas, y los tests lo cubren.
 
 ## Baja
 

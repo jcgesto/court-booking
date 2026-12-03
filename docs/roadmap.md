@@ -56,6 +56,36 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 **Done when** every `/admin` endpoint refuses an unauthenticated request, each administration action is logged as `docs/privacy.md` says, and the tests cover both.
 
+### Show the courts and their free slots
+
+**Problem.** The API has no read endpoint. A customer cannot list the courts (name, sport, price per slot, opening hours) nor see which slots of a court are free on a day. To reserve today they must already know the court's uuid and guess a free slot; a wrong guess only shows up as the overlap error.
+
+**What is needed.**
+
+- A public endpoint that lists the courts with what a customer needs to choose one.
+- A public endpoint that returns the free slots of a court on a day, from its opening hours for that weekday minus its active and pending reservations (a pending reservation holds the court while it is paid, see `docs/reservation-flow.md`).
+- They expose no customer data and no reservation ids: only which slots are taken.
+
+**Open questions.** Whether the free slots are returned slot by slot (half an hour) or as free ranges; whether past slots of today are left out; how many days ahead a customer may look.
+
+**Done when** a customer can list the courts and see the free slots of one on a day through the API, with their tests.
+
+### Notify the customer of every change to their reservation
+
+**Problem.** The only email is the confirmation. The customer is not told when their reservation is canceled (above all when the club cancels it), how its refund ends, or when the payment window runs out and the reservation expires.
+
+**What is needed.** New methods on `CustomerNotificationGateway`, each with its mail, sent from the use case where the change happens:
+
+- reservation canceled, by the customer or by the club, with what is refunded;
+- refund confirmed and refund failed (`HandleRefundUpdatedUseCase`);
+- payment window expired (`ReservationExpirationUseCase`).
+
+A reminder before the reservation starts is optional: it needs a scheduled job of its own.
+
+**Related.** "Send emails through a transactional outbox": every new email has the same choice of when to send it that the confirmation has.
+
+**Done when** each change above sends its email, the use case tests check the call to the port, and `docs/reservation-flow.md` and `docs/refund-flow.md` describe them.
+
 ## Medium
 
 ### Make the court's reservations private
@@ -123,6 +153,34 @@ It is saved in the same transaction as the changes the event causes, so the reco
 **Decision.** Pending. To be done with the refund webhooks, which is when deduplication is first needed.
 
 **Done when** the table and its migration exist, the webhook saves every event it receives with its result, a repeated event is not applied twice, and `docs/privacy.md` (and its `.es.md` twin) records the payloads as a place with personal data, with their erasure and retention.
+
+### Let the club reserve a court without payment
+
+**Goal.** Let the club take a court for itself (maintenance, classes, tournaments) or for someone who pays at the desk, from the administration side and without going through Stripe.
+
+**What is needed.** An `/admin` endpoint that creates a reservation with no payment, active from the start, and an optional subject on the reservation that says what it is for. It follows the same opening hours and overlap rules as any reservation.
+
+**Open questions.**
+
+- Whether a club reservation has a customer: today every reservation has one.
+- The subject is free text, so it may end up holding personal data (a name, a phone). It has to be justified in `docs/privacy.md` before it is added, as `.claude/rules/personal-data.md` requires.
+- How the club cancels it: without a refund, and without the customer's deadline.
+
+**Done when** the club can reserve a slot without payment, with or without a subject, the reservation blocks the slot like any other, and the tests cover it.
+
+### Manage the courts
+
+**Problem.** A court can only be created. The club cannot change its price per slot or its opening hours, nor take it out of service.
+
+**What is needed.** `/admin` endpoints to edit a court's price and opening hours, and to deactivate it (it stops accepting reservations) or delete it.
+
+**Open questions.**
+
+- Whether a new price applies to new reservations only. A pending reservation already has the amount of its payment.
+- What happens to existing reservations that fall outside new opening hours.
+- Deactivate or delete: a court with reservations, past or future, probably cannot be deleted without losing their history.
+
+**Done when** the club can edit a court's price and hours and take it out of service, the answers to the questions above are written down, and the tests cover it.
 
 ## Low
 
