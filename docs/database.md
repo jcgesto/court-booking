@@ -130,7 +130,7 @@ customer: {
   - The Drizzle error (`DrizzleQueryError`) has the SQL with placeholders (`$1`, `$2`) in its message, **without the values**. Its `stack` does not include them either, and `params` is empty.
   - **The original PostgreSQL error (`error.cause`) can include the values**: in the message, if the type is not valid (`invalid input syntax for type integer: "<value>"`), and in `detail`, if a unique constraint is violated (`Key (email)=(<value>) already exists.`).
   - Dumping the full error (`console.log(error)`, `util.inspect`, or a logger that serializes `cause`) **shows those values**.
-  - That is why database errors are not logged as is. See `.claude/rules/personal-data.md`.
+  - That is why database errors are not logged as is: `SafeConsoleLogger` (`src/logging/safe-console.logger.ts`) keeps the Drizzle error's message and stack and, from `cause`, only `code`, `constraint` and `table`. See `.claude/rules/personal-data.md`.
 - `drizzle-kit migrate` records the applied migrations in the `drizzle.__drizzle_migrations` table, which it creates itself.
 
 ## Migrations

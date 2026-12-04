@@ -113,7 +113,6 @@ Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_
 ### Differences from the current code
 
 - The scheduled job runs on every instance of the application: nothing makes it run on a single one yet. `waitForCompletion` only stops a run from overlapping the previous one within the same instance. Two instances running it at once is safe, because each reservation is expired only if it is still `PENDING`, but it does the work twice.
-- A failed expiration is logged with the whole error object, not with the ids only, and a database error can carry personal data. See "Log errors without personal data" in `docs/roadmap.md`.
 
 ## Pending decisions
 

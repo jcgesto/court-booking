@@ -113,7 +113,6 @@ Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_
 ### Diferencias con el código actual
 
 - El job programado se ejecuta en todas las instancias de la aplicación: todavía nada hace que se ejecute en una sola. `waitForCompletion` solo evita que una pasada se solape con la anterior dentro de la misma instancia. Que dos instancias lo ejecuten a la vez es seguro, porque cada reserva solo se expira si sigue `PENDING`, pero se hace el trabajo dos veces.
-- Una expiración fallida se registra con el objeto de error entero, no solo con los ids, y un error de base de datos puede llevar datos personales. Ver "Registrar errores sin datos personales" en `docs/roadmap.md`.
 
 ## Decisiones pendientes
 

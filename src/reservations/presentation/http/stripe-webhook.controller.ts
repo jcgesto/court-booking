@@ -58,7 +58,7 @@ export class StripeWebhookController {
         }
 
         this.logger.error('Error processing incoming Stripe webhook', {
-          error, // TODO: toLoggableError
+          error,
           ...event,
         })
       }
@@ -78,7 +78,7 @@ export class StripeWebhookController {
         }
 
         this.logger.error('Error processing incoming Stripe webhook', {
-          error, // TODO: toLoggableError
+          error,
           ...event,
         })
       }

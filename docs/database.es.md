@@ -130,7 +130,7 @@ customer: {
   - El error de Drizzle (`DrizzleQueryError`) tiene en su mensaje el SQL con marcadores (`$1`, `$2`), **sin los valores**. Su `stack` tampoco los incluye, y `params` viene vacío.
   - **El error original de PostgreSQL (`error.cause`) sí puede incluir los valores**: en el mensaje, si el tipo no es válido (`invalid input syntax for type integer: "<valor>"`), y en `detail`, si se viola una restricción única (`Key (email)=(<valor>) already exists.`).
   - Volcar el error completo (`console.log(error)`, `util.inspect`, o un logger que serialice `cause`) **muestra esos valores**.
-  - Por eso los errores de base de datos no se registran tal cual. Ver `.claude/rules/personal-data.md`.
+  - Por eso los errores de base de datos no se registran tal cual: `SafeConsoleLogger` (`src/logging/safe-console.logger.ts`) conserva el mensaje y el stack del error de Drizzle y, de `cause`, solo `code`, `constraint` y `table`. Ver `.claude/rules/personal-data.md`.
 - `drizzle-kit migrate` registra las migraciones aplicadas en la tabla `drizzle.__drizzle_migrations`, que crea él mismo.
 
 ## Migraciones
