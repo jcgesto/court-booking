@@ -25,3 +25,5 @@ paths:
     },
   })
   ```
+
+- A repository uses `with` only for the entities of its own aggregate (`DrizzleCourtRepository` loads the court's reservations and their customers). The relations between aggregates (`payment.reservation`) are for queries, which build read models and protect no invariant; a repository never loads another aggregate through them.
