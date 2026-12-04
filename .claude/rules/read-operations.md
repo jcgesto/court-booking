@@ -26,9 +26,11 @@ There are two ways, chosen by whether there is anything to do between the reques
 
 Start with the direct call; add the use case when such logic appears, not before.
 
+A trivial check on the query's result may stay in the controller when it would be a use case's only content, such as answering not found when nothing matches. It is a pragmatic exception to keeping decisions out of the controller, accepted to avoid a use case that would only forward the call and look at what came back. It covers only checks that turn the result into the HTTP answer; a check that depends on the data's state or on who is asking (whether it may be shown, in which status, to whom) is a rule, and goes in a use case.
+
 ## What goes where
 
-- **Controller**: validates the input's format with its schema (`@Query({ schema })`, `@Param(…, { schema })`) and passes it on.
+- **Controller**: validates the input's format with its schema (`@Query({ schema })`, `@Param(…, { schema })`) and passes it on. It may also make a trivial check on the result when that check would be a use case's only content (see "Who calls it").
 - **Use case** (if any): parsing, defaults and small rules. It receives text as the controller validated it, as `ReserveCourtUseCase` does.
 - **Query**: filters, orders and shapes the result. It knows nothing of defaults or of "today".
 
