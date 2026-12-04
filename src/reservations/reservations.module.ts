@@ -25,6 +25,8 @@ import { ListCourtsQuery } from './application/ports/list-courts.query.js'
 import { DrizzleListCourtsQuery } from './infrastructure/persistence/drizzle-list-courts.query.js'
 import { ListCourtReservationsQuery } from './application/ports/list-court-reservations.query.js'
 import { DrizzleListCourtReservationsQuery } from './infrastructure/persistence/drizzle-list-court-reservations.query.js'
+import { GetCourtReservationQuery } from './application/ports/get-court-reservation.query.js'
+import { DrizzleGetCourtReservationQuery } from './infrastructure/persistence/drizzle-get-court-reservation.query.js'
 import { ListCourtReservationsUseCase } from './application/use-cases/list-court-reservations.use-case.js'
 
 @Module({
@@ -53,6 +55,10 @@ import { ListCourtReservationsUseCase } from './application/use-cases/list-court
     {
       provide: ListCourtReservationsQuery,
       useClass: DrizzleListCourtReservationsQuery,
+    },
+    {
+      provide: GetCourtReservationQuery,
+      useClass: DrizzleGetCourtReservationQuery,
     },
     CreateEmptyCourtUseCase,
     ReserveCourtUseCase,

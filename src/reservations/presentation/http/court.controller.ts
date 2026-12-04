@@ -24,6 +24,11 @@ import { type ReservationUuid } from '../../domain/reservation/reservation-uuid.
 import { CancelReservationUseCase } from '../../application/use-cases/cancel-reservation.use-case.js'
 import { CancellationRequester } from '../../application/use-cases/cancellation-requester.enum.js'
 import {
+  GetCourtReservationQuery,
+  type GetCourtReservationQueryResult,
+} from '../../application/ports/get-court-reservation.query.js'
+import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
+import {
   ListCourtsQuery,
   ListCourtsQueryResult,
 } from '../../application/ports/list-courts.query.js'
@@ -44,6 +49,7 @@ export class CourtController {
     private readonly cancelReservationUseCase: CancelReservationUseCase,
     private readonly listCourtsQuery: ListCourtsQuery,
     private readonly listCourtReservationsUseCase: ListCourtReservationsUseCase,
+    private readonly getCourtReservationQuery: GetCourtReservationQuery,
   ) {}
 
   @Get()
@@ -63,6 +69,25 @@ export class CourtController {
     }
 
     return this.listCourtReservationsUseCase.execute(input)
+  }
+
+  @Get(':courtUuid/reservation/:reservationUuid')
+  @UseGuards(ReservationAccessTokenGuard)
+  async getCourtReservation(
+    @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
+    @Param('reservationUuid', { schema: z.uuid() })
+    reservationUuid: ReservationUuid,
+  ): Promise<GetCourtReservationQueryResult> {
+    const reservation = await this.getCourtReservationQuery.execute({
+      courtUuid,
+      reservationUuid,
+    })
+
+    if (!reservation) {
+      throw new ReservationNotFoundError()
+    }
+
+    return reservation
   }
 
   @Post(':courtUuid/reservation')

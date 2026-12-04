@@ -19,6 +19,12 @@ import {
 } from '../../application/ports/list-courts.query.js'
 import { Sport } from '../../domain/court/sport.enum.js'
 import {
+  GetCourtReservationQuery,
+  type GetCourtReservationQueryResult,
+} from '../../application/ports/get-court-reservation.query.js'
+import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
+import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
+import {
   ListCourtReservationsUseCase,
   type ListCourtReservationsUseCaseResult,
 } from '../../application/use-cases/list-court-reservations.use-case.js'
@@ -30,6 +36,7 @@ describe('CourtController', () => {
   let reservationAccessTokenStore: DeepMocked<ReservationAccessTokenStore>
   let listCourtsQuery: DeepMocked<ListCourtsQuery>
   let listCourtReservationsUseCase: DeepMocked<ListCourtReservationsUseCase>
+  let getCourtReservationQuery: DeepMocked<GetCourtReservationQuery>
 
   beforeAll(() => {
     reserveCourtUseCase = testController.moduleRef.get(ReserveCourtUseCase)
@@ -42,6 +49,9 @@ describe('CourtController', () => {
     listCourtsQuery = testController.moduleRef.get(ListCourtsQuery)
     listCourtReservationsUseCase = testController.moduleRef.get(
       ListCourtReservationsUseCase,
+    )
+    getCourtReservationQuery = testController.moduleRef.get(
+      GetCourtReservationQuery,
     )
   })
 
@@ -103,6 +113,69 @@ describe('CourtController', () => {
         .expect(HttpStatus.BAD_REQUEST)
 
       expect(listCourtReservationsUseCase.execute).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('GET /court/:courtUuid/reservation/:reservationUuid', () => {
+    const courtUuid = newUuid<CourtUuid>()
+    const reservationUuid = newUuid<ReservationUuid>()
+    const reservationUrl = `/court/${courtUuid}/reservation/${reservationUuid}`
+    const token = 'made-up-token'
+
+    beforeEach(() => {
+      reservationAccessTokenStore.verify.mockResolvedValue(true)
+    })
+
+    it('should answer with the reservation from the query to its customer', async () => {
+      const reservation: GetCourtReservationQueryResult = {
+        startTime: Temporal.PlainDateTime.from('2027-03-15T10:00'),
+        endTime: Temporal.PlainDateTime.from('2027-03-15T11:00'),
+        status: ReservationStatus.ACTIVE,
+        payment: { amount: 2400, status: PaymentStatus.COMPLETED },
+        customer: {
+          fullName: 'Jane Example',
+          email: 'jane@example.com',
+          phoneNumber: '+34600000000',
+        },
+      }
+      getCourtReservationQuery.execute.mockResolvedValue(reservation)
+
+      const response = await request(testController.app.getHttpServer())
+        .get(reservationUrl)
+        .set(RESERVATION_TOKEN_HEADER, token)
+        .expect(HttpStatus.OK)
+
+      expect(getCourtReservationQuery.execute).toHaveBeenCalledExactlyOnceWith({
+        courtUuid,
+        reservationUuid,
+      })
+      expect(response.body).toEqual(JSON.parse(JSON.stringify(reservation)))
+    })
+
+    it('should answer not found when the query finds no reservation', async () => {
+      getCourtReservationQuery.execute.mockResolvedValue(null)
+
+      await request(testController.app.getHttpServer())
+        .get(reservationUrl)
+        .set(RESERVATION_TOKEN_HEADER, token)
+        .expect(HttpStatus.NOT_FOUND)
+    })
+
+    it('should answer not found without querying when the request has no token', async () => {
+      await request(testController.app.getHttpServer())
+        .get(reservationUrl)
+        .expect(HttpStatus.NOT_FOUND)
+
+      expect(getCourtReservationQuery.execute).not.toHaveBeenCalled()
+    })
+
+    it('should reject route parameters that do not match their schema', async () => {
+      await request(testController.app.getHttpServer())
+        .get(`/court/not-a-uuid/reservation/${reservationUuid}`)
+        .set(RESERVATION_TOKEN_HEADER, token)
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(getCourtReservationQuery.execute).not.toHaveBeenCalled()
     })
   })
 

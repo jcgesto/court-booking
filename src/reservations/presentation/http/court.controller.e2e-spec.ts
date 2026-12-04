@@ -78,6 +78,41 @@ describe('CourtController (e2e)', () => {
     })
   })
 
+  describe('GET /court/:courtUuid/reservation/:reservationUuid', () => {
+    it('should show the reservation to its customer', async () => {
+      const court = buildCourt()
+        .withReservation({ status: ReservationStatus.ACTIVE })
+        .build()
+      await testApp.app.get(CourtRepository).save(court)
+      const [reservation] = court.activeAndPendingReservations
+      const payment = buildPayment({
+        reservationUuid: reservation.uuid,
+        status: PaymentStatus.COMPLETED,
+      }).build()
+      await testApp.app.get(PaymentRepository).save(payment)
+      const token = await testApp.app
+        .get(ReservationAccessTokenStore)
+        .issue(reservation.uuid)
+
+      const response = await request(testApp.app.getHttpServer())
+        .get(`/court/${court.uuid}/reservation/${reservation.uuid}`)
+        .set(RESERVATION_TOKEN_HEADER, token)
+        .expect(HttpStatus.OK)
+
+      expect(response.body).toEqual({
+        startTime: JSON.parse(JSON.stringify(reservation.startTime.value)),
+        endTime: JSON.parse(JSON.stringify(reservation.endTime.value)),
+        status: ReservationStatus.ACTIVE,
+        payment: { amount: payment.amount, status: PaymentStatus.COMPLETED },
+        customer: {
+          fullName: reservation.customer.fullName,
+          email: reservation.customer.email.value,
+          phoneNumber: reservation.customer.phoneNumber.value,
+        },
+      })
+    })
+  })
+
   describe('POST /court/:courtUuid/reservation', () => {
     it('should reserve the court', async () => {
       // The built court is open every day, so any day works.

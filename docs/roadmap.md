@@ -40,7 +40,7 @@ Independently of its priority, an item tagged **`[blocks production]`** must be 
 
 **Problem.** The customer endpoint that cancels a reservation (`POST /court/:courtUuid/reservation/:reservationUuid/cancellation`) authorises with the reservation's id alone. "Reservation without registration" in `docs/privacy.md` and `.claude/rules/personal-data.md` forbid it: anyone who knows or guesses a reservation's id could cancel someone else's reservation, and trigger its refund. The endpoint goes ahead without it for now, so that the rest of the flow can be built and tested.
 
-**What is done.** The secret token that `docs/privacy.md` describes exists, as `docs/reservation-access-token.md` designs it: it is issued when the payment activates the reservation and sent in the link of the confirmation email. `ReservationAccessTokenGuard` requires it on the customer endpoint that cancels a reservation, and answers 404 when it is missing or wrong.
+**What is done.** The secret token that `docs/privacy.md` describes exists, as `docs/reservation-access-token.md` designs it: it is issued when the payment activates the reservation and sent in the link of the confirmation email. `ReservationAccessTokenGuard` requires it on the customer endpoints that show a reservation and cancel it, and answers 404 when it is missing or wrong.
 
 **What is needed.** A production mail transport, without which no customer receives the token. Every new customer endpoint that reads or changes a reservation takes the same guard.
 
