@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs'
-import { readRequiredProcessVariable } from '../src/database/database.config.js'
+import { readRequiredProcessVariable } from '../src/shared/infrastructure/database/database.config.js'
 
 /**
  * Variables every test suite gets in its workers, through `env` in the three

@@ -3,7 +3,7 @@ import {
   StandardSchemaValidationPipe,
 } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
-import { SafeConsoleLogger } from './logging/safe-console.logger.js'
+import { SafeConsoleLogger } from './shared/infrastructure/logging/safe-console.logger.js'
 import { reservationsHttpStatus } from './reservations/presentation/http/reservations.http-status.js'
 import { DomainErrorFilter } from './shared/presentation/http/domain-error.filter.js'
 

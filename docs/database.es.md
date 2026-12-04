@@ -94,11 +94,11 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 | Fichero | Qué hace |
 | --- | --- |
-| `src/database/database.config.ts` | Construye la conexión a partir de las variables `POSTGRES_*`. La usan Nest y `drizzle-kit` |
-| `src/database/database.module.ts` | Global. `DrizzleModule.forRootAsync`: crea el pool de `pg` al arrancar y lo cierra al apagar. También proporciona los adaptadores de transacciones y bloqueos (`drizzle-transaction.manager.ts`, `postgres-lock.manager.ts`); ver "Concurrencia" en `docs/architecture.es.md` |
-| `src/database/schema.ts` | Exporta todas las tablas (vacío hasta modelar el dominio) |
-| `src/database/relations.ts` | Relaciones entre tablas: el `defineRelations` principal, combinado con la parte de cada contexto |
-| `src/database/database.ts` | Tipo `Database`, que se inyecta con `@InjectDrizzle()` |
+| `src/shared/infrastructure/database/database.config.ts` | Construye la conexión a partir de las variables `POSTGRES_*`. La usan Nest y `drizzle-kit` |
+| `src/shared/infrastructure/database/database.module.ts` | Global. `DrizzleModule.forRootAsync`: crea el pool de `pg` al arrancar y lo cierra al apagar. También proporciona los adaptadores de transacciones y bloqueos (`drizzle-transaction.manager.ts`, `postgres-lock.manager.ts`); ver "Concurrencia" en `docs/architecture.es.md` |
+| `src/shared/infrastructure/database/schema.ts` | Exporta todas las tablas (vacío hasta modelar el dominio) |
+| `src/shared/infrastructure/database/relations.ts` | Relaciones entre tablas: el `defineRelations` principal, combinado con la parte de cada contexto |
+| `src/shared/infrastructure/database/database.ts` | Tipo `Database`, que se inyecta con `@InjectDrizzle()` |
 | `drizzle.config.ts` | Configuración de `drizzle-kit`. Carga el `.env` si existe |
 
 `main.ts` activa `enableShutdownHooks()` para que el pool se cierre con SIGTERM o SIGINT.
@@ -107,7 +107,7 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public
 
 Las relaciones de Drizzle solo sirven para las consultas (`with`). Las claves foráneas se declaran en las tablas con `.references()`; las relaciones no las crean ni las sustituyen.
 
-- **Una parte por contexto.** Cada contexto define sus relaciones en `<contexto>.relation.ts` con `defineRelationsPart`. `src/database/relations.ts` tiene el único `defineRelations` y extiende las partes detrás de él: `{ ...defineRelations(schema), ...<contexto>Relations }`. La principal va primero; si no, sus entradas vacías pisan las partes.
+- **Una parte por contexto.** Cada contexto define sus relaciones en `<contexto>.relation.ts` con `defineRelationsPart`. `src/shared/infrastructure/database/relations.ts` tiene el único `defineRelations` y extiende las partes detrás de él: `{ ...defineRelations(schema), ...<contexto>Relations }`. La principal va primero; si no, sus entradas vacías pisan las partes.
 - **`from`/`to` va en la tabla que tiene la clave foránea.** Mira dónde está el `.references()`: la relación de esa tabla declara `from` (su columna de clave foránea) y `to` (la columna referenciada). La relación del otro lado se declara sin configuración, y Drizzle la deduce de la inversa. Vale igual para uno a muchos y para uno a uno, aunque la relación que lleva `from`/`to` todavía no se consulte.
 - **`optional: false` cuando la columna de la clave foránea es `NOT NULL`.** `r.one` es opcional por defecto y se tipa como posible `null`. Si la base de datos garantiza que la fila relacionada existe, `optional: false` hace que el tipo coincida. Se aplica a los dos lados de una relación uno a uno cuando el hijo siempre existe.
 
@@ -130,7 +130,7 @@ customer: {
   - El error de Drizzle (`DrizzleQueryError`) tiene en su mensaje el SQL con marcadores (`$1`, `$2`), **sin los valores**. Su `stack` tampoco los incluye, y `params` viene vacío.
   - **El error original de PostgreSQL (`error.cause`) sí puede incluir los valores**: en el mensaje, si el tipo no es válido (`invalid input syntax for type integer: "<valor>"`), y en `detail`, si se viola una restricción única (`Key (email)=(<valor>) already exists.`).
   - Volcar el error completo (`console.log(error)`, `util.inspect`, o un logger que serialice `cause`) **muestra esos valores**.
-  - Por eso los errores de base de datos no se registran tal cual: `SafeConsoleLogger` (`src/logging/safe-console.logger.ts`) conserva el mensaje y el stack del error de Drizzle y, de `cause`, solo `code`, `constraint` y `table`. Ver `.claude/rules/personal-data.md`.
+  - Por eso los errores de base de datos no se registran tal cual: `SafeConsoleLogger` (`src/shared/infrastructure/logging/safe-console.logger.ts`) conserva el mensaje y el stack del error de Drizzle y, de `cause`, solo `code`, `constraint` y `table`. Ver `.claude/rules/personal-data.md`.
 - `drizzle-kit migrate` registra las migraciones aplicadas en la tabla `drizzle.__drizzle_migrations`, que crea él mismo.
 
 ## Migraciones

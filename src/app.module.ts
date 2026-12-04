@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { AppController } from './app.controller.js'
-import { DatabaseModule } from './database/database.module.js'
-import { EmailModule } from './email/email.module.js'
+import { DatabaseModule } from './shared/infrastructure/database/database.module.js'
+import { EmailModule } from './shared/infrastructure/email/email.module.js'
 import { ReservationsModule } from './reservations/reservations.module.js'
 import { ScheduleModule } from '@nestjs/schedule'
 

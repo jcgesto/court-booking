@@ -2,8 +2,8 @@ import type { ModuleMetadata } from '@nestjs/common'
 import { ConfigModule } from '@nestjs/config'
 import { Test, type TestingModule } from '@nestjs/testing'
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail'
-import { DatabaseModule } from '../../src/database/database.module.js'
-import { EmailModule } from '../../src/email/email.module.js'
+import { DatabaseModule } from '../../src/shared/infrastructure/database/database.module.js'
+import { EmailModule } from '../../src/shared/infrastructure/email/email.module.js'
 
 /** A provider to replace, wherever it is declared, with the given value. */
 export interface ProviderOverride {

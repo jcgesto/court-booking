@@ -1,5 +1,5 @@
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
-import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
+import { DrizzleTransactionManager } from '../../../shared/infrastructure/database/drizzle-transaction.manager.js'
 import { DrizzleListCourtsQuery } from './drizzle-list-courts.query.js'
 import { DrizzleCourtRepository } from './drizzle-court.repository.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'

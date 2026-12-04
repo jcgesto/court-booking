@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
+import { DrizzleTransactionManager } from '../../../shared/infrastructure/database/drizzle-transaction.manager.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import {
   ExpiredReservationsQuery,

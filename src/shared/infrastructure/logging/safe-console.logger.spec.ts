@@ -2,7 +2,7 @@ import { ConsoleLogger } from '@nestjs/common'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { DatabaseError } from 'pg'
 import Stripe from 'stripe'
-import { DomainError } from '../shared/domain/domain.error.js'
+import { DomainError } from '../../domain/domain.error.js'
 import { SafeConsoleLogger } from './safe-console.logger.js'
 
 const PERSONAL_DATA = 'jane.doe@example.com'

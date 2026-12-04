@@ -1,6 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { Injectable } from '@nestjs/common'
-import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
+import { DrizzleTransactionManager } from '../../../shared/infrastructure/database/drizzle-transaction.manager.js'
 import { ReservationAccessTokenStore } from '../../application/ports/reservation-access-token.store.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { reservationAccessToken } from './reservation-access-token.table.js'

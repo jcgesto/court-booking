@@ -5,9 +5,9 @@ import {
   type PostgresConnection,
   postgresConnection,
   readRequiredProcessVariable,
-} from '../../src/database/database.config.js'
-import type { Database } from '../../src/database/database.js'
-import { relations } from '../../src/database/relations.js'
+} from '../../src/shared/infrastructure/database/database.config.js'
+import type { Database } from '../../src/shared/infrastructure/database/database.js'
+import { relations } from '../../src/shared/infrastructure/database/relations.js'
 
 /** The development database from .env, used only to create and drop the test one. */
 export const adminConnection = (): PostgresConnection =>

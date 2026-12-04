@@ -236,7 +236,7 @@ It is saved in the same transaction as the changes the event causes, so the reco
 - Time zone: `LOCAL_TIME_ZONE`, read by `CancelReservationUseCase` (TODO there).
 - Currency: `CURRENCY` in `StripePaymentGateway` and again in `ReservationConfirmedMail` (TODO in the email only).
 - Cancellation deadlines by who cancels: `DEADLINE_IN_HOURS_BY_REQUESTER` in `CancelReservationUseCase` (TODO there).
-- Email sender: the constant in `src/email/email.module.ts` (TODO there).
+- Email sender: the constant in `src/shared/infrastructure/email/email.module.ts` (TODO there).
 - Possibly its own Stripe account, if each club charges for itself (Stripe Connect; see "Who sells" in `docs/payments.md`). A topic of its own.
 
 **Proposed design.**

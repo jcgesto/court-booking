@@ -1,5 +1,5 @@
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
-import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
+import { DrizzleTransactionManager } from '../../../shared/infrastructure/database/drizzle-transaction.manager.js'
 import { DrizzleGetCourtReservationQuery } from './drizzle-get-court-reservation.query.js'
 import { DrizzleCourtRepository } from './drizzle-court.repository.js'
 import { DrizzlePaymentRepository } from './drizzle-payment.repository.js'

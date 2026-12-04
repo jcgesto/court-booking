@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { sql } from 'drizzle-orm'
-import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
+import { DrizzleTransactionManager } from '../../../shared/infrastructure/database/drizzle-transaction.manager.js'
 import { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'

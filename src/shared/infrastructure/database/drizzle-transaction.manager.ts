@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common'
 import { InjectDrizzle } from '@nestjs/drizzle'
 import { sql } from 'drizzle-orm'
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { TransactionManager } from '../shared/application/transaction.manager.js'
+import { TransactionManager } from '../../application/transaction.manager.js'
 import type { Database } from './database.js'
 
 type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0]

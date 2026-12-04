@@ -21,8 +21,8 @@
           {
             "patterns": [
               {
-                "regex": "(^|/)(application|infrastructure|presentation|database|email)(/|$)",
-                "message": "domain cannot import from application, infrastructure, presentation, database or email (docs/architecture.md)."
+                "regex": "(^|/)(application|infrastructure|presentation)(/|$)",
+                "message": "domain cannot import from application, infrastructure or presentation (docs/architecture.md)."
               },
               {
                 "regex": "^(@nestjs/|drizzle-orm|pg$|stripe$)",
@@ -41,8 +41,8 @@
           {
             "patterns": [
               {
-                "regex": "(^|/)(infrastructure|presentation|database|email)(/|$)",
-                "message": "application cannot import from infrastructure, presentation, database or email (docs/architecture.md)."
+                "regex": "(^|/)(infrastructure|presentation)(/|$)",
+                "message": "application cannot import from infrastructure or presentation (docs/architecture.md)."
               },
               {
                 "regex": "^(drizzle-orm|pg$|stripe$)",
@@ -77,8 +77,8 @@
           {
             "patterns": [
               {
-                "regex": "(^|/)(infrastructure|database|email)(/|$)",
-                "message": "presentation cannot import from infrastructure, database or email: call the application use cases (docs/architecture.md)."
+                "regex": "(^|/)infrastructure(/|$)",
+                "message": "presentation cannot import from infrastructure: call the application use cases (docs/architecture.md)."
               },
               {
                 "regex": "^(drizzle-orm|pg$|stripe$)",

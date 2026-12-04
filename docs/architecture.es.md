@@ -18,8 +18,10 @@ Un cambio en un documento actualiza las dos versiones en el mismo commit. Si no 
 - El código se agrupa por **contexto** (bounded context): una parte del negocio con su propio lenguaje y modelo. Cada contexto es un módulo de Nest en `src/<contexto>/`.
 - No se agrupa por tipo de fichero (todos los controladores juntos, todos los servicios juntos…).
 - `src/shared/domain/` es el núcleo compartido: lo mínimo común a todos los contextos (clases base de agregado, objeto valor, evento de dominio…).
-- `src/database/` es infraestructura técnica compartida (conexión con Drizzle); ver `docs/database.es.md`.
-- `src/email/` también es infraestructura técnica compartida: configura `@nestjs/mail` una sola vez para toda la aplicación (remitente y transporte); ver "Emails al cliente" en `docs/privacy.es.md`.
+- `src/shared/infrastructure/` es infraestructura técnica compartida. No es un contexto: no tiene modelo de negocio, y la usan todos los contextos.
+  - `database/`: la conexión con Drizzle; ver `docs/database.es.md`.
+  - `email/`: configura `@nestjs/mail` una sola vez para toda la aplicación (remitente y transporte); ver "Emails al cliente" en `docs/privacy.es.md`.
+  - `logging/`: el logger de la aplicación, que escribe los errores sin datos personales; ver "Logs" en `docs/privacy.es.md`.
 
 ## Capas de un contexto
 
@@ -151,7 +153,7 @@ Cuando dos peticiones modifican a la vez el mismo agregado, se usa **bloqueo pes
 
 Por qué bloquea el caso de uso y no el repositorio: se consideró y se descartó bloquear la fila raíz con `SELECT … FOR UPDATE` dentro de un método del repositorio (`findByUuidForUpdate`). El bloqueo sería un efecto secundario escondido en qué método se elige: leyendo el caso de uso no se vería que bloquea, y un caso de uso que llamase a `findByUuid` se saltaría el bloqueo sin avisar. Con `withLock`, el bloqueo es una línea visible al principio del caso de uso.
 
-Adaptadores (`src/database/`):
+Adaptadores (`src/shared/infrastructure/database/`):
 
 - `DrizzleTransactionManager` guarda la transacción en curso en un `AsyncLocalStorage`, por proceso y por cadena de llamadas. Una transacción es una conexión de PostgreSQL, que nunca sale de la instancia que la abrió, así que varias instancias no necesitan un almacén compartido. Los bloqueos viven en PostgreSQL y los comparten todas las instancias.
 - `PostgresLockManager` convierte la clave en el entero de 64 bits que necesita el bloqueo (`hashtextextended`). Dos claves con el mismo hash solo hacen que una espere sin necesidad; nunca dejan pasar a las dos.
@@ -212,14 +214,14 @@ La regla se comprueba con `no-restricted-imports` en `.oxlintrc.json`, por carpe
 
 | Capa | Importaciones que dan error |
 | --- | --- |
-| `domain` (y `shared/domain`) | carpetas `application`, `infrastructure`, `presentation`, `database` y `email`; paquetes `@nestjs/*`, `drizzle-orm`, `pg` y `stripe` |
-| `application` | carpetas `infrastructure`, `presentation`, `database` y `email`; paquetes `drizzle-orm`, `pg` y `stripe` |
+| `domain` (y `shared/domain`) | carpetas `application`, `infrastructure` y `presentation`; paquetes `@nestjs/*`, `drizzle-orm`, `pg` y `stripe` |
+| `application` | carpetas `infrastructure` y `presentation`; paquetes `drizzle-orm`, `pg` y `stripe` |
 | `infrastructure` | carpeta `presentation` |
-| `presentation` | carpetas `infrastructure`, `database` y `email`; paquetes `drizzle-orm`, `pg` y `stripe` |
+| `presentation` | carpeta `infrastructure`; paquetes `drizzle-orm`, `pg` y `stripe` |
 
-- Las reglas reconocen las carpetas por el nombre de cada tramo de la ruta importada (`../application/…`, `../../database/…`). Una carpeta o fichero con otro nombre que lo contenga (por ejemplo `application-fee.ts`) no cuenta.
+- Las reglas reconocen las carpetas por el nombre de cada tramo de la ruta importada (`../application/…`, `../../infrastructure/…`). Una carpeta o fichero con otro nombre que lo contenga (por ejemplo `application-fee.ts`) no cuenta.
 - También se bloquean los `import type` de esos paquetes, para que tampoco se filtren sus tipos.
-- Comprobado con ficheros de prueba: se detectan las 20 importaciones prohibidas y ninguna de las permitidas.
+- Comprobado con ficheros de prueba: se detectan las 26 importaciones prohibidas, la infraestructura compartida incluida, y ninguna de las permitidas.
 
 ### Objetos valor
 
@@ -251,10 +253,10 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 
 - **Rutas relativas** en todo el proyecto (`./x.js`, `../domain/x.js`), con la extensión `.js` que exige ESM.
 - **Sin alias** por ahora. TypeScript lo hace cumplir: no hay alias configurados, así que uno sin configurar no compila.
-- **Las tablas de Drizzle se importan desde el fichero del propio contexto** (`./<tabla>.table.js`), nunca desde `src/database/schema.ts`.
+- **Las tablas de Drizzle se importan desde el fichero del propio contexto** (`./<tabla>.table.js`), nunca desde `src/shared/infrastructure/database/schema.ts`.
   - La tabla pertenece a su contexto. `schema.ts` solo reúne las tablas de todos los contextos para dos cosas: que drizzle-kit genere las migraciones y que `defineRelations` vea el esquema entero. No es la fuente de las tablas, solo las reexporta.
   - Importar de `schema.ts` da acceso a las tablas de todos los contextos y facilita usar la de otro sin darse cuenta.
-  - De `src/database/` sí se importa el tipo `Database` (con `import type`), que representa la conexión compartida.
+  - De `src/shared/infrastructure/database/` sí se importa el tipo `Database` (con `import type`), que representa la conexión compartida.
 - Si los `../../../` empiezan a molestar, la opción a usar son los **subpath imports de Node** (`#…`, campo `"imports"` de `package.json`), no `paths` de `tsconfig`: TypeScript no reescribe `paths` al compilar y Node no sabría resolverlos sin herramientas extra. Antes de adoptarlos, comprobar que `nest build`, Vitest y el arranque los resuelven.
 
 ## Nombres de ficheros
@@ -285,7 +287,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.query.ts` | Una consulta de lectura que no carga ningún agregado: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.mail.ts` | Un email: una clase `Mailable` de `@nestjs/mail` que compone su asunto y su cuerpo, junto al adaptador que lo manda en `infrastructure/` |
 | `.store.ts` | Guarda y comprueba valores que no son un agregado, como los tokens de acceso a las reservas: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
-| `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/database/` (ver "Concurrencia") |
+| `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/shared/infrastructure/database/` (ver "Concurrencia") |
 | `.lock-key.ts` | Las claves de bloqueo de un contexto, en `application/` (ver "Concurrencia") |
 | `.setup.ts` | Configuración que se aplica a la aplicación Nest al arrancar (`app.setup.ts`, con `configureApp`), compartida por `main.ts` y los tests que arrancan la aplicación |
 | `.spec.ts` | Test que no necesita nada externo (dominio, controllers con los casos de uso como mocks), junto al fichero que prueba. `pnpm test` |
@@ -297,7 +299,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 - **El sufijo dice qué necesita un test para ejecutarse, no qué capa prueba**, y todo test vive junto al fichero que prueba. Los tests no se replican en un árbol aparte: una segunda estructura hay que mantenerla al paso de `src/`, y un test que se queda atrás tras mover algo pasa desapercibido. La carpeta `test/` de la raíz solo contiene infraestructura compartida de tests, como `test/integration/` (base de datos de test) y `test/e2e/` (arranque de la aplicación).
 
 - **`.schema.ts` queda reservado** para los esquemas de validación de la entrada en `presentation`, si se adopta una librería de Standard Schema como Zod. Por eso el esquema de base de datos usa `.db-schema.ts`.
-- **Un puerto y su adaptador comparten sufijo**, que dice qué tipo de pieza son, nunca si es puerto o adaptador: eso lo dice la carpeta (`domain/` o `application/` para el puerto, `infrastructure/` o `src/database/` para el adaptador), y el nombre del adaptador empieza por su tecnología (`court.repository.ts` y `drizzle-court.repository.ts`, `CourtRepository` y `DrizzleCourtRepository`). Los nombres de las clases tampoco llevan `Port` ni `Adapter`; su JSDoc lo dice en lenguaje natural: "Port that defines…" o "Adapter that implements <puerto> with…".
+- **Un puerto y su adaptador comparten sufijo**, que dice qué tipo de pieza son, nunca si es puerto o adaptador: eso lo dice la carpeta (`domain/` o `application/` para el puerto, `infrastructure/` para el adaptador), y el nombre del adaptador empieza por su tecnología (`court.repository.ts` y `drizzle-court.repository.ts`, `CourtRepository` y `DrizzleCourtRepository`). Los nombres de las clases tampoco llevan `Port` ni `Adapter`; su JSDoc lo dice en lenguaje natural: "Port that defines…" o "Adapter that implements <puerto> with…".
 - Un tipo de pieza nuevo se añade a esta tabla al aparecer.
 
 ## Estrategia de testing

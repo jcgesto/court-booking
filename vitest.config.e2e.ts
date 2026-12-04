@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitest/config'
 import { sharedTestOptions } from './test/shared-test-options.js'
-import { readRequiredProcessVariable } from './src/database/database.config.js'
+import { readRequiredProcessVariable } from './src/shared/infrastructure/database/database.config.js'
 import {
   loadTestEnvironment,
   testEnvironmentVariables,

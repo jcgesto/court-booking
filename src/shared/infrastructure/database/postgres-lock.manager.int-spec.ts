@@ -1,4 +1,4 @@
-import { useTestDatabase } from '../../test/integration/test-database.js'
+import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { DrizzleTransactionManager } from './drizzle-transaction.manager.js'
 import { PostgresLockManager } from './postgres-lock.manager.js'
 

@@ -41,10 +41,10 @@ Only these. **Any new field must be justified here before it is added.**
 
 - **Minimisation**: only the fields in the table above.
 - **Stripe metadata**: only the `bookingId`, never personal data.
-- **Logs**: never personal data. Stripe webhooks carry email, name and sometimes address: the full event is not dumped, only ids and types (`event.id`, `event.type`, session or payment ids). Errors are logged whole through Nest's logger, and the application's logger (`SafeConsoleLogger`, in `src/logging/`) writes each one with only what carries no personal data: its name and stack frames, plus the codes of a database or Stripe error and the message of a domain error, whose text the project writes.
+- **Logs**: never personal data. Stripe webhooks carry email, name and sometimes address: the full event is not dumped, only ids and types (`event.id`, `event.type`, session or payment ids). Errors are logged whole through Nest's logger, and the application's logger (`SafeConsoleLogger`, in `src/shared/infrastructure/logging/`) writes each one with only what carries no personal data: its name and stack frames, plus the codes of a database or Stripe error and the message of a domain error, whose text the project writes.
 - **Errors**: error messages and exceptions do not include personal data either.
 - **Development and tests**: always made-up data and Stripe in test mode. Real production data is never copied.
-- **Emails to the customer**: they carry the customer's name and email and, in the confirmation, the reservation's access token. They are sent through `@nestjs/mail` (`src/email/email.module.ts`) and never logged. In development they are written as `.eml` files to `var/mail`, which git ignores, and can be opened with any mail client; tests keep them in memory (`InMemoryMailTransport`). No production transport is configured yet.
+- **Emails to the customer**: they carry the customer's name and email and, in the confirmation, the reservation's access token. They are sent through `@nestjs/mail` (`src/shared/infrastructure/email/email.module.ts`) and never logged. In development they are written as `.eml` files to `var/mail`, which git ignores, and can be opened with any mail client; tests keep them in memory (`InMemoryMailTransport`). No production transport is configured yet.
 
 ## Reservation without registration
 

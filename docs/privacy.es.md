@@ -41,10 +41,10 @@ Solo estos. **Cualquier campo nuevo tiene que justificarse aquí antes de añadi
 
 - **Minimización**: solo los campos de la tabla anterior.
 - **Metadata de Stripe**: solo el `bookingId`, nunca datos personales.
-- **Logs**: nunca datos personales. Los webhooks de Stripe traen email, nombre y a veces dirección: no se vuelca el evento completo, solo ids y tipos (`event.id`, `event.type`, ids de sesión o de pago). Los errores se registran enteros a través del logger de Nest, y el logger de la aplicación (`SafeConsoleLogger`, en `src/logging/`) escribe cada uno solo con lo que no lleva datos personales: su nombre y las líneas de su stack, más los códigos de un error de base de datos o de Stripe y el mensaje de un error de dominio, cuyo texto escribe el proyecto.
+- **Logs**: nunca datos personales. Los webhooks de Stripe traen email, nombre y a veces dirección: no se vuelca el evento completo, solo ids y tipos (`event.id`, `event.type`, ids de sesión o de pago). Los errores se registran enteros a través del logger de Nest, y el logger de la aplicación (`SafeConsoleLogger`, en `src/shared/infrastructure/logging/`) escribe cada uno solo con lo que no lleva datos personales: su nombre y las líneas de su stack, más los códigos de un error de base de datos o de Stripe y el mensaje de un error de dominio, cuyo texto escribe el proyecto.
 - **Errores**: los mensajes de error y las excepciones tampoco incluyen datos personales.
 - **Desarrollo y tests**: siempre datos inventados y Stripe en modo test. Nunca se copian datos reales de producción.
-- **Emails al cliente**: llevan el nombre y el email del cliente y, en el de confirmación, el token de acceso a la reserva. Se mandan con `@nestjs/mail` (`src/email/email.module.ts`) y nunca se registran en los logs. En desarrollo se escriben como ficheros `.eml` en `var/mail`, que git ignora, y se abren con cualquier cliente de correo; los tests los guardan en memoria (`InMemoryMailTransport`). Todavía no hay transporte de producción.
+- **Emails al cliente**: llevan el nombre y el email del cliente y, en el de confirmación, el token de acceso a la reserva. Se mandan con `@nestjs/mail` (`src/shared/infrastructure/email/email.module.ts`) y nunca se registran en los logs. En desarrollo se escriben como ficheros `.eml` en `var/mail`, que git ignora, y se abren con cualquier cliente de correo; los tests los guardan en memoria (`InMemoryMailTransport`). Todavía no hay transporte de producción.
 
 ## Reserva sin registro
 

@@ -18,8 +18,10 @@ A change to a document updates both versions in the same commit. If they disagre
 - Code is grouped by **context** (bounded context): a part of the business with its own language and model. Each context is a Nest module in `src/<context>/`.
 - Code is not grouped by file type (all controllers together, all services together…).
 - `src/shared/domain/` is the shared kernel: the minimum common to all contexts (base classes for aggregate, value object, domain event…).
-- `src/database/` is shared technical infrastructure (the Drizzle connection); see `docs/database.md`.
-- `src/email/` is shared technical infrastructure too: it configures `@nestjs/mail` once for the whole application (sender and transport); see "Emails to the customer" in `docs/privacy.md`.
+- `src/shared/infrastructure/` is shared technical infrastructure. It is not a context: it has no business model, and every context uses it.
+  - `database/`: the Drizzle connection; see `docs/database.md`.
+  - `email/`: configures `@nestjs/mail` once for the whole application (sender and transport); see "Emails to the customer" in `docs/privacy.md`.
+  - `logging/`: the application's logger, which writes errors without personal data; see "Logs" in `docs/privacy.md`.
 
 ## Layers of a context
 
@@ -151,7 +153,7 @@ When two requests modify the same aggregate at the same time, **pessimistic lock
 
 Why the use case takes the lock, and not the repository: locking the root row with `SELECT … FOR UPDATE` inside a repository method (`findByUuidForUpdate`) was considered and ruled out. The lock would be a side effect hidden in which method was chosen: reading the use case would not show that it locks, and a use case that called `findByUuid` would skip the lock silently. With `withLock`, the lock is a visible line at the start of the use case.
 
-Adapters (`src/database/`):
+Adapters (`src/shared/infrastructure/database/`):
 
 - `DrizzleTransactionManager` keeps the transaction in progress in an `AsyncLocalStorage`, per process and per call chain. A transaction is one PostgreSQL connection, which never leaves the instance that opened it, so several instances need no shared store. The locks themselves live in PostgreSQL and are shared by every instance.
 - `PostgresLockManager` hashes the key to the 64-bit integer the lock needs (`hashtextextended`). Two keys with the same hash only make one wait without need; they never let both in.
@@ -212,14 +214,14 @@ The rule is checked with `no-restricted-imports` in `.oxlintrc.json`, by folder 
 
 | Layer | Imports that raise an error |
 | --- | --- |
-| `domain` (and `shared/domain`) | folders `application`, `infrastructure`, `presentation`, `database` and `email`; packages `@nestjs/*`, `drizzle-orm`, `pg` and `stripe` |
-| `application` | folders `infrastructure`, `presentation`, `database` and `email`; packages `drizzle-orm`, `pg` and `stripe` |
+| `domain` (and `shared/domain`) | folders `application`, `infrastructure` and `presentation`; packages `@nestjs/*`, `drizzle-orm`, `pg` and `stripe` |
+| `application` | folders `infrastructure` and `presentation`; packages `drizzle-orm`, `pg` and `stripe` |
 | `infrastructure` | folder `presentation` |
-| `presentation` | folders `infrastructure`, `database` and `email`; packages `drizzle-orm`, `pg` and `stripe` |
+| `presentation` | folder `infrastructure`; packages `drizzle-orm`, `pg` and `stripe` |
 
-- The rules recognise folders by the name of each segment of the imported path (`../application/…`, `../../database/…`). A folder or file with another name that contains it (for example `application-fee.ts`) does not count.
+- The rules recognise folders by the name of each segment of the imported path (`../application/…`, `../../infrastructure/…`). A folder or file with another name that contains it (for example `application-fee.ts`) does not count.
 - `import type` from those packages is also blocked, so their types do not leak either.
-- Verified with test files: all 20 forbidden imports are detected and none of the allowed ones.
+- Verified with test files: all 26 forbidden imports, the shared infrastructure included, are detected and none of the allowed ones.
 
 ### Value objects
 
@@ -251,10 +253,10 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 
 - **Relative paths** throughout the project (`./x.js`, `../domain/x.js`), with the `.js` extension that ESM requires.
 - **No aliases** for now. TypeScript enforces it: no aliases are configured, so an unconfigured one does not compile.
-- **Drizzle tables are imported from the context's own file** (`./<table>.table.js`), never from `src/database/schema.ts`.
+- **Drizzle tables are imported from the context's own file** (`./<table>.table.js`), never from `src/shared/infrastructure/database/schema.ts`.
   - The table belongs to its context. `schema.ts` only gathers the tables of all contexts for two things: so drizzle-kit generates the migrations and so `defineRelations` sees the whole schema. It is not the source of the tables, it only re-exports them.
   - Importing from `schema.ts` gives access to the tables of all contexts and makes it easy to use another context's table without noticing.
-  - From `src/database/` you do import the `Database` type (with `import type`), which represents the shared connection.
+  - From `src/shared/infrastructure/database/` you do import the `Database` type (with `import type`), which represents the shared connection.
 - If the `../../../` start to get annoying, the option to use is **Node subpath imports** (`#…`, the `"imports"` field in `package.json`), not `tsconfig` `paths`: TypeScript does not rewrite `paths` when compiling and Node would not know how to resolve them without extra tooling. Before adopting them, check that `nest build`, Vitest and startup resolve them.
 
 ## File names
@@ -285,7 +287,7 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.query.ts` | A read query that loads no aggregate: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
 | `.mail.ts` | An email: a `Mailable` class of `@nestjs/mail` that builds its subject and body, next to the adapter that sends it in `infrastructure/` |
 | `.store.ts` | Stores and checks values that are not an aggregate, such as the reservation access tokens: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
-| `.manager.ts` | Transactions and locks: the ports in `shared/application`, the adapters in `src/database/` (see "Concurrency") |
+| `.manager.ts` | Transactions and locks: the ports in `shared/application`, the adapters in `src/shared/infrastructure/database/` (see "Concurrency") |
 | `.lock-key.ts` | A context's lock keys, in `application/` (see "Concurrency") |
 | `.setup.ts` | Configuration applied to the Nest application at startup (`app.setup.ts`, with `configureApp`), shared by `main.ts` and the tests that start the application |
 | `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
@@ -297,7 +299,7 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 - **The suffix says what a test needs to run, not which layer it tests**, and every test lives next to the file it tests. Tests are not mirrored in a separate tree: a second structure has to be kept in step with `src/`, and a test left behind after a move goes unnoticed. The root `test/` folder only holds shared test infrastructure, such as `test/integration/` (test database) and `test/e2e/` (starting the application).
 
 - **`.schema.ts` is reserved** for input validation schemas in `presentation`, if a Standard Schema library such as Zod is adopted. That is why the database schema uses `.db-schema.ts`.
-- **A port and its adapter share the suffix**, which says what kind of piece they are, never whether it is a port or an adapter: the folder says that (`domain/` or `application/` for the port, `infrastructure/` or `src/database/` for the adapter), and the adapter's name starts with its technology (`court.repository.ts` and `drizzle-court.repository.ts`, `CourtRepository` and `DrizzleCourtRepository`). The class names carry no `Port` or `Adapter` either; their JSDoc says it in natural language: "Port that defines…" or "Adapter that implements <port> with…".
+- **A port and its adapter share the suffix**, which says what kind of piece they are, never whether it is a port or an adapter: the folder says that (`domain/` or `application/` for the port, `infrastructure/` for the adapter), and the adapter's name starts with its technology (`court.repository.ts` and `drizzle-court.repository.ts`, `CourtRepository` and `DrizzleCourtRepository`). The class names carry no `Port` or `Adapter` either; their JSDoc says it in natural language: "Port that defines…" or "Adapter that implements <port> with…".
 - A new kind of piece is added to this table when it appears.
 
 ## Testing strategy

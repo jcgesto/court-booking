@@ -1,5 +1,5 @@
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
-import { DrizzleTransactionManager } from '../../../database/drizzle-transaction.manager.js'
+import { DrizzleTransactionManager } from '../../../shared/infrastructure/database/drizzle-transaction.manager.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'

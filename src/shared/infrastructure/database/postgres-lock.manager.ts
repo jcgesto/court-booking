@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { sql } from 'drizzle-orm'
-import { LockManager } from '../shared/application/lock.manager.js'
+import { LockManager } from '../../application/lock.manager.js'
 import { DrizzleTransactionManager } from './drizzle-transaction.manager.js'
 
 /**

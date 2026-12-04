@@ -1,7 +1,7 @@
 import { ConfigModule } from '@nestjs/config'
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail'
 import { Test, type TestingModule } from '@nestjs/testing'
-import { EmailModule } from '../../../email/email.module.js'
+import { EmailModule } from '../../../shared/infrastructure/email/email.module.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
