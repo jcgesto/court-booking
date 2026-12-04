@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+# A new push to the same branch cancels the run still going for the previous one.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Checks that need nothing but the code: they fail fast.
+  static:
+    name: Format, lint, types, unit tests and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+
+  # Checks that run against a real PostgreSQL (see docs/database.md).
+  database:
+    name: Migrations, integration and e2e tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        # Same image as compose.yaml.
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci-throwaway-password
+          POSTGRES_DB: court_booking
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d court_booking"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    # There is no .env in CI: drizzle.config.ts and the test configs read
+    # these from the environment. Throwaway credentials for a throwaway
+    # container, not secrets.
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci-throwaway-password
+      POSTGRES_DB: court_booking
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:check
+      - run: pnpm test:int
+      - run: pnpm test:e2e
