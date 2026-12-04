@@ -1,88 +1,183 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# court-booking
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+[![CI](https://github.com/jcgesto/court-booking/actions/workflows/ci.yml/badge.svg)](https://github.com/jcgesto/court-booking/actions/workflows/ci.yml)
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Backend for renting courts: a customer books a court for a time slot and pays for it online. It starts with tennis and other racket sports, but the model is generic: any surface rented by the slot.
 
-## Description
+This is a personal project under development. It is not ready for production yet: see the items tagged `[blocks production]` in the [roadmap](docs/roadmap.md).
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## What it does
 
-## Project setup
+**For customers** (no account needed):
 
-```bash
-$ pnpm install
+- See the courts and which slots of a day are taken.
+- Book a slot. The court is held for 10 minutes while the customer pays on Stripe's payment page; if the payment does not arrive in time, the reservation expires and the court is free again.
+- Get a confirmation email with a private link to their reservation.
+- View their reservation and cancel it up to 24 hours before it starts. Canceling refunds the payment in full.
+
+**For the club** (administration):
+
+- Create courts, with their price per slot and opening hours.
+- Cancel any reservation, at any time, with a full refund.
+
+**Behind the scenes:**
+
+- Stripe notifies payments and refunds by webhook, and the reservation follows them.
+- A job runs every minute to expire the reservations whose hold has ended.
+- Personal data is kept to the minimum and never written to the logs (GDPR).
+
+There is no frontend in this repository: it is a REST API. Stripe runs in test mode only and never makes real charges.
+
+## Technologies
+
+- **Runtime and language:** Node.js 26 and TypeScript (strict mode, ESM).
+- **Framework:** NestJS 12.
+- **Database:** PostgreSQL 18 in Docker, with Drizzle ORM and drizzle-kit for migrations.
+- **Payments:** Stripe (Checkout, webhooks and refunds).
+- **Email:** `@nestjs/mail`. In development, emails are written as files to `var/mail`.
+- **Validation:** Zod.
+- **Tests:** Vitest, with Supertest for the e2e tests.
+- **Code quality:** oxlint, with project rules that enforce the layer boundaries, and Prettier.
+- **Package manager:** pnpm.
+- **CI:** GitHub Actions.
+
+The code follows domain-driven design (DDD): one module per context, split into `domain`, `application`, `infrastructure` and `presentation` layers.
+
+## Running it locally from scratch
+
+### Requirements
+
+- Node.js 26 and pnpm 12.
+- Docker (Docker Desktop on Windows or macOS), for PostgreSQL.
+- The [Stripe CLI](https://docs.stripe.com/stripe-cli), to receive payment events on your machine.
+- A Stripe account. It does not need to be activated: everything runs in a sandbox, in test mode.
+
+### 1. Get the code and install the dependencies
+
+```sh
+git clone https://github.com/jcgesto/court-booking.git
+cd court-booking
+pnpm install
 ```
 
-## Compile and run the project
+### 2. Prepare the Stripe sandbox (once)
 
-```bash
-# development
-$ pnpm run start
+In the Stripe Dashboard, inside a sandbox:
 
-# watch mode
-$ pnpm run start:dev
+1. Create a **restricted key** with these permissions: Checkout Sessions (Write), Charges and Refunds (Write), PaymentIntents (Read) and Tax Rates (Read).
+2. Create a **tax rate**: VAT, 21 %, inclusive, country ES.
+3. Connect the Stripe CLI to the sandbox: `stripe login`.
 
-# production mode
-$ pnpm run start:prod
+The details, and why each permission is needed, are in [docs/payments.md](docs/payments.md).
+
+### 3. Create the `.env` file
+
+Copy `.env.example` to `.env` and fill it in:
+
+| Variable | Value |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | The restricted key from step 2 (`rk_test_…`) |
+| `STRIPE_TAX_RATE_ID` | The id of the tax rate from step 2 (`txr_…`) |
+| `STRIPE_WEBHOOK_SECRET` | The output of `stripe listen --print-secret` (`whsec_…`) |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Any values you choose. They create the database user the first time the container starts |
+| `POSTGRES_HOST`, `POSTGRES_PORT`, `LOCAL_TIME_ZONE`, `FRONTEND_BASE_URL` | Already filled in; leave them as they are |
+
+`.env` holds secrets: it is ignored by git and must never be committed.
+
+The PostgreSQL credentials are only read the first time, when the database is created. Changing them later in `.env` does not change them in the database: see "Credentials" in [docs/database.md](docs/database.md).
+
+### 4. Start PostgreSQL and create the tables
+
+```sh
+docker compose up -d --wait
+pnpm db:migrate
 ```
 
-## Run tests
+The first command starts PostgreSQL and waits until it accepts connections. The second applies the migrations in `drizzle/`. The data is kept in a Docker volume, so it survives stopping the container (`docker compose stop`).
 
-```bash
-# unit tests
-$ pnpm run test
+### 5. Start the application
 
-# e2e tests
-$ pnpm run test:e2e
-
-# test coverage
-$ pnpm run test:cov
+```sh
+pnpm start:dev
 ```
 
-## Deployment
+It listens on http://localhost:3000, which answers `Hello world`, and restarts on every change to the code.
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+### 6. Receive Stripe's events
 
-## Resources
+In a second terminal, and keep it running:
 
-Check out a few resources that may come in handy when working with NestJS:
+```sh
+stripe listen --forward-to localhost:3000/stripe/webhook
+```
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+Without it, payments are never confirmed: the reservations stay pending until they expire.
 
-## Support
+To pay on Stripe's page, use [Stripe's test cards](https://docs.stripe.com/testing), for example `4242 4242 4242 4242` with any future date and any CVC.
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+Emails are not sent: they are written as `.eml` files to `var/mail`, and can be opened with any mail client.
 
-## Stay in touch
+### 7. Run the tests
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+```sh
+pnpm test
+pnpm test:int
+pnpm test:e2e
+```
+
+The unit tests need nothing else. The integration and e2e tests need the PostgreSQL container running. They create their own database (`<POSTGRES_DB>_test`) on every run, so they never touch your development data.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| **Application** | |
+| `pnpm start` | Starts the application |
+| `pnpm start:dev` | Starts it and restarts it on every change |
+| `pnpm start:debug` | Like `start:dev`, with the Node debugger enabled |
+| `pnpm build` | Compiles to `dist/` |
+| `pnpm start:prod` | Runs the compiled application from `dist/`; run `pnpm build` first |
+| **Code quality** | |
+| `pnpm check` | Type-checks with `tsc`, without compiling |
+| `pnpm lint` | Lints with oxlint, including the layer rules |
+| `pnpm format` | Formats the code with Prettier |
+| `pnpm format:check` | Checks the code is formatted, without changing it |
+| **Tests** | |
+| `pnpm test` | Unit tests (`*.spec.ts`) |
+| `pnpm test:watch` | Unit tests, rerun on every change |
+| `pnpm test:cov` | Unit tests with a coverage report |
+| `pnpm test:debug` | Unit tests with the Node debugger, one file at a time |
+| `pnpm test:int` | Integration tests against PostgreSQL (`*.int-spec.ts`) |
+| `pnpm test:e2e` | The whole application against PostgreSQL (`*.e2e-spec.ts`) |
+| **Database** | |
+| `pnpm db:generate` | Generates a migration from the changes to the schema |
+| `pnpm db:migrate` | Applies the pending migrations |
+| `pnpm db:check` | Checks that the migrations are consistent |
+| `pnpm db:studio` | Opens Drizzle Studio, a database viewer in the browser |
+
+To run a single test file: `pnpm exec vitest run <path>`.
+
+## Continuous integration
+
+Every pull request to `master` and every push to `master` run two jobs on GitHub Actions: one with formatting, lint, types, unit tests and build, and one with the migrations, integration and e2e tests against a throwaway PostgreSQL. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
+
+## Documentation
+
+The project's decisions are written down in `docs/`. Each document has a Spanish version (`.es.md`); the English one is the source of truth.
+
+| Document | What it covers |
+| --- | --- |
+| [Architecture](docs/architecture.md) | Layers and the dependency rule, entities and value objects, file names, testing strategy, dates and times, concurrency |
+| [Database](docs/database.md) | PostgreSQL container, Drizzle, migrations, how the integration tests use the database |
+| [Reservation flow](docs/reservation-flow.md) | How a reservation is made and paid: holding the court, payment, states |
+| [Refund flow](docs/refund-flow.md) | How a reservation is canceled and refunded |
+| [Payments](docs/payments.md) | Payment requirements and Stripe setup |
+| [Reservation access token](docs/reservation-access-token.md) | How a customer without an account gets access to their reservation |
+| [Data protection](docs/privacy.md) | GDPR decisions that affect the design and the code |
+| [Roadmap](docs/roadmap.md) | Pending work, by priority |
+
+`CLAUDE.md`, `AGENTS.md` and `.claude/` hold the instructions for the AI coding agents that work on the repository.
 
 ## License
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Personal project, with no license: all rights reserved.
