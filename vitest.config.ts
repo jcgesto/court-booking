@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { sharedTestOptions } from './test/shared-test-options.js'
 import { testEnvironmentVariables } from './test/test-environment.js'
 
@@ -11,6 +11,8 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    // Claude Code's worktrees are whole checkouts inside this one.
+    exclude: [...configDefaults.exclude, '.claude/worktrees/**'],
     env: testEnvironmentVariables,
   },
 })
