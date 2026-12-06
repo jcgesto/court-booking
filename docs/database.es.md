@@ -142,6 +142,7 @@ customer: {
   3. Revisar ese SQL.
   4. `pnpm db:migrate` aplica las pendientes.
 - `pnpm db:check` comprueba que las migraciones son coherentes. `pnpm db:studio` abre un visor de la base de datos.
+- `pnpm db:check:schema` falla cuando el esquema tiene cambios que ninguna migración recoge, por ejemplo una columna añadida a una tabla sin ejecutar `pnpm db:generate`. `drizzle-kit check` no lo detecta: solo avisa, y termina con código 0. El script ejecuta `drizzle-kit generate --explain`, que no escribe nada ni necesita conexión a la base de datos, y falla salvo que su JSON diga `no_changes` (`tools/db/check-schema-sync.ts`). CI ejecuta las dos comprobaciones.
 - **Migración escrita a mano** (datos iniciales, SQL que el esquema no expresa): `pnpm db:generate --custom`.
 - **No hay migraciones hacia atrás.** Un cambio se deshace con otra migración que lo revierta.
 - **No se usa `drizzle-kit push`**, que aplica el esquema sin generar migraciones.

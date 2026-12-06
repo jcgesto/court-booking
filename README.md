@@ -153,13 +153,14 @@ The unit tests need nothing else. The integration and e2e tests need the Postgre
 | `pnpm db:generate` | Generates a migration from the changes to the schema |
 | `pnpm db:migrate` | Applies the pending migrations |
 | `pnpm db:check` | Checks that the migrations are consistent |
+| `pnpm db:check:schema` | Checks that every change to the schema has its migration |
 | `pnpm db:studio` | Opens Drizzle Studio, a database viewer in the browser |
 
 To run a single test file: `pnpm exec vitest run <path>`.
 
 ## Continuous integration
 
-Every pull request to `master` and every push to `master` run two jobs on GitHub Actions: one with formatting, lint, types, unit tests and build, and one with the migrations, integration and e2e tests against a throwaway PostgreSQL. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
+Every pull request to `master` and every push to `master` run two jobs on GitHub Actions: one with formatting, lint, types, unit tests and build, and one with the migrations (consistent, and in sync with the schema), integration and e2e tests against a throwaway PostgreSQL. See [.github/workflows/ci.yml](.github/workflows/ci.yml).
 
 ## Documentation
 
