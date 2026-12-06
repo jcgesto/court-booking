@@ -142,6 +142,7 @@ customer: {
   3. Review that SQL.
   4. `pnpm db:migrate` applies the pending ones.
 - `pnpm db:check` checks that the migrations are consistent. `pnpm db:studio` opens a database viewer.
+- `pnpm db:check:schema` fails when the schema has changes that no migration captures, for example a column added to a table without running `pnpm db:generate`. `drizzle-kit check` does not catch it: it only warns, and exits 0. The script runs `drizzle-kit generate --explain`, which writes nothing and needs no database connection, and fails unless its JSON says `no_changes` (`tools/db/check-schema-sync.ts`). CI runs both checks.
 - **Hand-written migration** (seed data, SQL the schema cannot express): `pnpm db:generate --custom`.
 - **There are no down migrations.** A change is undone with another migration that reverts it.
 - **`drizzle-kit push` is not used**, since it applies the schema without generating migrations.
