@@ -1,3 +1,4 @@
+import { HttpStatus } from '@nestjs/common'
 import { faker } from '@faker-js/faker'
 import type { DeepMocked } from '@golevelup/ts-vitest'
 import request from 'supertest'
@@ -46,7 +47,7 @@ describe('StripeWebhookController', () => {
         gatewayPaymentId,
       })
 
-      await postWebhook(signature).expect(200)
+      await postWebhook(signature).expect(HttpStatus.OK)
 
       expect(
         paymentGateway.parseIncomingWebhookEvent,
@@ -56,24 +57,24 @@ describe('StripeWebhookController', () => {
       ).toHaveBeenCalledExactlyOnceWith(reservationUuid, gatewayPaymentId)
     })
 
-    it('should answer 200 without handling anything for an ignored event', async () => {
+    it(`should answer ${HttpStatus.OK} without handling anything for an ignored event`, async () => {
       paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.IGNORE,
       })
 
-      await postWebhook(faker.string.alphanumeric(64)).expect(200)
+      await postWebhook(faker.string.alphanumeric(64)).expect(HttpStatus.OK)
 
       expect(handlePaymentCompletedUseCase.execute).not.toHaveBeenCalled()
     })
 
-    it('should answer 400 without parsing the event when the stripe-signature header is missing', async () => {
-      await postWebhook().expect(400)
+    it(`should answer ${HttpStatus.BAD_REQUEST} without parsing the event when the stripe-signature header is missing`, async () => {
+      await postWebhook().expect(HttpStatus.BAD_REQUEST)
 
       expect(paymentGateway.parseIncomingWebhookEvent).not.toHaveBeenCalled()
       expect(handlePaymentCompletedUseCase.execute).not.toHaveBeenCalled()
     })
 
-    it('should answer 500, so Stripe sends the event again, when handling the completed payment fails', async () => {
+    it(`should answer ${HttpStatus.INTERNAL_SERVER_ERROR}, so Stripe sends the event again, when handling the completed payment fails`, async () => {
       paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
@@ -83,10 +84,12 @@ describe('StripeWebhookController', () => {
         throw new Error('Saving failed')
       })
 
-      await postWebhook(faker.string.alphanumeric(64)).expect(500)
+      await postWebhook(faker.string.alphanumeric(64)).expect(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+      )
     })
 
-    it('should answer 200, so Stripe does not send the event again, when the completed payment can never be applied', async () => {
+    it(`should answer ${HttpStatus.OK}, so Stripe does not send the event again, when the completed payment can never be applied`, async () => {
       paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
@@ -96,7 +99,7 @@ describe('StripeWebhookController', () => {
         throw new ReservationNotFoundError()
       })
 
-      await postWebhook(faker.string.alphanumeric(64)).expect(200)
+      await postWebhook(faker.string.alphanumeric(64)).expect(HttpStatus.OK)
     })
   })
 })

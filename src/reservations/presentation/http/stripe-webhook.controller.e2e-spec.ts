@@ -1,4 +1,5 @@
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail'
+import { HttpStatus } from '@nestjs/common'
 import request from 'supertest'
 import { useTestApp } from '../../../../test/e2e/test-app.js'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
@@ -39,7 +40,7 @@ describe('StripeWebhookController (e2e)', () => {
         .set('content-type', 'application/json')
         .set('stripe-signature', signStripeWebhook(payload))
         .send(payload)
-        .expect(200)
+        .expect(HttpStatus.OK)
 
       const saved = await db.query.reservation.findFirst({
         where: { uuid: reservation.uuid },

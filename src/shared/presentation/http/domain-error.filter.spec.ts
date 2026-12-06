@@ -69,23 +69,23 @@ describe('DomainErrorFilter', () => {
   it('should answer a mapped error with its status, message and code', async () => {
     const response = await request(app.getHttpServer())
       .get('/mapped')
-      .expect(409)
+      .expect(HttpStatus.CONFLICT)
 
     expect(response.body).toEqual({
-      statusCode: 409,
+      statusCode: HttpStatus.CONFLICT,
       message: 'Mapped.',
       error: 'Conflict',
       errorCode: 'MAPPED',
     })
   })
 
-  it('should answer an unmapped error with 500', async () => {
+  it(`should answer an unmapped error with ${HttpStatus.INTERNAL_SERVER_ERROR}`, async () => {
     const response = await request(app.getHttpServer())
       .get('/unmapped')
-      .expect(500)
+      .expect(HttpStatus.INTERNAL_SERVER_ERROR)
 
     expect(response.body).toEqual({
-      statusCode: 500,
+      statusCode: HttpStatus.INTERNAL_SERVER_ERROR,
       message: 'Internal server error',
     })
   })
@@ -93,7 +93,9 @@ describe('DomainErrorFilter', () => {
   it('should log a mapped error with a 5xx status', async () => {
     const logError = vi.spyOn(Logger.prototype, 'error')
 
-    await request(app.getHttpServer()).get('/mapped-server').expect(500)
+    await request(app.getHttpServer())
+      .get('/mapped-server')
+      .expect(HttpStatus.INTERNAL_SERVER_ERROR)
 
     expect(logError).toHaveBeenCalledWith(
       'MAPPED_SERVER: Mapped server.',
@@ -104,7 +106,9 @@ describe('DomainErrorFilter', () => {
   it('should not log a mapped error with a 4xx status', async () => {
     const logError = vi.spyOn(Logger.prototype, 'error')
 
-    await request(app.getHttpServer()).get('/mapped').expect(409)
+    await request(app.getHttpServer())
+      .get('/mapped')
+      .expect(HttpStatus.CONFLICT)
 
     expect(logError).not.toHaveBeenCalled()
   })

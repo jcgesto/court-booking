@@ -1,4 +1,11 @@
-import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Param,
+  Post,
+} from '@nestjs/common'
 import { CreateEmptyCourtUseCase } from '../../application/use-cases/create-empty-court.use-case.js'
 import {
   type CreateEmptyCourtBody,
@@ -18,7 +25,7 @@ export class AdminCourtController {
   ) {}
 
   @Post()
-  @HttpCode(201)
+  @HttpCode(HttpStatus.CREATED)
   async createEmptyCourt(
     @Body({ schema: createEmptyCourtSchema }) body: CreateEmptyCourtBody,
   ): Promise<void> {
@@ -26,7 +33,7 @@ export class AdminCourtController {
   }
 
   @Post(':courtUuid/reservation/:reservationUuid/cancellation')
-  @HttpCode(204)
+  @HttpCode(HttpStatus.NO_CONTENT)
   async cancelReservation(
     @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
     @Param('reservationUuid', { schema: z.uuid() })

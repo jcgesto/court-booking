@@ -56,7 +56,7 @@ describe('CourtController', () => {
   })
 
   describe('GET /court', () => {
-    it('should answer 200 with the courts from the query', async () => {
+    it(`should answer ${HttpStatus.OK} with the courts from the query`, async () => {
       const courts: ListCourtsQueryResult[] = [
         {
           uuid: newUuid<CourtUuid>(),
@@ -68,7 +68,7 @@ describe('CourtController', () => {
 
       const response = await request(testController.app.getHttpServer())
         .get('/court')
-        .expect(200)
+        .expect(HttpStatus.OK)
 
       expect(response.body).toEqual(courts)
     })
@@ -190,7 +190,7 @@ describe('CourtController', () => {
       const response = await request(testController.app.getHttpServer())
         .post(`/court/${courtUuid}/reservation`)
         .send(body)
-        .expect(201)
+        .expect(HttpStatus.CREATED)
 
       expect(reserveCourtUseCase.execute).toHaveBeenCalledExactlyOnceWith({
         courtUuid,
@@ -205,7 +205,7 @@ describe('CourtController', () => {
       await request(testController.app.getHttpServer())
         .post(`/court/${courtUuid}/reservation`)
         .send(body)
-        .expect(400)
+        .expect(HttpStatus.BAD_REQUEST)
 
       expect(reserveCourtUseCase.execute).not.toHaveBeenCalled()
     })
@@ -216,7 +216,7 @@ describe('CourtController', () => {
       await request(testController.app.getHttpServer())
         .post('/court/not-a-uuid/reservation')
         .send(body)
-        .expect(400)
+        .expect(HttpStatus.BAD_REQUEST)
 
       expect(reserveCourtUseCase.execute).not.toHaveBeenCalled()
     })
@@ -236,7 +236,7 @@ describe('CourtController', () => {
       await request(testController.app.getHttpServer())
         .post(cancellationUrl)
         .set(RESERVATION_TOKEN_HEADER, token)
-        .expect(204)
+        .expect(HttpStatus.NO_CONTENT)
 
       expect(cancelReservationUseCase.execute).toHaveBeenCalledExactlyOnceWith(
         courtUuid,
@@ -245,10 +245,10 @@ describe('CourtController', () => {
       )
     })
 
-    it('should answer 404 without canceling when the request has no token', async () => {
+    it(`should answer ${HttpStatus.NOT_FOUND} without canceling when the request has no token`, async () => {
       await request(testController.app.getHttpServer())
         .post(cancellationUrl)
-        .expect(404)
+        .expect(HttpStatus.NOT_FOUND)
 
       expect(cancelReservationUseCase.execute).not.toHaveBeenCalled()
     })
@@ -257,7 +257,7 @@ describe('CourtController', () => {
       await request(testController.app.getHttpServer())
         .post(`/court/not-a-uuid/reservation/${reservationUuid}/cancellation`)
         .set(RESERVATION_TOKEN_HEADER, token)
-        .expect(400)
+        .expect(HttpStatus.BAD_REQUEST)
 
       expect(cancelReservationUseCase.execute).not.toHaveBeenCalled()
     })

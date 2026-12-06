@@ -1,4 +1,4 @@
-import { ConsoleLogger } from '@nestjs/common'
+import { ConsoleLogger, HttpStatus } from '@nestjs/common'
 import { DrizzleQueryError } from 'drizzle-orm/errors'
 import { DatabaseError } from 'pg'
 import Stripe from 'stripe'
@@ -79,7 +79,7 @@ describe('SafeConsoleLogger', () => {
         message: `Invalid email address: ${PERSONAL_DATA}`,
         type: 'invalid_request_error',
         code: 'email_invalid',
-        statusCode: 400,
+        statusCode: HttpStatus.BAD_REQUEST,
         requestId: 'req_test123',
       })
 
@@ -89,7 +89,7 @@ describe('SafeConsoleLogger', () => {
         name: error.name,
         type: 'StripeInvalidRequestError',
         code: 'email_invalid',
-        statusCode: 400,
+        statusCode: HttpStatus.BAD_REQUEST,
         requestId: 'req_test123',
         stack: expect.stringContaining('at '),
       })

@@ -1,3 +1,4 @@
+import { HttpStatus } from '@nestjs/common'
 import type { DeepMocked } from '@golevelup/ts-vitest'
 import request from 'supertest'
 import { useTestController } from '../../../../test/controller/test-controller.js'
@@ -31,7 +32,7 @@ describe('AdminCourtController', () => {
       await request(testController.app.getHttpServer())
         .post('/admin/court')
         .send(body)
-        .expect(201)
+        .expect(HttpStatus.CREATED)
 
       expect(createEmptyCourtUseCase.execute).toHaveBeenCalledExactlyOnceWith(
         body,
@@ -44,7 +45,7 @@ describe('AdminCourtController', () => {
       await request(testController.app.getHttpServer())
         .post('/admin/court')
         .send(body)
-        .expect(400)
+        .expect(HttpStatus.BAD_REQUEST)
 
       expect(createEmptyCourtUseCase.execute).not.toHaveBeenCalled()
     })
@@ -59,7 +60,7 @@ describe('AdminCourtController', () => {
         .post(
           `/admin/court/${courtUuid}/reservation/${reservationUuid}/cancellation`,
         )
-        .expect(204)
+        .expect(HttpStatus.NO_CONTENT)
 
       expect(cancelReservationUseCase.execute).toHaveBeenCalledExactlyOnceWith(
         courtUuid,
@@ -78,7 +79,9 @@ describe('AdminCourtController', () => {
         `/admin/court/${courtUuid}/reservation/not-a-uuid/cancellation`,
       ],
     ])('should reject an invalid %s uuid in the URL', async (_, url) => {
-      await request(testController.app.getHttpServer()).post(url).expect(400)
+      await request(testController.app.getHttpServer())
+        .post(url)
+        .expect(HttpStatus.BAD_REQUEST)
 
       expect(cancelReservationUseCase.execute).not.toHaveBeenCalled()
     })

@@ -1,3 +1,4 @@
+import { HttpStatus } from '@nestjs/common'
 import request from 'supertest'
 import { useTestApp } from '../test/e2e/test-app.js'
 
@@ -7,7 +8,7 @@ describe('AppController (e2e)', () => {
   it('/ (GET)', () => {
     return request(testApp.app.getHttpServer())
       .get('/')
-      .expect(200)
+      .expect(HttpStatus.OK)
       .expect('Hello world')
   })
 })
