@@ -12,6 +12,7 @@ export const court = reservationsSchema.table('court', {
   name: varchar('name', { length: 255 }).notNull().unique(),
   sport: sportEnum('sport').notNull(),
   costPerSlot: integer('cost_per_slot').notNull(),
+  driftProbe: varchar('drift_probe', { length: 255 }),
   operatingIntervals: jsonb('operating_intervals')
     .$type<{ weekDay: Weekday; start: string; end: string }[]>()
     .notNull(),
