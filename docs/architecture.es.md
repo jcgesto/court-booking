@@ -126,6 +126,7 @@ El dominio y la aplicación lanzan errores que dicen **qué ha pasado**, nunca c
 
 - **Un `DomainError` que no está en la tabla** se pasa sin cambios al filtro de Nest: 500, y se registra.
 - **Los controllers no capturan errores.** Solo un adaptador de entrada que necesita otra respuesta captura los errores que le importan: por ejemplo, un webhook que confirma la recepción de un evento que nunca va a salir bien, para que el proveedor deje de reintentarlo.
+- **Los estados se escriben con `HttpStatus`** de `@nestjs/common`, nunca como números literales: en `@HttpCode(…)`, en las tablas de los contextos y en los tests (`.expect(HttpStatus.CREATED)`). Los nombres de los tests también nombran el estado a través del enum (`` `should answer ${HttpStatus.BAD_REQUEST}…` ``), aunque la salida de los tests muestre el número. La regla propia `architecture/http-status-by-name` (plugin JS de oxlint en `tools/oxlint/architecture.plugin.js`, probada en `architecture.plugin.spec.ts`) rechaza un número literal como primer argumento de `@HttpCode(…)` y de cualquier llamada `.expect(…)`. No ve los nombres de los tests ni otros sitios, como un `statusCode` en un cuerpo esperado: eso queda a revisión.
 - **Criterio de status:**
 
 | Status | Cuándo |

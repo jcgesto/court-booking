@@ -1,3 +1,4 @@
+import { HttpStatus } from '@nestjs/common'
 import { createMock } from '@golevelup/ts-vitest'
 import request from 'supertest'
 import { useTestApp } from '../../../../test/e2e/test-app.js'
@@ -36,7 +37,7 @@ describe('AdminCourtController (e2e)', () => {
       await request(testApp.app.getHttpServer())
         .post('/admin/court')
         .send(body)
-        .expect(201)
+        .expect(HttpStatus.CREATED)
 
       const court = await db.query.court.findFirst({
         where: { name: body.name },
@@ -73,7 +74,7 @@ describe('AdminCourtController (e2e)', () => {
         .post(
           `/admin/court/${court.uuid}/reservation/${reservation.uuid}/cancellation`,
         )
-        .expect(204)
+        .expect(HttpStatus.NO_CONTENT)
 
       expect(
         await db.query.reservation.findFirst({

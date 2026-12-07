@@ -28,7 +28,46 @@ const valueObjectExtendsBase = {
   },
 }
 
+const isNumberLiteral = (node) =>
+  node?.type === 'Literal' && typeof node.value === 'number'
+
+// The status passed to @HttpCode(…) or to supertest's .expect(…).
+const statusArgument = (node) => {
+  const { callee } = node
+  const isHttpCode = callee.type === 'Identifier' && callee.name === 'HttpCode'
+  const isExpect =
+    callee.type === 'MemberExpression' &&
+    callee.property.type === 'Identifier' &&
+    callee.property.name === 'expect'
+
+  return isHttpCode || isExpect ? node.arguments[0] : undefined
+}
+
+const httpStatusByName = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      useHttpStatus:
+        'Write the HTTP status with HttpStatus from @nestjs/common, not as a number (docs/architecture.md).',
+    },
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        const status = statusArgument(node)
+
+        if (isNumberLiteral(status)) {
+          context.report({ node: status, messageId: 'useHttpStatus' })
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
-  rules: { 'value-object-extends-base': valueObjectExtendsBase },
+  rules: {
+    'value-object-extends-base': valueObjectExtendsBase,
+    'http-status-by-name': httpStatusByName,
+  },
 }

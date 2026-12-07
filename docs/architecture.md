@@ -126,6 +126,7 @@ The domain and the application throw errors that say **what happened**, never ho
 
 - **A `DomainError` missing from the table** is handed to Nest's filter unchanged: 500, and it is logged.
 - **Controllers do not catch errors.** Only an inbound adapter that needs a different answer catches the errors it cares about: for example, a webhook that acknowledges an event that will never succeed, so the provider stops retrying.
+- **Statuses are written with `HttpStatus`** from `@nestjs/common`, never as number literals: in `@HttpCode(…)`, in the contexts' tables and in the tests (`.expect(HttpStatus.CREATED)`). Test names name the status through the enum too (`` `should answer ${HttpStatus.BAD_REQUEST}…` ``), although the test output prints the number. The custom rule `architecture/http-status-by-name` (oxlint JS plugin in `tools/oxlint/architecture.plugin.js`, tested in `architecture.plugin.spec.ts`) rejects a number literal as the first argument of `@HttpCode(…)` and of any `.expect(…)` call. It does not see test names or other places, such as a `statusCode` in an expected body: those are left to review.
 - **Status criteria:**
 
 | Status | When |

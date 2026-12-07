@@ -196,20 +196,6 @@ It is saved in the same transaction as the changes the event causes, so the reco
 
 **Done when** every test name in `src/` (`*.spec.ts`, `*.int-spec.ts`, `*.e2e-spec.ts`) has been reviewed against the criterion and the misleading ones renamed. Whether to also write the criterion down as a rule (in "Testing strategy" in `docs/architecture.md` or in `.claude/rules/`) is to be decided.
 
-### Replace hardcoded HTTP status codes with `HttpStatus`
-
-**Problem.** The controllers write status codes as numbers: `@HttpCode(201)` in `admin-court.controller.ts` and `court.controller.ts`, `@HttpCode(200)` in `stripe-webhook.controller.ts`. A number does not say what it means, and `reservations.http-status.ts` already uses the named constants, so today there are two styles.
-
-**Proposal.** Use the `HttpStatus` enum from `@nestjs/common`, which is already installed and in use (`HttpStatus.OK`, `HttpStatus.CREATED`…). No new package is needed. Nest answers 201 by default for `POST`, so on the `POST` endpoints `@HttpCode(201)` could also be removed instead of rewritten.
-
-**Decisions.**
-
-- **The tests are included.** Today 7 test files check statuses as numbers (`.expect(201)`, `.expect(400)`…); they become `.expect(HttpStatus.CREATED)`, `.expect(HttpStatus.BAD_REQUEST)`…
-- **Test names do not carry the number either.** *should answer 400…* names the status through the enum. Detail to settle when doing it: `HttpStatus` is a numeric enum, so `` `${HttpStatus.BAD_REQUEST}` `` reads well in the source but still prints `400` in the test output. To print `BAD_REQUEST`, use the reverse mapping, `` `${HttpStatus[HttpStatus.BAD_REQUEST]}` ``, or write the name in the string.
-- **A lint rule keeps the style from coming back**: it rejects a number literal in `@HttpCode(…)` and in the tests' `.expect(…)`. Whether oxlint 1.93 supports `no-restricted-syntax`, which this item first suggested, has not been verified: it is not used anywhere in `.oxlintrc.json`. The project already has its own oxlint plugin (`tools/oxlint/architecture.plugin.js`, the `value-object-extends-base` rule), so the rule can go there.
-
-**Done when** no controller in `src/` passes a number literal to `@HttpCode`, no test checks a status or names it by its number, and the lint rule rejects both, with a test file that proves it.
-
 ### Support partial refunds
 
 **Goal.** Refund only part of what was charged, for example a cancellation policy that keeps a fee, or a club that gives back part of a reservation it could not fully provide. Today every refund is full, and whether it should be is a pending decision in `docs/refund-flow.md` and `docs/payments.md`.

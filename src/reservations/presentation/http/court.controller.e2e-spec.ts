@@ -47,7 +47,7 @@ describe('CourtController (e2e)', () => {
 
       const response = await request(testApp.app.getHttpServer())
         .get('/court')
-        .expect(200)
+        .expect(HttpStatus.OK)
 
       expect(response.body).toEqual([
         { uuid: court.uuid, name: court.name, sport: court.sport },
@@ -128,7 +128,7 @@ describe('CourtController (e2e)', () => {
       await request(testApp.app.getHttpServer())
         .post(`/court/${court.uuid}/reservation`)
         .send(body)
-        .expect(201)
+        .expect(HttpStatus.CREATED)
 
       const reservation = await db.query.reservation.findFirst({
         where: { courtUuid: court.uuid },
@@ -174,7 +174,7 @@ describe('CourtController (e2e)', () => {
           `/court/${court.uuid}/reservation/${reservation.uuid}/cancellation`,
         )
         .set(RESERVATION_TOKEN_HEADER, token)
-        .expect(204)
+        .expect(HttpStatus.NO_CONTENT)
 
       expect(
         await db.query.reservation.findFirst({
