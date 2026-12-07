@@ -45,6 +45,13 @@ Work in a worktree, so that the user's checkout is not touched:
    `feat`, `fix`, `refactor`, `docs`, `chore`, `ci`, `test`.
 3. Run `pnpm install`.
 
+The database is the main checkout's container; never run `docker compose`
+from the worktree. Compose names the project after the folder, so it would
+start a second PostgreSQL on the same port. If the container is not running,
+start it with the main checkout's file:
+`docker compose -f <main checkout>/compose.yaml up -d --wait`, where the main
+checkout is the folder that contains `git rev-parse --git-common-dir`.
+
 ## Implement
 
 - Tests first, as "Testing strategy" in `docs/architecture.md` says: write

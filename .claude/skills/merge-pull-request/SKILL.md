@@ -2,11 +2,19 @@
 name: merge-pull-request
 description: >-
   Use when merging a pull request that the `review-pull-request` skill
-  approved. Covers the conditions for merging, how to merge, the cleanup and
-  telling the user. Not for reviewing it.
+  approved, or cleaning up after the user merged one. Covers the conditions
+  for merging, how to merge, the cleanup and telling the user. Not for
+  reviewing it.
 ---
 
 # Merge a pull request
+
+## Already merged
+
+For now the user merges approved pull requests themselves. If
+`gh pr view <number> --json state,headRefOid` shows `MERGED`, do not merge:
+go to "Clean up", with that `headRefOid` as the approved SHA, and do not
+notify the user.
 
 ## Merge only when all of this holds
 
@@ -42,11 +50,25 @@ other commits, leave it and tell the user.
 
 If the session is in the branch's worktree, leave it first with the
 `ExitWorktree` tool and `action: "keep"`: its `remove` refuses a branch whose
-commits are not on `master`, which a squash merge always leaves. Then remove
-the worktree with `git worktree remove <path>`, never with `--force`: if it
-refuses, the worktree has uncommitted changes, so leave it and tell the user.
-Last, `git branch -D <branch>`. Do not switch the branch of the user's
-checkout.
+commits are not on `master`, which a squash merge always leaves.
+
+If another session holds the worktree, `git worktree list --porcelain` shows
+it as `locked claude session <name> (pid <n>)`. Do not remove it from under
+that session: ask it, with `SendMessage`, to leave with `ExitWorktree` and
+`action: "keep"`, and wait for its answer. If you cannot reach it, stop and
+tell the user which session holds the worktree.
+
+Then remove the worktree with `git worktree remove <path>`, never with
+`--force`: if it refuses, the worktree has uncommitted changes, so leave it
+and tell the user. Last, `git branch -D <branch>`. Do not switch the branch
+of the user's checkout.
+
+On Windows a process with files open in the worktree, such as a language
+server's `tsserver` started from its `node_modules`, makes the removal fail
+halfway: git forgets the worktree but its folder stays. Check that the folder
+is gone. If it is not, do not kill those processes: tell the user that the
+folder is left and which processes hold it (the ones whose command line
+contains its path).
 
 ## Tell the user
 

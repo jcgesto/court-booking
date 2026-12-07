@@ -14,6 +14,8 @@ description: >-
 A subagent with a clean context reviews, never the session that wrote the
 change: the review must not inherit the author's reasoning. Give it the pull
 request's number and this skill; it returns its findings and the verdict.
+The session that runs this skill sets the label, posts the comment and sends
+any notification: the subagent has no `PushNotification` tool.
 
 Before reading anything, note the commit under review:
 `gh pr view <number> --json headRefOid`. The verdict is about that commit
@@ -53,7 +55,10 @@ moved, the review is stale: review again.
 Leave one comment on the pull request with the verdict:
 
 - `approved`: the comment's first line is `Approved at <sha>`, with the full
-  SHA you noted. `merge-pull-request` merges only that commit.
+  SHA you noted. `merge-pull-request` merges only that commit. For now the
+  user merges approved pull requests: notify them with the `PushNotification`
+  tool, one line under 200 characters with the number and the link, such as
+  `PR #12 approved, merge it: https://github.com/…`.
 - `changes-requested`: what has to change, pointing to the inline comments.
 - `needs-user`: what the user has to decide, and why. Then notify the user
   with the `PushNotification` tool, one line under 200 characters, such as
