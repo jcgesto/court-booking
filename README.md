@@ -175,6 +175,7 @@ The project's decisions are written down in `docs/`. Each document has a Spanish
 | [Payments](docs/payments.md) | Payment requirements and Stripe setup |
 | [Reservation access token](docs/reservation-access-token.md) | How a customer without an account gets access to their reservation |
 | [Data protection](docs/privacy.md) | GDPR decisions that affect the design and the code |
+| [Agent workflow](docs/agent-workflow.md) | How AI agents take a task from an issue to a merged pull request: statuses, skills, review, notifications |
 | [Pending work](https://github.com/users/jcgesto/projects/1) | The repository's issues on a GitHub Project, by status and priority |
 
 `CLAUDE.md`, `AGENTS.md` and `.claude/` hold the instructions for the AI coding agents that work on the repository.
