@@ -117,7 +117,7 @@ Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_
 ## Pending decisions
 
 - Whether `checkout.session.expired` is also processed, or the job alone marks reservations as `EXPIRED`.
-- Whether repeated webhook events are also discarded by their `event.id` (see "Store the payment gateway events we receive" in `docs/roadmap.md`). Today the transitions are idempotent: a repeated event changes nothing.
+- Whether repeated webhook events are also discarded by their `event.id` (see [issue #10](https://github.com/jcgesto/court-booking/issues/10), "Store the payment gateway events we receive"). Today the transitions are idempotent: a repeated event changes nothing.
 - What the job does when it finds a session `complete` whose webhook never arrived: wait, or confirm the reservation itself.
 - Emails: the confirmation is sent; whether the customer is also emailed when a reservation expires or is refunded, and the production provider (there is no production mail transport yet).
 - Return pages: URLs, whether `cancel_url` is used, and the endpoint that returns the status with the secret token.

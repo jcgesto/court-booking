@@ -4,7 +4,7 @@
 
 Backend for renting courts: a customer books a court for a time slot and pays for it online. It starts with tennis and other racket sports, but the model is generic: any surface rented by the slot.
 
-This is a personal project under development. It is not ready for production yet: see the items tagged `[blocks production]` in the [roadmap](docs/roadmap.md).
+This is a personal project under development. It is not ready for production yet: see the [issues labelled `blocks-production`](https://github.com/jcgesto/court-booking/issues?q=is%3Aissue+is%3Aopen+label%3Ablocks-production).
 
 ## What it does
 
@@ -175,7 +175,7 @@ The project's decisions are written down in `docs/`. Each document has a Spanish
 | [Payments](docs/payments.md) | Payment requirements and Stripe setup |
 | [Reservation access token](docs/reservation-access-token.md) | How a customer without an account gets access to their reservation |
 | [Data protection](docs/privacy.md) | GDPR decisions that affect the design and the code |
-| [Roadmap](docs/roadmap.md) | Pending work, by priority |
+| [Pending work](https://github.com/users/jcgesto/projects/1) | The repository's issues on a GitHub Project, by status and priority |
 
 `CLAUDE.md`, `AGENTS.md` and `.claude/` hold the instructions for the AI coding agents that work on the repository.
 

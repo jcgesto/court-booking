@@ -2,7 +2,7 @@
 name: open-pull-request
 description: >-
   Use when work is to be delivered as a pull request: an agent task, or when
-  the user asks for a PR. Covers the branch, the commits, the roadmap, the
+  the user asks for a PR. Covers the branch, the commits, the issue, the
   title and the description. Not for committing straight to the current
   branch when the user only asks for a commit.
 ---
@@ -20,9 +20,10 @@ If the work is on `master`, create the branch first as that skill names it.
   the change. CI runs every suite.
 - Update the documents in `docs/` that the change affects, in English and in
   Spanish (`.es.md`), in the same pull request.
-- If the work comes from `docs/roadmap.md`, remove its item from the roadmap
-  and from `docs/roadmap.es.md` in the same pull request. If only part of it
-  is done, update the item instead and say so in the description.
+- If the work comes from an issue, the description says `Closes #<number>`,
+  so that merging closes it. If only part of it is done, say
+  `Refs #<number>` instead, comment on the issue what is left, and say so in
+  the description.
 
 ## Commits
 
@@ -43,7 +44,7 @@ someone reading `master`'s history. Sections, in this order; leave out the ones
 that do not apply, except "How it was tested":
 
 - **Summary**: what changes, functionally, for whoever uses the application.
-- **Task**: the roadmap item it resolves, by its title, or where the request
+- **Task**: the issue it resolves (`Closes #<number>`), or where the request
   came from.
 - **What changes**: the main pieces, briefly.
 - **Design decisions**: the decisions taken, the alternatives discarded and
@@ -54,7 +55,7 @@ that do not apply, except "How it was tested":
 - **How it was tested**: tests added, which checks and suites were run, and
   what could not be verified. Say what was not checked; never imply it was.
 - **Risks**: database migrations, new environment variables, breaking API
-  changes, items tagged `[blocks production]` it touches.
+  changes, issues labelled `blocks-production` it touches.
 - **Out of scope**: what was noticed but not done.
 
 ## Opening it

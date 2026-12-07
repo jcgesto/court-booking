@@ -39,8 +39,8 @@ Exactly one of three labels. Set it and remove the other two in one call:
   - Anything in the review is unclear, or a decision is not covered by
     `docs/`.
   - The change departs from a document.
-  - It changes personal data, payments or Stripe, authentication, or an item
-    tagged `[blocks production]`.
+  - It changes personal data, payments or Stripe, authentication, or resolves
+    an issue labelled `blocks-production`.
   - A migration drops or rewrites data.
   - It changes how agents work: `CLAUDE.md`, `AGENTS.md`, `.claude/`, or CI
     in `.github/`.

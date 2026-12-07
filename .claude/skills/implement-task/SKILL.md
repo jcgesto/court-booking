@@ -18,8 +18,9 @@ only when the task leaves something to decide (see "Stop and ask").
 
 The argument identifies the work:
 
-- A task: for now, the title of an item in `docs/roadmap.md`. Read the whole
-  item there: the task is what it says, nothing more.
+- A task: the number of an issue of the repository. Read the whole issue and
+  its comments (`gh issue view <number> --comments`): the task is what it
+  says, nothing more.
 - A pull request number: fix what the review asked for (see "Fixing a pull
   request").
 
@@ -64,7 +65,7 @@ checkout is the folder that contains `git rev-parse --git-common-dir`.
 - Commit as `open-pull-request` says.
 
 When the work is done, open the pull request with the `open-pull-request`
-skill. It runs the checks, updates the documents and the roadmap.
+skill. It runs the checks, updates the documents and links the issue.
 
 ## Fixing a pull request
 
