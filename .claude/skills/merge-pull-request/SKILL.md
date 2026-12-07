@@ -63,12 +63,14 @@ Then remove the worktree with `git worktree remove <path>`, never with
 and tell the user. Last, `git branch -D <branch>`. Do not switch the branch
 of the user's checkout.
 
-On Windows a process with files open in the worktree, such as a language
-server's `tsserver` started from its `node_modules`, makes the removal fail
-halfway: git forgets the worktree but its folder stays. Check that the folder
-is gone. If it is not, do not kill those processes: tell the user that the
-folder is left and which processes hold it (the ones whose command line
-contains its path).
+On Windows `git worktree remove` can succeed and still leave the folder:
+it does not delete the junctions pnpm puts in `node_modules`. Always check
+that the folder is gone. If it is not, delete what is left with
+`cmd /c rmdir /s /q <path>`, which removes junctions without following them.
+If the folder is still there, a process has files open in it, such as a
+language server's `tsserver` started from its `node_modules`. Do not kill
+those processes: tell the user that the folder is left and which processes
+hold it (the ones whose command line contains its path).
 
 ## Tell the user
 

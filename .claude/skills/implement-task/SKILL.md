@@ -43,7 +43,11 @@ Work in a worktree, so that the user's checkout is not touched:
    in `.worktreeinclude`, `.env` among them.
 2. Name the branch: `git branch -m <type>/<short-description>`. Types:
    `feat`, `fix`, `refactor`, `docs`, `chore`, `ci`, `test`.
-3. Run `pnpm install`.
+3. Run `pnpm install --package-import-method copy`. By default pnpm hard-links
+   files from its store, so the worktree would share them with the main
+   checkout; on Windows a file that any process has loaded, such as the
+   editor's oxlint, cannot be deleted under any of its names, and the
+   worktree could not be removed after the merge.
 
 The database is the main checkout's container; never run `docker compose`
 from the worktree. Compose names the project after the folder, so it would
@@ -70,7 +74,8 @@ When the pull request has `changes-requested`:
    request's branch: `git fetch origin`, `git switch <branch>`. Delete the
    branch the worktree was created with (`git branch -d`); if git refuses,
    leave it. If the switch fails because the branch is checked out in another
-   worktree, stop and tell the user which one. Run `pnpm install`.
+   worktree, stop and tell the user which one. Run
+   `pnpm install --package-import-method copy`, as above.
 2. Read the review: the verdict comment
    (`gh pr view <number> --comments`) and the inline comments
    (`gh api repos/{owner}/{repo}/pulls/<number>/comments`).
