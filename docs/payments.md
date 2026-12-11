@@ -4,17 +4,44 @@ Functional payment requirements for the first version. Domain modelling is still
 
 ## Scope
 
-- Payment provider: Stripe.
-- A single merchant: the system itself charges directly. There are no multiple clubs charging on the same platform (no Stripe Connect for now).
+- Payment provider: Stripe, with Stripe Connect: each club charges through its own connected account (see "Stripe Connect").
 - Stripe test environment only. Never live keys or live mode: this is a personal project and must not generate real charges.
 - Keys go in environment variables, defined in the project's `.env` (never in the repo or in the chat).
 
 ## Who sells
 
-- The seller is the club. For now, the company that owns the platform and the club are the same entity: it holds the Stripe account, charges and invoices.
-- Deployment model: one installation per club. Each club has its own deployment, its own database, its own Stripe account and its own invoicing software, configured through environment variables.
-- That is why nothing club-specific is written in the code: Stripe keys, webhook secret, id of the VAT rate in Stripe (`txr_…`), currency and return URLs after payment (success and cancellation).
-- Out of scope: a single installation serving several clubs. That would require Stripe Connect (the platform would become an intermediary and its VAT would apply to the commission) and a different way of modelling the data.
+- The seller is the club: it is the merchant of record of each reservation, charges into its own Stripe account and invoices with its own invoicing software.
+- Deployment model: a single installation serves every club. Each club has the same frontend with its own branding (white label), and adding a club needs no new deployment.
+- That is why nothing club-specific is written in the code or in environment variables: the club's connected account, the id of the VAT rate in Stripe (`txr_…`), the currency and the return URLs after payment (success and cancellation) are the club's configuration (see the issue "Model the club, for several clubs"). Environment variables only hold what belongs to the platform, such as its Stripe key and the webhook secret.
+- Today the code still charges with a single Stripe account and reads these settings from environment variables. Moving to Connect is still to be done.
+
+## Stripe Connect
+
+Decided on 2026-12-11.
+
+- **SaaS model, with direct charges.** Checkout Sessions, refunds and discounts are created in the club's connected account, by passing its id on each call (`stripeAccount` in the SDK). As the club is the merchant of record, what relies on Stripe's data still holds: invoices issued from the club's payments, refunds read from the payment, and discounts in Stripe.
+- **Discarded: charging every club through the platform's account** (destination charges, or a plain account that pays the clubs out). The platform would become the merchant of record, which changes invoicing and VAT, and it would bear the disputes and losses of every club. Promotion codes would also be shared by every club: the same text could not exist in two clubs, and a code of one club would be accepted on another club's reservation, because Stripe checks it on its own page without knowing the club.
+- **The platform creates the club's account.** When a club is added, the backend creates its connected account with Accounts v2 (`POST /v2/core/accounts`) and stores its `acct_…` id with the club. The club does not sign up at stripe.com nor send us any id.
+- **Onboarding is Stripe-hosted, for now.** The club completes Stripe's verification (company, representative, bank account) on a Stripe page reached through an Account Link (`POST /v2/core/account_links`). Chosen because there is no frontend yet and it can be tested from the backend alone. The embedded component (`account_onboarding`) can replace it once the frontend exists, with the same account.
+  - The link is single-use and expires in minutes, so it is created when the club asks for it and never sent by email: messaging clients visit links to preview them, which uses them up.
+  - Stripe sends the club to `refresh_url` when the link is no longer valid; it creates a new link and redirects again.
+  - Stripe sends the club to `return_url` when it finishes or leaves for later, so reaching it does not mean onboarding is complete. The account's `requirements`, or the `v2.core.account[requirements].updated` event, tell.
+- The data the club enters during onboarding go straight to Stripe and never through the platform.
+- No payment is created for a club until its account can charge (`configuration.merchant.capabilities.card_payments.status` is `active`).
+- A single Connect webhook endpoint receives the events of every connected account. Each event says which account it comes from (`event.account`).
+
+### Pending decisions
+
+- **The club's dashboard and who bears losses.** With the full Stripe Dashboard, Stripe bears the account's negative balances. With the Express dashboard or none, the platform does (Stripe rejects Express with Stripe bearing losses), and with none the platform must build the onboarding remediation, disputes, refunds and payouts screens itself.
+- **Who pays Stripe's fees**, and whether the platform takes a commission on each reservation (`application_fee_amount`).
+
+### Not verified
+
+- Whether the invoicing software can read the payments of a club's connected account, above all when the club has no full Dashboard.
+- Whether `/v2/core/accounts` and `/v2/core/account_links` need a preview API version: Stripe's guide uses `2026-11-18.preview`, and the project uses `2026-11-18.endive`. Embedded onboarding's Account Session is still in v1 (`/v1/account_sessions`).
+- Connect's pricing for each configuration.
+- Whether a club that already has a Stripe account can link it, or Accounts v2 always creates a new one.
+- Whether objects such as the VAT rate must be created in each club's account.
 
 ## Taxes and invoicing
 

@@ -4,17 +4,44 @@ Requisitos funcionales de pago para la primera versión. El modelado de dominio 
 
 ## Alcance
 
-- Proveedor de pagos: Stripe.
-- Un único comercio: el propio sistema cobra directamente. No hay varios clubes cobrando en la misma plataforma (sin Stripe Connect por ahora).
+- Proveedor de pagos: Stripe, con Stripe Connect: cada club cobra a través de su propia cuenta conectada (ver "Stripe Connect").
 - Solo entorno de test de Stripe. Nunca claves ni modo live: es un proyecto personal y no debe generar cargos reales.
 - Las claves van en variables de entorno, definidas en el `.env` del proyecto (nunca en el repo ni en el chat).
 
 ## Quién vende
 
-- El vendedor es el club. De momento, la empresa propietaria de la plataforma y el club son la misma entidad: ella tiene la cuenta de Stripe, cobra y factura.
-- Modelo de despliegue: una instalación por club. Cada club tiene su propio despliegue, su base de datos, su cuenta de Stripe y su programa de facturación, configurados por variables de entorno.
-- Por eso nada propio del club va escrito en el código: claves de Stripe, secreto del webhook, id del tipo de IVA en Stripe (`txr_…`), moneda y URLs de vuelta tras el pago (éxito y cancelación).
-- Fuera de alcance: que una misma instalación sirva a varios clubes. Eso exigiría Stripe Connect (la plataforma pasaría a ser intermediaria y su IVA sería sobre la comisión) y otra forma de modelar los datos.
+- El vendedor es el club: es el vendedor legal (*merchant of record*) de cada reserva, cobra en su propia cuenta de Stripe y factura con su propio programa de facturación.
+- Modelo de despliegue: una única instalación sirve a todos los clubes. Cada club tiene el mismo frontal con su propia marca (marca blanca), y dar de alta un club no requiere un despliegue nuevo.
+- Por eso nada propio del club va escrito en el código ni en variables de entorno: la cuenta conectada del club, el id del tipo de IVA en Stripe (`txr_…`), la moneda y las URLs de vuelta tras el pago (éxito y cancelación) son configuración del club (ver la issue "Model the club, for several clubs"). Las variables de entorno solo guardan lo que es de la plataforma, como su clave de Stripe y el secreto del webhook.
+- Hoy el código todavía cobra con una única cuenta de Stripe y lee esta configuración de variables de entorno. El paso a Connect está pendiente.
+
+## Stripe Connect
+
+Decidido el 2026-12-11.
+
+- **Modelo SaaS, con cargos directos.** Las sesiones de Checkout, los reembolsos y los descuentos se crean en la cuenta conectada del club, indicando su id en cada llamada (`stripeAccount` en el SDK). Como el club es el vendedor legal, sigue valiendo lo que se apoya en los datos de Stripe: las facturas emitidas a partir de los pagos del club, los reembolsos leídos del pago y los descuentos en Stripe.
+- **Descartado: cobrar a todos los clubes por la cuenta de la plataforma** (cargos en destino, o una cuenta normal que luego paga a los clubes). La plataforma pasaría a ser el vendedor legal, lo que cambia la facturación y el IVA, y asumiría las disputas y pérdidas de todos los clubes. Además, los códigos promocionales serían comunes a todos los clubes: el mismo texto no podría existir en dos clubes, y el código de un club se aceptaría en la reserva de otro, porque Stripe lo comprueba en su propia página sin saber de qué club es.
+- **La plataforma crea la cuenta del club.** Al dar de alta un club, el backend crea su cuenta conectada con Accounts v2 (`POST /v2/core/accounts`) y guarda su id `acct_…` con el club. El club no se registra en stripe.com ni nos pasa ningún id.
+- **El alta se hace en una página de Stripe, de momento.** El club completa la verificación de Stripe (empresa, representante, cuenta bancaria) en una página de Stripe a la que llega mediante un Account Link (`POST /v2/core/account_links`). Se elige porque aún no hay frontal y se puede probar solo desde el backend. El componente integrado (`account_onboarding`) puede sustituirlo cuando exista el frontal, con la misma cuenta.
+  - El enlace es de un solo uso y caduca en minutos, así que se crea cuando el club lo pide y nunca se envía por email: los clientes de mensajería visitan los enlaces para generar la vista previa, y eso los gasta.
+  - Stripe manda al club a `refresh_url` cuando el enlace ya no es válido; allí se crea uno nuevo y se le redirige otra vez.
+  - Stripe manda al club a `return_url` cuando termina o lo deja para más tarde, así que llegar ahí no significa que el alta esté completa. Lo dicen los `requirements` de la cuenta o el evento `v2.core.account[requirements].updated`.
+- Los datos que el club introduce en el alta van directamente a Stripe y nunca pasan por la plataforma.
+- No se crea ningún pago para un club hasta que su cuenta puede cobrar (`configuration.merchant.capabilities.card_payments.status` es `active`).
+- Un único endpoint de webhook de Connect recibe los eventos de todas las cuentas conectadas. Cada evento indica de qué cuenta viene (`event.account`).
+
+### Decisiones pendientes
+
+- **El panel del club y quién asume las pérdidas.** Con el panel completo de Stripe, Stripe asume los saldos negativos de la cuenta. Con el panel Express o sin panel, los asume la plataforma (Stripe rechaza Express con Stripe asumiendo las pérdidas), y sin panel la plataforma tiene que construir ella misma las pantallas para completar datos pendientes, disputas, reembolsos y transferencias.
+- **Quién paga las comisiones de Stripe**, y si la plataforma cobra una comisión por cada reserva (`application_fee_amount`).
+
+### Sin comprobar
+
+- Si el programa de facturación puede leer los pagos de la cuenta conectada de un club, sobre todo cuando el club no tiene el panel completo.
+- Si `/v2/core/accounts` y `/v2/core/account_links` necesitan una versión preview de la API: la guía de Stripe usa `2026-11-18.preview`, y el proyecto usa `2026-11-18.endive`. La Account Session del alta integrada sigue en la v1 (`/v1/account_sessions`).
+- Las tarifas de Connect en cada configuración.
+- Si un club que ya tiene cuenta de Stripe puede vincularla, o Accounts v2 siempre crea una nueva.
+- Si objetos como el tipo de IVA tienen que crearse en la cuenta de cada club.
 
 ## Impuestos y facturación
 
