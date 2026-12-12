@@ -46,9 +46,8 @@ describe('StripeWebhookController (e2e)', () => {
         where: { uuid: reservation.uuid },
       })
       expect(saved).toMatchObject({ status: ReservationStatus.ACTIVE })
-      expect(
-        await paymentRepository.findByReservationUuid(reservation.uuid),
-      ).toMatchObject({
+      const storedPayment = await paymentRepository.findByReservationUuid(reservation.uuid)
+      expect(storedPayment).toMatchObject({
         status: PaymentStatus.COMPLETED,
         gatewayPaymentId,
       })

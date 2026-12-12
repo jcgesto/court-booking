@@ -193,16 +193,14 @@ describe('CourtController (e2e)', () => {
         .set(RESERVATION_TOKEN_HEADER, token)
         .expect(HttpStatus.NO_CONTENT)
 
-      expect(
-        await db.query.reservation.findFirst({
-          where: { uuid: reservation.uuid },
-        }),
-      ).toMatchObject({ status: ReservationStatus.CANCELED })
-      expect(
-        await testApp.app
-          .get(PaymentRepository)
-          .findByReservationUuid(reservation.uuid),
-      ).toMatchObject({
+      const storedReservation = await db.query.reservation.findFirst({
+        where: { uuid: reservation.uuid },
+      })
+      expect(storedReservation).toMatchObject({ status: ReservationStatus.CANCELED })
+      const storedPayment = await testApp.app
+        .get(PaymentRepository)
+        .findByReservationUuid(reservation.uuid)
+      expect(storedPayment).toMatchObject({
         status: PaymentStatus.REFUND_CONFIRMED,
         gatewayRefundId: refundId,
       })

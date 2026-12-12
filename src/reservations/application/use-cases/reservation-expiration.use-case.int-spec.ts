@@ -84,10 +84,12 @@ describe('ReservationExpirationUseCase', () => {
       expect(paymentGateway.expireCheckout).toHaveBeenCalledExactlyOnceWith(
         checkoutId,
       )
-      expect(await findReservation(reservationUuid)).toMatchObject({
+      const reservation = await findReservation(reservationUuid)
+      expect(reservation).toMatchObject({
         status: ReservationStatus.EXPIRED,
       })
-      expect(await findPayment(reservationUuid)).toMatchObject({
+      const payment = await findPayment(reservationUuid)
+      expect(payment).toMatchObject({
         status: PaymentStatus.EXPIRED,
       })
     },
@@ -101,10 +103,12 @@ describe('ReservationExpirationUseCase', () => {
 
     await useCase.execute()
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.PENDING,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.REGISTERED,
     })
   })
@@ -115,10 +119,12 @@ describe('ReservationExpirationUseCase', () => {
     await useCase.execute()
 
     expect(paymentGateway.expireCheckout).not.toHaveBeenCalled()
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.EXPIRED,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.EXPIRED,
     })
   })
@@ -136,16 +142,20 @@ describe('ReservationExpirationUseCase', () => {
 
     await useCase.execute()
 
-    expect(await findReservation(failing)).toMatchObject({
+    const failingReservation = await findReservation(failing)
+    expect(failingReservation).toMatchObject({
       status: ReservationStatus.PENDING,
     })
-    expect(await findPayment(failing)).toMatchObject({
+    const failingPayment = await findPayment(failing)
+    expect(failingPayment).toMatchObject({
       status: PaymentStatus.REGISTERED,
     })
-    expect(await findReservation(other)).toMatchObject({
+    const otherReservation = await findReservation(other)
+    expect(otherReservation).toMatchObject({
       status: ReservationStatus.EXPIRED,
     })
-    expect(await findPayment(other)).toMatchObject({
+    const otherPayment = await findPayment(other)
+    expect(otherPayment).toMatchObject({
       status: PaymentStatus.EXPIRED,
     })
   })
@@ -158,10 +168,12 @@ describe('ReservationExpirationUseCase', () => {
 
     await useCase.execute()
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.PENDING,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.REGISTERED,
     })
   })

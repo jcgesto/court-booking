@@ -416,3 +416,61 @@ describe('injected-member-name', () => {
     ],
   })
 })
+
+describe('no-inline-await', () => {
+  ruleTester.run('no-inline-await', plugin.rules['no-inline-await'], {
+    valid: [
+      {
+        name: 'an awaited value stored in a constant',
+        code: `async function f() { const managementUrl = await getManagementUrl(); send({ managementUrl }) }`,
+      },
+      {
+        name: 'an awaited call as a statement',
+        code: `async function f() { await mailer.send(mail) }`,
+      },
+      {
+        name: 'an awaited value returned',
+        code: `async function f() { return await getManagementUrl() }`,
+      },
+      {
+        name: 'promises awaited together',
+        code: `async function f() { const [a, b] = await Promise.all([getA(), getB()]) }`,
+      },
+      {
+        name: 'an await inside a callback passed as an argument',
+        code: `async function f() { await lockManager.withLock(key, async () => { const court = await find() }) }`,
+      },
+      {
+        name: 'an awaited expect',
+        code: `async function f() { await expect(sut.execute()).resolves.toBe(true) }`,
+      },
+    ],
+    invalid: [
+      {
+        name: 'an await in an object property',
+        code: `async function f() { await mailer.send({ managementUrl: await getManagementUrl() }) }`,
+        errors: [{ messageId: 'storeFirst' }],
+      },
+      {
+        name: 'an await as an argument',
+        code: `async function f() { await store.issue(await saveReservation()) }`,
+        errors: [{ messageId: 'storeFirst' }],
+      },
+      {
+        name: 'an await as the argument of expect',
+        code: `async function f() { expect(await findReservation(uuid)).toMatchObject({ status }) }`,
+        errors: [{ messageId: 'storeFirst' }],
+      },
+      {
+        name: 'an await in the condition of an if',
+        code: `async function f() { if (await isAvailable()) { reserve() } }`,
+        errors: [{ messageId: 'storeFirst' }],
+      },
+      {
+        name: 'a negated await in the condition of an if',
+        code: `async function f() { if (!(await isAvailable())) { reserve() } }`,
+        errors: [{ messageId: 'storeFirst' }],
+      },
+    ],
+  })
+})

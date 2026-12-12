@@ -18,6 +18,8 @@ export class MailCustomerNotificationGateway implements CustomerNotificationGate
   async sendReservationConfirmed(
     message: ReservationConfirmedMessage,
   ): Promise<void> {
+    const managementUrl = await this.getManagementUrl(message)
+
     await this.mailer.send(ReservationConfirmedMail, {
       to: {
         name: message.customerName,
@@ -30,7 +32,7 @@ export class MailCustomerNotificationGateway implements CustomerNotificationGate
         end: message.end,
         amountInCents: message.amountInCents,
         cancellationDeadlineInHours: message.cancellationDeadlineInHours,
-        managementUrl: await this.getManagementUrl(message),
+        managementUrl,
       },
     })
   }

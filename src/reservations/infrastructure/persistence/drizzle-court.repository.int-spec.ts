@@ -125,11 +125,13 @@ describe('DrizzleCourtRepository', () => {
       const court = buildCourt().build()
       await repository.save(court)
 
-      expect(await repository.existsByName(court.name)).toBe(true)
+      const exists = await repository.existsByName(court.name)
+      expect(exists).toBe(true)
     })
 
     it('should report a name that is free', async () => {
-      expect(await repository.existsByName('Free name')).toBe(false)
+      const exists = await repository.existsByName('Free name')
+      expect(exists).toBe(false)
     })
   })
 })

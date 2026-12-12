@@ -176,10 +176,12 @@ describe('CancelReservationUseCase', () => {
       CancellationRequester.CUSTOMER,
     )
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.CANCELED,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.REFUND_CONFIRMED,
       gatewayRefundId,
     })
@@ -201,10 +203,12 @@ describe('CancelReservationUseCase', () => {
       CancellationRequester.CUSTOMER,
     )
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.CANCELED,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.REFUND_REQUESTED,
       gatewayRefundId,
     })
@@ -235,10 +239,12 @@ describe('CancelReservationUseCase', () => {
       CancellationRequester.CUSTOMER,
     )
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.CANCELED,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.REFUND_CONFIRMED,
       gatewayRefundId,
     })
@@ -270,10 +276,12 @@ describe('CancelReservationUseCase', () => {
       )
 
       expect(paymentGateway.createRefund).not.toHaveBeenCalled()
-      expect(await findReservation(reservationUuid)).toMatchObject({
+      const reservation = await findReservation(reservationUuid)
+      expect(reservation).toMatchObject({
         status: ReservationStatus.ACTIVE,
       })
-      expect(await findPayment(reservationUuid)).toMatchObject({
+      const payment = await findPayment(reservationUuid)
+      expect(payment).toMatchObject({
         status: PaymentStatus.COMPLETED,
       })
     },
@@ -295,7 +303,8 @@ describe('CancelReservationUseCase', () => {
       CancellationRequester.CLUB,
     )
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.CANCELED,
     })
   })
@@ -325,7 +334,8 @@ describe('CancelReservationUseCase', () => {
     )
 
     expect(paymentGateway.createRefund).not.toHaveBeenCalled()
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.PENDING,
     })
   })
@@ -350,7 +360,8 @@ describe('CancelReservationUseCase', () => {
     )
 
     expect(paymentGateway.createRefund).not.toHaveBeenCalled()
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
   })
@@ -373,7 +384,8 @@ describe('CancelReservationUseCase', () => {
     ).rejects.toThrow(new NothingChargedToRefundError())
 
     expect(paymentGateway.createRefund).not.toHaveBeenCalled()
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
   })
@@ -393,7 +405,8 @@ describe('CancelReservationUseCase', () => {
     ).rejects.toThrow(new ReservationWithoutPaymentError())
 
     expect(paymentGateway.createRefund).not.toHaveBeenCalled()
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
   })
@@ -433,7 +446,8 @@ describe('CancelReservationUseCase', () => {
     ).rejects.toThrow(new ReservationNotFoundError())
 
     expect(paymentGateway.createRefund).not.toHaveBeenCalled()
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
   })
@@ -476,10 +490,12 @@ describe('CancelReservationUseCase', () => {
       ),
     ).rejects.toThrow(gatewayFailure)
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.COMPLETED,
       gatewayRefundId: null,
     })
@@ -501,10 +517,12 @@ describe('CancelReservationUseCase', () => {
       ),
     ).rejects.toThrow(saveFailure)
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.COMPLETED,
     })
   })

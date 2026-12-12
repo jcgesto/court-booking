@@ -84,12 +84,12 @@ describe('HandlePaymentCompletedUseCase', () => {
 
     await useCase.execute(reservationUuid, gatewayPaymentId)
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
-    expect(
-      await paymentRepository.findByReservationUuid(reservationUuid),
-    ).toMatchObject({
+    const storedPayment = await paymentRepository.findByReservationUuid(reservationUuid)
+    expect(storedPayment).toMatchObject({
       status: PaymentStatus.COMPLETED,
       gatewayPaymentId,
     })
@@ -147,12 +147,11 @@ describe('HandlePaymentCompletedUseCase', () => {
         reservation.startTime.value.toString(),
       )
       expect(message.end.toString()).toBe(reservation.endTime.value.toString())
-      expect(
-        await reservationAccessTokenStore.verify(
-          reservation.uuid,
-          message.accessToken,
-        ),
-      ).toBe(true)
+      const isValid = await reservationAccessTokenStore.verify(
+        reservation.uuid,
+        message.accessToken,
+      )
+      expect(isValid).toBe(true)
     })
 
     it('should keep the reservation active when the confirmation email cannot be sent', async () => {
@@ -163,7 +162,8 @@ describe('HandlePaymentCompletedUseCase', () => {
 
       await useCase.execute(reservationUuid, getGatewayPaymentId())
 
-      expect(await findReservation(reservationUuid)).toMatchObject({
+      const reservation = await findReservation(reservationUuid)
+      expect(reservation).toMatchObject({
         status: ReservationStatus.ACTIVE,
       })
     })
@@ -214,12 +214,12 @@ describe('HandlePaymentCompletedUseCase', () => {
 
     await useCase.execute(reservationUuid, getGatewayPaymentId())
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
-    expect(
-      await paymentRepository.findByReservationUuid(reservationUuid),
-    ).toMatchObject({
+    const storedPayment = await paymentRepository.findByReservationUuid(reservationUuid)
+    expect(storedPayment).toMatchObject({
       status: PaymentStatus.COMPLETED,
       gatewayPaymentId,
     })
@@ -235,12 +235,12 @@ describe('HandlePaymentCompletedUseCase', () => {
       useCase.execute(reservationUuid, getGatewayPaymentId()),
     ).rejects.toThrow(new ReservationNotFoundError())
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.EXPIRED,
     })
-    expect(
-      await paymentRepository.findByReservationUuid(reservationUuid),
-    ).toMatchObject({ status: PaymentStatus.EXPIRED })
+    const storedPayment = await paymentRepository.findByReservationUuid(reservationUuid)
+    expect(storedPayment).toMatchObject({ status: PaymentStatus.EXPIRED })
   })
 
   it('should throw ReservationWithoutPaymentError and leave a reservation without a payment unchanged', async () => {
@@ -250,7 +250,8 @@ describe('HandlePaymentCompletedUseCase', () => {
       useCase.execute(reservationUuid, getGatewayPaymentId()),
     ).rejects.toThrow(new ReservationWithoutPaymentError())
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.PENDING,
     })
   })

@@ -411,6 +411,53 @@ const injectedMemberName = {
   },
 }
 
+// Where an await hides a call inside something else: a property of an object, an argument
+// of a call, or the condition of an if.
+const hidesTheAwait = (child, parent) =>
+  (parent.type === 'Property' && parent.value === child)
+  || ((parent.type === 'CallExpression' || parent.type === 'NewExpression')
+    && parent.arguments.includes(child))
+  || (parent.type === 'IfStatement' && parent.test === child)
+
+const isBoundary = (node) =>
+  node.type.endsWith('Statement')
+  || node.type.endsWith('Declaration')
+  || node.type === 'VariableDeclarator'
+  || node.type === 'ArrowFunctionExpression'
+  || node.type === 'FunctionExpression'
+
+const noInlineAwait = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      storeFirst:
+        'Store the awaited value in a constant with a name before using it (const managementUrl = await …), instead of awaiting inside an object, an argument or a condition: the call it waits for stays in sight.',
+    },
+  },
+  create(context) {
+    return {
+      AwaitExpression(node) {
+        let child = node
+
+        for (let parent = node.parent; parent; parent = parent.parent) {
+          if (hidesTheAwait(child, parent)) {
+            context.report({
+              node,
+              messageId: 'storeFirst',
+            })
+
+            return
+          }
+
+          if (isBoundary(parent)) return
+
+          child = parent
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
   rules: {
@@ -422,5 +469,6 @@ export default {
     'file-suffix': fileSuffix,
     'injectable-file-suffix': injectableFileSuffix,
     'injected-member-name': injectedMemberName,
+    'no-inline-await': noInlineAwait,
   },
 }

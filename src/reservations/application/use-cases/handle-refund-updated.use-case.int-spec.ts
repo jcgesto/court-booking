@@ -126,10 +126,12 @@ describe('HandleRefundUpdatedUseCase', () => {
         expect(paymentGateway.getRefund).toHaveBeenCalledExactlyOnceWith(
           refundId,
         )
-        expect(await findReservation(reservationUuid)).toMatchObject({
+        const reservation = await findReservation(reservationUuid)
+        expect(reservation).toMatchObject({
           status: ReservationStatus.CANCELED,
         })
-        expect(await findPayment(reservationUuid)).toMatchObject({
+        const payment = await findPayment(reservationUuid)
+        expect(payment).toMatchObject({
           status: paymentStatus,
           gatewayRefundId: refundId,
         })
@@ -146,7 +148,8 @@ describe('HandleRefundUpdatedUseCase', () => {
 
       await useCase.execute(gatewayPaymentId, refundId)
 
-      expect(await findReservation(reservationUuid)).toMatchObject({
+      const reservation = await findReservation(reservationUuid)
+      expect(reservation).toMatchObject({
         status: ReservationStatus.CANCELED,
       })
     })
@@ -165,10 +168,12 @@ describe('HandleRefundUpdatedUseCase', () => {
         saveFailure,
       )
 
-      expect(await findReservation(reservationUuid)).toMatchObject({
+      const reservation = await findReservation(reservationUuid)
+      expect(reservation).toMatchObject({
         status: ReservationStatus.ACTIVE,
       })
-      expect(await findPayment(reservationUuid)).toMatchObject({
+      const payment = await findPayment(reservationUuid)
+      expect(payment).toMatchObject({
         status: PaymentStatus.COMPLETED,
         gatewayRefundId: null,
       })
@@ -214,10 +219,12 @@ describe('HandleRefundUpdatedUseCase', () => {
 
         await useCase.execute(gatewayPaymentId, refundId)
 
-        expect(await findReservation(reservationUuid)).toMatchObject({
+        const reservation = await findReservation(reservationUuid)
+        expect(reservation).toMatchObject({
           status: ReservationStatus.CANCELED,
         })
-        expect(await findPayment(reservationUuid)).toMatchObject({
+        const payment = await findPayment(reservationUuid)
+        expect(payment).toMatchObject({
           status: expectedStatus,
           gatewayRefundId: refundId,
         })
@@ -247,10 +254,12 @@ describe('HandleRefundUpdatedUseCase', () => {
 
       await useCase.execute(gatewayPaymentId, refundId)
 
-      expect(await findReservation(reservationUuid)).toMatchObject({
+      const reservation = await findReservation(reservationUuid)
+      expect(reservation).toMatchObject({
         status: ReservationStatus.CANCELED,
       })
-      expect(await findPayment(reservationUuid)).toMatchObject({
+      const storedPayment = await findPayment(reservationUuid)
+      expect(storedPayment).toMatchObject({
         status: PaymentStatus.REFUND_CONFIRMED,
         gatewayRefundId: refundId,
       })
@@ -270,7 +279,8 @@ describe('HandleRefundUpdatedUseCase', () => {
     await useCase.execute(gatewayPaymentId, getGatewayRefundId())
 
     expect(paymentGateway.getRefund).not.toHaveBeenCalled()
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.REFUND_CONFIRMED,
       gatewayRefundId: paymentRefundId,
     })
@@ -286,10 +296,12 @@ describe('HandleRefundUpdatedUseCase', () => {
 
     await useCase.execute(gatewayPaymentId, refundId)
 
-    expect(await findReservation(reservationUuid)).toMatchObject({
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
       status: ReservationStatus.ACTIVE,
     })
-    expect(await findPayment(reservationUuid)).toMatchObject({
+    const payment = await findPayment(reservationUuid)
+    expect(payment).toMatchObject({
       status: PaymentStatus.COMPLETED,
       gatewayRefundId: null,
     })

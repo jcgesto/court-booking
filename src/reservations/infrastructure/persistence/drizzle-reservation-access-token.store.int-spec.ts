@@ -28,7 +28,8 @@ describe('DrizzleReservationAccessTokenStore', () => {
 
       const token = await store.issue(reservationUuid)
 
-      expect(await findStoredHashes()).toEqual([
+      const storedHashes = await findStoredHashes()
+      expect(storedHashes).toEqual([
         expect.objectContaining({
           reservationUuid,
           tokenHash: createHash('sha256').update(token).digest('hex'),
@@ -51,7 +52,8 @@ describe('DrizzleReservationAccessTokenStore', () => {
       await store.issue(reservationUuid)
       await store.issue(reservationUuid)
 
-      expect(await findStoredHashes()).toHaveLength(1)
+      const storedHashes = await findStoredHashes()
+      expect(storedHashes).toHaveLength(1)
     })
   })
 
@@ -60,7 +62,8 @@ describe('DrizzleReservationAccessTokenStore', () => {
       const reservationUuid = await saveReservation()
       const token = await store.issue(reservationUuid)
 
-      expect(await store.verify(reservationUuid, token)).toBe(true)
+      const isValid = await store.verify(reservationUuid, token)
+      expect(isValid).toBe(true)
     })
 
     it('should reject a token replaced by a newer one', async () => {
@@ -68,15 +71,18 @@ describe('DrizzleReservationAccessTokenStore', () => {
       const replaced = await store.issue(reservationUuid)
       await store.issue(reservationUuid)
 
-      expect(await store.verify(reservationUuid, replaced)).toBe(false)
+      const isValid = await store.verify(reservationUuid, replaced)
+      expect(isValid).toBe(false)
     })
 
     it('should reject the token of another reservation', async () => {
       const reservationUuid = await saveReservation()
       await store.issue(reservationUuid)
-      const otherToken = await store.issue(await saveReservation())
+      const otherReservationUuid = await saveReservation()
+      const otherToken = await store.issue(otherReservationUuid)
 
-      expect(await store.verify(reservationUuid, otherToken)).toBe(false)
+      const isValid = await store.verify(reservationUuid, otherToken)
+      expect(isValid).toBe(false)
     })
 
     it('should reject the stored hash sent as the token', async () => {
@@ -84,15 +90,16 @@ describe('DrizzleReservationAccessTokenStore', () => {
       await store.issue(reservationUuid)
       const [{ tokenHash }] = await findStoredHashes()
 
-      expect(await store.verify(reservationUuid, tokenHash)).toBe(false)
+      const isValid = await store.verify(reservationUuid, tokenHash)
+      expect(isValid).toBe(false)
     })
 
     it('should reject any token for a reservation without one', async () => {
-      const otherToken = await store.issue(await saveReservation())
+      const otherReservationUuid = await saveReservation()
+      const otherToken = await store.issue(otherReservationUuid)
 
-      expect(await store.verify(newUuid<ReservationUuid>(), otherToken)).toBe(
-        false,
-      )
+      const isValid = await store.verify(newUuid<ReservationUuid>(), otherToken)
+      expect(isValid).toBe(false)
     })
   })
 })

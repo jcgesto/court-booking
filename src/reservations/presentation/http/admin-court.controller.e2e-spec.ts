@@ -82,14 +82,12 @@ describe('AdminCourtController (e2e)', () => {
         )
         .expect(HttpStatus.NO_CONTENT)
 
-      expect(
-        await db.query.reservation.findFirst({
-          where: { uuid: reservation.uuid },
-        }),
-      ).toMatchObject({ status: ReservationStatus.CANCELED })
-      expect(
-        await paymentRepository.findByReservationUuid(reservation.uuid),
-      ).toMatchObject({
+      const storedReservation = await db.query.reservation.findFirst({
+        where: { uuid: reservation.uuid },
+      })
+      expect(storedReservation).toMatchObject({ status: ReservationStatus.CANCELED })
+      const storedPayment = await paymentRepository.findByReservationUuid(reservation.uuid)
+      expect(storedPayment).toMatchObject({
         status: PaymentStatus.REFUND_CONFIRMED,
         gatewayRefundId: refundId,
       })
