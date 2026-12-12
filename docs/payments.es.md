@@ -69,20 +69,27 @@ Hecho y probado el 2026-11-12. Se hizo un ciclo completo de prueba sin código: 
 
 | Variable | Contenido | Origen |
 | --- | --- | --- |
-| `STRIPE_SECRET_KEY` | Clave restringida `rk_test_…` | Dashboard → API keys → clave restringida `court-booking-local` |
+| `STRIPE_SECRET_KEY` | Clave restringida `rk_test_…` | Dashboard → API keys → clave restringida `court-booking-local-connect` |
 | `STRIPE_TAX_RATE_ID` | Id del tipo de IVA `txr_…` (no es secreto) | Dashboard → Tax rates |
 | `STRIPE_WEBHOOK_SECRET` | Secreto `whsec_…` de la Stripe CLI en esta máquina | `stripe listen --print-secret` |
 
-### Clave restringida `court-booking-local`
+### Clave restringida `court-booking-local-connect`
 
-Creada con "Custom permissions", sin plantilla. Permisos comprobados como suficientes para el flujo completo, incluido el precio al vuelo con `price_data`:
+Creada el 2026-12-12 con "Custom permissions", sin plantilla. Sustituye a `court-booking-local`, que tenía los mismos permisos pero solo en la cuenta de la plataforma.
 
-| Permiso | Nivel |
-| --- | --- |
-| Checkout Sessions | Write |
-| Charges and Refunds | Write (Stripe agrupa cargos y devoluciones en un solo permiso) |
-| PaymentIntents | Read |
-| Tax Rates | Read |
+Cada permiso tiene dos niveles: "In your account", para la cuenta de la plataforma, e "In connected accounts", para las llamadas en nombre de la cuenta conectada de un club (cabecera `Stripe-Account`). Sin el segundo, una llamada sobre una cuenta conectada falla con `more_permissions_required`. La columna "In connected accounts" apareció al crear una clave nueva, no al editar la antigua.
+
+| Permiso | In your account | In connected accounts |
+| --- | --- | --- |
+| Checkout Sessions | Write | Write |
+| Charges and Refunds | Write (Stripe agrupa cargos y devoluciones en un solo permiso) | Write |
+| PaymentIntents | Read | Read |
+| Tax Rates | Read | Read |
+
+Comprobado hasta ahora:
+
+- En la cuenta de la plataforma, el flujo completo, incluido el precio al vuelo con `price_data` (con `court-booking-local`, el 2026-11-12).
+- En la cuenta conectada "Club JC", solo lecturas: recuperar una Checkout Session y el tipo de IVA del club. Falta probar ahí crear la sesión, pagar y reembolsar (issue "Charge through a test club's Stripe connected account").
 
 Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una sin afectar a las demás.
 

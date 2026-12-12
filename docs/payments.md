@@ -69,20 +69,27 @@ Done and tested on 2026-11-12. A full test cycle was run without code: read the 
 
 | Variable | Content | Source |
 | --- | --- | --- |
-| `STRIPE_SECRET_KEY` | Restricted key `rk_test_…` | Dashboard → API keys → restricted key `court-booking-local` |
+| `STRIPE_SECRET_KEY` | Restricted key `rk_test_…` | Dashboard → API keys → restricted key `court-booking-local-connect` |
 | `STRIPE_TAX_RATE_ID` | VAT rate id `txr_…` (not a secret) | Dashboard → Tax rates |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` secret from the Stripe CLI on this machine | `stripe listen --print-secret` |
 
-### Restricted key `court-booking-local`
+### Restricted key `court-booking-local-connect`
 
-Created with "Custom permissions", no template. Permissions verified as sufficient for the full flow, including on-the-fly pricing with `price_data`:
+Created on 2026-12-12 with "Custom permissions", no template. It replaces `court-booking-local`, which had the same permissions but only in the platform account.
 
-| Permission | Level |
-| --- | --- |
-| Checkout Sessions | Write |
-| Charges and Refunds | Write (Stripe groups charges and refunds into a single permission) |
-| PaymentIntents | Read |
-| Tax Rates | Read |
+Each permission has two levels: "In your account" for the platform account, and "In connected accounts" for calls made on behalf of a club's connected account (`Stripe-Account` header). Without the second one, a call on a connected account fails with `more_permissions_required`. The "In connected accounts" column showed up when creating a new key, not when editing the old one.
+
+| Permission | In your account | In connected accounts |
+| --- | --- | --- |
+| Checkout Sessions | Write | Write |
+| Charges and Refunds | Write (Stripe groups charges and refunds into a single permission) | Write |
+| PaymentIntents | Read | Read |
+| Tax Rates | Read | Read |
+
+Verified so far:
+
+- In the platform account, the full flow, including on-the-fly pricing with `price_data` (with `court-booking-local`, on 2026-11-12).
+- In the "Club JC" connected account, only reads: retrieving a Checkout Session and the club's VAT rate. Creating a session, paying and refunding there are still to be tested (issue "Charge through a test club's Stripe connected account").
 
 Each environment (local, staging, CI) has its own key, so that one can be revoked without affecting the others.
 
