@@ -139,9 +139,8 @@ The unit tests need nothing else. The integration and e2e tests need the Postgre
 | `pnpm start:prod` | Runs the compiled application from `dist/`; run `pnpm build` first |
 | **Code quality** | |
 | `pnpm check` | Type-checks with `tsc`, without compiling |
-| `pnpm lint` | Lints with oxlint, including the layer rules |
-| `pnpm format` | Formats the code with Prettier |
-| `pnpm format:check` | Checks the code is formatted, without changing it |
+| `pnpm lint` | Lints with oxlint, including the layer rules and the format (`@stylistic` rules) |
+| `pnpm format` | Formats the TypeScript with oxlint's fixes; Prettier only formats Markdown, JSON and YAML |
 | **Tests** | |
 | `pnpm test` | Unit tests (`*.spec.ts`) |
 | `pnpm test:watch` | Unit tests, rerun on every change |

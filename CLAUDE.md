@@ -16,7 +16,7 @@ El código es lo que más pesa en cómo escribe un agente: copia lo que ve. El p
 
 - Compilar: `pnpm build`
 - Comprobar tipos: `pnpm check`
-- Lint: `pnpm lint` (oxlint). Formato: `pnpm format` (Prettier)
+- Lint: `pnpm lint` (oxlint). Formato del TypeScript: `pnpm format`, que aplica las correcciones de oxlint, reglas de estilo de `@stylistic` incluidas. Prettier solo formatea Markdown, JSON y YAML
 - Tests sin dependencias externas: `pnpm test` (Vitest, `*.spec.ts`)
 - Tests de integración: `pnpm test:int` (`*.int-spec.ts`, contra PostgreSQL; necesita el contenedor levantado). Ver `docs/database.md`
 - Tests e2e: `pnpm test:e2e` (`*.e2e-spec.ts`, la aplicación entera contra PostgreSQL; necesita el contenedor levantado)

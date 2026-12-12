@@ -1,0 +1,5 @@
+# TypeScript and JavaScript are formatted by oxlint's fixes (@stylistic rules): see `pnpm format`.
+*.ts
+*.js
+*.mjs
+*.cjs

@@ -1,13 +1,17 @@
 {
   // New files use LF, matching .gitattributes (eol=lf), so Git doesn't warn about CRLF conversion.
   "files.eol": "\n",
+  // TypeScript is formatted by oxlint's fixes (@stylistic rules), not by a formatter: see `pnpm format`.
+  // Prettier is only for the other files, so the two never format the same one.
   "[typescript]": {
-    "editor.defaultFormatter": "esbenp.prettier-vscode",
-    "editor.formatOnSave": true,
+    "editor.formatOnSave": false,
     "editor.codeActionsOnSave": {
       // TypeScript's own action: removes unused imports without reordering the rest.
       "source.removeUnusedImports": "explicit",
       "source.fixAll.oxc": "explicit"
     }
+  },
+  "[markdown][json][jsonc][yaml]": {
+    "editor.defaultFormatter": "esbenp.prettier-vscode"
   }
 }

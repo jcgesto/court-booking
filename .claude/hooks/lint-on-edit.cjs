@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PostToolUse hook: format and lint a single .ts file right after Claude edits it (prettier --write, then oxlint --fix).
+// PostToolUse hook: format and lint a single .ts file right after Claude edits it (tools/format.ts, which repeats oxlint --fix with the @stylistic rules, then a last oxlint run).
 // Exit 2 surfaces remaining lint errors back to Claude so they get fixed in-flow.
 // Also detects when the autofix stripped an import the edit itself just added (unused-import fix) and turns that silent breakage into a loud exit 2.
 // Adapted from claims-ecs-service/.claude/hooks/lint-on-edit.js.
@@ -95,7 +95,7 @@ process.stdin.on('end', () => {
   }
 
   const beforeFix = readFileOrEmpty(filePath);
-  const formatFailure = run(`pnpm exec prettier --write "${filePath}"`, root);
+  const formatFailure = run(`node tools/format.ts "${filePath}"`, root);
   const lintFailure = run(`pnpm exec oxlint --type-aware --fix --deny-warnings "${filePath}"`, root);
   const afterFix = readFileOrEmpty(filePath);
 

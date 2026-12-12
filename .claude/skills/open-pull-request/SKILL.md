@@ -16,8 +16,8 @@ If the work is on `master`, create the branch first as that skill names it.
 
 ## Before opening it
 
-- Run `pnpm format:check`, `pnpm lint`, `pnpm check` and the tests related to
-  the change. CI runs every suite.
+- Run `pnpm lint` (which also checks the format), `pnpm check` and the tests
+  related to the change. CI runs every suite.
 - Update the documents in `docs/` that the change affects, in English and in
   Spanish (`.es.md`), in the same pull request.
 - If the work comes from an issue, the description says `Closes #<number>`,
