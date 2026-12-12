@@ -73,7 +73,7 @@ La llamada a Stripe se hace sin el bloqueo de la pista, para que una petición H
 
 ### 6. El cliente vuelve
 
-- La página de vuelta es del frontend propio de la plataforma, en `{FRONTEND_BASE_URL}/reservation/{reservationUuid}/success`: `FRONTEND_BASE_URL` es una variable de entorno (ver `.env.example`), y `ReserveCourtUseCase` pasa esa URL a Stripe como `success_url` del checkout. **No da por confirmada** la reserva: pregunta al backend por su estado hasta que el webhook lo haya resuelto, cosa que suele tardar unos segundos.
+- La página de vuelta es del frontend propio de la plataforma, en `{FRONTEND_BASE_URL}/reservation/{reservationUuid}/success`: `ReserveCourtUseCase` lee la URL del frontend de la configuración del club (`GetClubSettingsQuery`, que hoy la saca de la variable de entorno `FRONTEND_BASE_URL`, ver `.env.example`) y pasa esa URL a Stripe como `success_url` del checkout. **No da por confirmada** la reserva: pregunta al backend por su estado hasta que el webhook lo haya resuelto, cosa que suele tardar unos segundos.
   - **Confirmada:** "Tu reserva está confirmada."
   - **Caducada:** "Tu reserva caducó antes de que llegara el pago. No se te ha cobrado. Vuelve a hacer la reserva."
   - **Tarda más de lo normal:** "Te avisaremos por email."

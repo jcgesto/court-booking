@@ -289,7 +289,7 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.gateway.ts` | Acceso a un servicio externo: el puerto en `application/ports/`, el adaptador en `infrastructure/` |
 | `.guard.ts` | Una guarda de Nest que decide si una petición llega a su endpoint, en `presentation/http/` |
 | `.job.ts` | Una tarea programada (`@Cron` de `@nestjs/schedule`) que llama a un caso de uso, en `presentation/schedule/` |
-| `.query.ts` | Una consulta de lectura que no carga ningún agregado: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
+| `.query.ts` | Una consulta de lectura que no carga ningún agregado: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/`, o en `infrastructure/` si no lee la base de datos (`EnvironmentGetClubSettingsQuery`) |
 | `.mail.ts` | Un email: una clase `Mailable` de `@nestjs/mail` que compone su asunto y su cuerpo, junto al adaptador que lo manda en `infrastructure/` |
 | `.store.ts` | Guarda y comprueba valores que no son un agregado, como los tokens de acceso a las reservas: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/shared/infrastructure/database/` (ver "Concurrencia") |

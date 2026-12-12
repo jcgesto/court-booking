@@ -142,7 +142,7 @@ Designed, not implemented yet. A cancellation touches two systems, our database 
 ### Rules
 
 - **Only an `ACTIVE` reservation can be canceled.** A job will mark a reservation `COMPLETED` when it starts (it does not exist in the code yet); from then on it can no longer be canceled.
-- **A deadline:** a reservation cannot be canceled less than 24 hours before it starts. The hours are not a constant of the domain: the cancellation use case passes them (`DEADLINE_IN_HOURS`) to `cancel` and `ensureCanBeCanceled` as `deadlineInHours`, and with several clubs they will come from each club's configuration. The deadline is checked against the moment the cancellation is requested (`requestedAt`), not the moment it is applied, so checking it twice always gives the same result.
+- **A deadline:** a reservation cannot be canceled less than 24 hours before it starts. The hours are not a constant of the domain: the cancellation use case reads them from the club's settings (`GetClubSettingsQuery`), by who requests the cancellation, and passes them to `cancel` and `ensureCanBeCanceled` as `deadlineInHours`. The deadline is checked against the moment the cancellation is requested (`requestedAt`), not the moment it is applied, so checking it twice always gives the same result.
 - **A payment with nothing charged** (no `gatewayPaymentId`) must not call Stripe. For now its reservation cannot be canceled (see "Decisions").
 
 ### Steps

@@ -289,7 +289,7 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.gateway.ts` | Access to an external service: the port in `application/ports/`, the adapter in `infrastructure/` |
 | `.guard.ts` | A Nest guard that decides whether a request reaches its endpoint, in `presentation/http/` |
 | `.job.ts` | A scheduled job (`@Cron` of `@nestjs/schedule`) that calls a use case, in `presentation/schedule/` |
-| `.query.ts` | A read query that loads no aggregate: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
+| `.query.ts` | A read query that loads no aggregate: the port in `application/ports/`, the adapter in `infrastructure/persistence/`, or in `infrastructure/` when it reads no database (`EnvironmentGetClubSettingsQuery`) |
 | `.mail.ts` | An email: a `Mailable` class of `@nestjs/mail` that builds its subject and body, next to the adapter that sends it in `infrastructure/` |
 | `.store.ts` | Stores and checks values that are not an aggregate, such as the reservation access tokens: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
 | `.manager.ts` | Transactions and locks: the ports in `shared/application`, the adapters in `src/shared/infrastructure/database/` (see "Concurrency") |

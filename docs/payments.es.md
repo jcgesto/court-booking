@@ -13,7 +13,7 @@ Requisitos funcionales de pago para la primera versión. El modelado de dominio 
 - El vendedor es el club: es el vendedor legal (*merchant of record*) de cada reserva, cobra en su propia cuenta de Stripe y factura con su propio programa de facturación.
 - Modelo de despliegue: una única instalación sirve a todos los clubes. Cada club tiene el mismo frontal con su propia marca (marca blanca), y dar de alta un club no requiere un despliegue nuevo.
 - Por eso nada propio del club va escrito en el código ni en variables de entorno: la cuenta conectada del club, el id del tipo de IVA en Stripe (`txr_…`), la moneda y las URLs de vuelta tras el pago (éxito y cancelación) son configuración del club (ver la issue "Model the club, for several clubs"). Las variables de entorno solo guardan lo que es de la plataforma, como su clave de Stripe y el secreto del webhook.
-- Hoy el código todavía cobra con una única cuenta de Stripe y lee esta configuración de variables de entorno. El paso a Connect está pendiente.
+- El código lee la configuración del club (zona horaria, moneda, formato regional, plazos de cancelación, remitente de los emails, URL del frontend y tipo de IVA) solo a través del puerto `GetClubSettingsQuery`. Su adaptador, `EnvironmentGetClubSettingsQuery`, todavía la saca de variables de entorno y constantes, y el código todavía cobra con una única cuenta de Stripe. El paso a Connect está pendiente.
 
 ## Stripe Connect
 

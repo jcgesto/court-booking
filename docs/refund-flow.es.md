@@ -142,7 +142,7 @@ Diseñado, todavía no implementado. Una cancelación toca dos sistemas, nuestra
 ### Reglas
 
 - **Solo se puede cancelar una reserva `ACTIVE`.** Un job marcará una reserva como `COMPLETED` cuando empiece (todavía no existe en el código); a partir de ahí ya no se puede cancelar.
-- **Un plazo:** una reserva no se puede cancelar a menos de 24 horas de su inicio. Las horas no son una constante del dominio: el caso de uso de cancelar las pasa (`DEADLINE_IN_HOURS`) a `cancel` y a `ensureCanBeCanceled` como `deadlineInHours`, y con varios clubs vendrán de la configuración de cada club. El plazo se comprueba contra el momento en que se pide la cancelación (`requestedAt`), no contra el momento en que se aplica, así que comprobarlo dos veces siempre da el mismo resultado.
+- **Un plazo:** una reserva no se puede cancelar a menos de 24 horas de su inicio. Las horas no son una constante del dominio: el caso de uso de cancelar las lee de la configuración del club (`GetClubSettingsQuery`), según quién pida la cancelación, y las pasa a `cancel` y a `ensureCanBeCanceled` como `deadlineInHours`. El plazo se comprueba contra el momento en que se pide la cancelación (`requestedAt`), no contra el momento en que se aplica, así que comprobarlo dos veces siempre da el mismo resultado.
 - **Un pago en el que no se cobró nada** (sin `gatewayPaymentId`) no debe llamar a Stripe. De momento su reserva no se puede cancelar (ver "Decisiones").
 
 ### Pasos

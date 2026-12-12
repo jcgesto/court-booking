@@ -73,7 +73,7 @@ The call to Stripe is made without holding the court's lock, so an HTTP request 
 
 ### 6. The customer comes back
 
-- The return page belongs to the platform's own frontend, at `{FRONTEND_BASE_URL}/reservation/{reservationUuid}/success`: `FRONTEND_BASE_URL` is an environment variable (see `.env.example`), and `ReserveCourtUseCase` passes that URL to Stripe as the checkout's `success_url`. It **does not assume** the reservation is confirmed: it asks the backend for the reservation's status until the webhook has resolved it, which usually takes a few seconds.
+- The return page belongs to the platform's own frontend, at `{FRONTEND_BASE_URL}/reservation/{reservationUuid}/success`: `ReserveCourtUseCase` reads the frontend URL from the club's settings (`GetClubSettingsQuery`, which today takes it from the `FRONTEND_BASE_URL` environment variable, see `.env.example`) and passes that URL to Stripe as the checkout's `success_url`. It **does not assume** the reservation is confirmed: it asks the backend for the reservation's status until the webhook has resolved it, which usually takes a few seconds.
   - **Confirmed:** "Your reservation is confirmed."
   - **Expired:** "Your reservation expired before the payment arrived. You have not been charged. Please make the reservation again."
   - **Taking longer than usual:** "We will let you know by email."

@@ -13,7 +13,7 @@ Functional payment requirements for the first version. Domain modelling is still
 - The seller is the club: it is the merchant of record of each reservation, charges into its own Stripe account and invoices with its own invoicing software.
 - Deployment model: a single installation serves every club. Each club has the same frontend with its own branding (white label), and adding a club needs no new deployment.
 - That is why nothing club-specific is written in the code or in environment variables: the club's connected account, the id of the VAT rate in Stripe (`txr_…`), the currency and the return URLs after payment (success and cancellation) are the club's configuration (see the issue "Model the club, for several clubs"). Environment variables only hold what belongs to the platform, such as its Stripe key and the webhook secret.
-- Today the code still charges with a single Stripe account and reads these settings from environment variables. Moving to Connect is still to be done.
+- The code reads the club's settings (time zone, currency, locale, cancellation deadlines, email sender, frontend URL and VAT rate) only through the `GetClubSettingsQuery` port. Its adapter, `EnvironmentGetClubSettingsQuery`, still takes them from environment variables and constants, and the code still charges with a single Stripe account. Moving to Connect is still to be done.
 
 ## Stripe Connect
 
