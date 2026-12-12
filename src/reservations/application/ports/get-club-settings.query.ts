@@ -1,0 +1,21 @@
+import { CancellationRequester } from '../use-cases/cancellation-requester.enum.js'
+
+export interface GetClubSettingsQueryResult {
+  timeZone: string
+  currency: string
+  locale: string
+  cancellationDeadlineInHours: Record<CancellationRequester, number>
+  emailSender: string
+  frontendBaseUrl: string
+  /** The payment provider's ids for the club, only read by the payment adapter. */
+  payments: {
+    taxRateId: string
+  }
+}
+
+/** Port that defines the query for the club's settings. */
+export abstract class GetClubSettingsQuery {
+  // TODO: there is a single, implicit club. execute() will receive the club's
+  // id when the club exists ("Model the club, for several clubs").
+  abstract execute(): Promise<GetClubSettingsQueryResult>
+}
