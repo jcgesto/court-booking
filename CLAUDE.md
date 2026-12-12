@@ -6,7 +6,11 @@ Aplicación para gestionar alquileres de pistas: reservar una superficie durante
 
 ## Principio
 
-Este fichero contiene solo lo que ningún otro mecanismo puede aplicar. El proyecto empieza sin reglas: se añaden cuando hacen falta, cada una en su sitio. Una regla ligada a un tipo de fichero va en `.claude/rules/` con `paths:`; una ligada a un momento concreto, en `.claude/skills/`; una comprobable por script, en un hook o en oxlint. Este fichero es el último recurso.
+El código es lo que más pesa en cómo escribe un agente: copia lo que ve. El proyecto empieza sin reglas y se añaden cuando hacen falta. Una convención se aplica en este orden:
+
+1. **Código.** El código existente la cumple. Al adoptar una convención, primero se corrigen los ficheros que la incumplen, para que no quede ningún mal ejemplo que copiar.
+2. **Lint o hook.** Si se puede comprobar, la aplica una regla de oxlint o un hook. Su mensaje dice qué hacer y remite al documento.
+3. **Prosa, al final.** `docs/` explica el porqué y los límites de cada regla, sin repetir lo que comprueba el lint. Lo que el lint no ve va en `.claude/rules/` con `paths:` si está ligado a un tipo de fichero, o en `.claude/skills/` si está ligado a un momento concreto. Este fichero es el último recurso.
 
 ## Comandos
 
@@ -35,7 +39,7 @@ Tras un cambio, ejecuta solo los tests relacionados; pregunta antes de lanzar la
 ## Comportamiento del agente
 
 - Si el enfoque que propongo tiene una alternativa claramente mejor, dilo antes de implementar.
-- Si detectas un patrón que merecería ser una regla, propón dónde ponerla (rule, skill, hook o lint) y espera mi aprobación antes de escribirla.
+- Si detectas un patrón que merecería ser una regla, propón cómo aplicarla siguiendo ese orden (corregir el código, luego lint o hook, luego prosa) y espera mi aprobación antes de escribirla.
 
 ### Documentos del proyecto
 
