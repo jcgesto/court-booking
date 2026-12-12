@@ -17,6 +17,8 @@ describe('ReservationConfirmedMail', () => {
     cancellationDeadlineInHours: 24,
     managementUrl:
       'https://frontend.example/court/c/reservation/r#token=made-up-token',
+    currency: 'EUR',
+    locale: 'en-GB',
     ...data,
   })
 
@@ -37,6 +39,16 @@ describe('ReservationConfirmedMail', () => {
     expect(html).toContain('Day: Monday, 16 November 2026')
     expect(html).toContain('Time: 10:00 – 11:30')
     expect(html).toContain('Amount paid: €15.00')
+  })
+
+  it('should show the day and the amount in the currency and the locale it receives', () => {
+    const html = renderHtml(buildData({
+      currency: 'USD',
+      locale: 'en-US',
+    }))
+
+    expect(html).toContain('Day: Monday, November 16, 2026')
+    expect(html).toContain('Amount paid: $15.00')
   })
 
   it('should show the cancellation deadline', () => {

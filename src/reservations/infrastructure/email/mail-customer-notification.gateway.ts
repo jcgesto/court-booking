@@ -18,9 +18,16 @@ export class MailCustomerNotificationGateway implements CustomerNotificationGate
   async sendReservationConfirmed(
     message: ReservationConfirmedMessage,
   ): Promise<void> {
-    const managementUrl = await this.getManagementUrl(message)
+    const {
+      emailSender,
+      currency,
+      locale,
+      frontendBaseUrl,
+    } = await this.getClubSettingsQuery.execute()
+    const managementUrl = this.getManagementUrl(frontendBaseUrl, message)
 
     await this.mailer.send(ReservationConfirmedMail, {
+      from: emailSender,
       to: {
         name: message.customerName,
         address: message.customerEmail,
@@ -33,17 +40,20 @@ export class MailCustomerNotificationGateway implements CustomerNotificationGate
         amountInCents: message.amountInCents,
         cancellationDeadlineInHours: message.cancellationDeadlineInHours,
         managementUrl,
+        currency,
+        locale,
       },
     })
   }
 
-  private async getManagementUrl({
-    courtUuid,
-    reservationUuid,
-    accessToken,
-  }: ReservationConfirmedMessage): Promise<string> {
-    const { frontendBaseUrl } = await this.getClubSettingsQuery.execute()
-
+  private getManagementUrl(
+    frontendBaseUrl: string,
+    {
+      courtUuid,
+      reservationUuid,
+      accessToken,
+    }: ReservationConfirmedMessage,
+  ): string {
     return `${frontendBaseUrl}/court/${courtUuid}/reservation/${reservationUuid}#token=${accessToken}`
   }
 }

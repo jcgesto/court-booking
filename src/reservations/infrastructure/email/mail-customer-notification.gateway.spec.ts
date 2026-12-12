@@ -87,6 +87,28 @@ describe('MailCustomerNotificationGateway', () => {
       ])
     })
 
+    it('should send it from the club\'s sender', async () => {
+      const message = buildMessage()
+
+      await sut.sendReservationConfirmed(message)
+
+      const sent = transport.assertSent()
+      expect(sent.from).toEqual({
+        name: 'Club Example',
+        address: 'club@club.example',
+      })
+    })
+
+    it('should show the day and the amount in the club\'s locale and currency', async () => {
+      const message = buildMessage()
+
+      await sut.sendReservationConfirmed(message)
+
+      const html = String(transport.assertSent().html).replace(/\s+/g, ' ')
+      expect(html).toContain('Day: Monday, 16 November 2026')
+      expect(html).toContain('Amount paid: €15.00')
+    })
+
     it('should link to the reservation in the club\'s frontend with the access token in the fragment', async () => {
       const message = buildMessage()
 
