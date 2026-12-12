@@ -8,12 +8,12 @@ import {
 } from '../ports/payment.gateway.js'
 import { courtLockKey } from '../reservations.lock-key.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
-import { ConfigService } from '@nestjs/config'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { CancellationRequester } from './cancellation-requester.enum.js'
 import { DEADLINE_IN_HOURS_BY_REQUESTER } from '../reservations.cancellation-deadline.js'
+import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
 
 @Injectable()
 export class CancelReservationUseCase {
@@ -22,7 +22,7 @@ export class CancelReservationUseCase {
     private readonly paymentRepository: PaymentRepository,
     private readonly locks: LockManager,
     private readonly paymentGateway: PaymentGateway,
-    private readonly configService: ConfigService,
+    private readonly getClubSettingsQuery: GetClubSettingsQuery,
   ) {}
 
   async execute(
@@ -30,6 +30,7 @@ export class CancelReservationUseCase {
     reservationUuid: ReservationUuid,
     requestedBy: CancellationRequester,
   ) {
+    const { timeZone } = await this.getClubSettingsQuery.execute()
     const deadlineInHours = DEADLINE_IN_HOURS_BY_REQUESTER[requestedBy]
 
     const court = await this.courtRepository.findByUuid(courtUuid)
@@ -38,7 +39,7 @@ export class CancelReservationUseCase {
       throw new CourtNotFoundError()
     }
 
-    const requestedAt = this.getLocalNow()
+    const requestedAt = Temporal.Now.plainDateTimeISO(timeZone)
 
     court.ensureReservationCanBeCanceled(
       reservationUuid,
@@ -93,14 +94,5 @@ export class CancelReservationUseCase {
       await this.courtRepository.save(court)
       await this.paymentRepository.save(payment)
     })
-  }
-
-  private getLocalNow(): Temporal.PlainDateTime {
-    // TODO: time zone is currently fixed and it comes from the environment.
-    // When including multiclub support, it will come from the configuration of the club itself.
-    const localTimeZone =
-      this.configService.getOrThrow<string>('LOCAL_TIME_ZONE')
-
-    return Temporal.Now.plainDateTimeISO(localTimeZone)
   }
 }

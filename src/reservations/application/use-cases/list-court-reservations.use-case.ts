@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
 import { ListCourtReservationsQuery } from '../ports/list-court-reservations.query.js'
 import { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
+import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
 
 export interface ListCourtReservationsUseCaseInput {
   uuid: CourtUuid
@@ -20,18 +20,18 @@ export interface ListCourtReservationsUseCaseResult {
 export class ListCourtReservationsUseCase {
   constructor(
     private readonly listCourtReservationsQuery: ListCourtReservationsQuery,
-    private readonly configService: ConfigService,
+    private readonly getClubSettingsQuery: GetClubSettingsQuery,
   ) {}
 
   /**
    * Lists the reservations of a court on a day, today in the club's local time if no day is given.
    */
-  execute(
+  async execute(
     input: ListCourtReservationsUseCaseInput,
   ): Promise<ListCourtReservationsUseCaseResult[]> {
     const day = input.day
       ? Temporal.PlainDate.from(input.day)
-      : this.getLocalToday()
+      : await this.getLocalToday()
 
     return this.listCourtReservationsQuery.execute({
       uuid: input.uuid,
@@ -39,12 +39,9 @@ export class ListCourtReservationsUseCase {
     })
   }
 
-  private getLocalToday(): Temporal.PlainDate {
-    // TODO: time zone is currently fixed and it comes from the environment.
-    // When including multiclub support, it will come from the configuration of the club itself.
-    const localTimeZone =
-      this.configService.getOrThrow<string>('LOCAL_TIME_ZONE')
+  private async getLocalToday(): Promise<Temporal.PlainDate> {
+    const { timeZone } = await this.getClubSettingsQuery.execute()
 
-    return Temporal.Now.plainDateISO(localTimeZone)
+    return Temporal.Now.plainDateISO(timeZone)
   }
 }
