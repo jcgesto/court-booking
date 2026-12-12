@@ -28,6 +28,7 @@ describe('EnvironmentGetClubSettingsQuery', () => {
       emailSender: 'Court Booking <reservations@court-booking.example>',
       frontendBaseUrl: testEnvironmentVariables.FRONTEND_BASE_URL,
       payments: {
+        accountId: testEnvironmentVariables.STRIPE_CONNECTED_ACCOUNT_ID,
         taxRateId: testEnvironmentVariables.STRIPE_TAX_RATE_ID,
       },
     })

@@ -28,6 +28,7 @@ describe('MailCustomerNotificationGateway', () => {
     emailSender: 'Club Example <club@club.example>',
     frontendBaseUrl: 'https://club.example',
     payments: {
+      accountId: 'acct_club_made_up',
       taxRateId: 'txr_made_up',
     },
   }

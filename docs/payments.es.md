@@ -86,6 +86,7 @@ Hecho y probado el 2026-11-12. Se hizo un ciclo completo de prueba sin código: 
 | --- | --- | --- |
 | `STRIPE_SECRET_KEY` | Clave restringida `rk_test_…` | Dashboard → API keys → clave restringida `court-booking-local-connect` |
 | `STRIPE_TAX_RATE_ID` | Id del tipo de IVA `txr_…` (no es secreto) | Dashboard → Tax rates |
+| `STRIPE_CONNECTED_ACCOUNT_ID` | Id de la cuenta conectada del club de prueba `acct_…` (no es secreto) | Dashboard → Connect → Connected accounts |
 | `STRIPE_WEBHOOK_SECRET` | Secreto `whsec_…` de la Stripe CLI en esta máquina | `stripe listen --print-secret` |
 
 ### Clave restringida `court-booking-local-connect`

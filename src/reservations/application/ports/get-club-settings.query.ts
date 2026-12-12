@@ -9,6 +9,8 @@ export interface GetClubSettingsQueryResult {
   frontendBaseUrl: string
   /** The payment provider's ids for the club, only read by the payment adapter. */
   payments: {
+    /** The club's account with the payment provider, which every payment and refund goes through. */
+    accountId: string
     taxRateId: string
   }
 }

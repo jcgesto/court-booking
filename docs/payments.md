@@ -86,6 +86,7 @@ Done and tested on 2026-11-12. A full test cycle was run without code: read the 
 | --- | --- | --- |
 | `STRIPE_SECRET_KEY` | Restricted key `rk_test_…` | Dashboard → API keys → restricted key `court-booking-local-connect` |
 | `STRIPE_TAX_RATE_ID` | VAT rate id `txr_…` (not a secret) | Dashboard → Tax rates |
+| `STRIPE_CONNECTED_ACCOUNT_ID` | Test club's connected account id `acct_…` (not a secret) | Dashboard → Connect → Connected accounts |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` secret from the Stripe CLI on this machine | `stripe listen --print-secret` |
 
 ### Restricted key `court-booking-local-connect`

@@ -29,9 +29,9 @@ export class EnvironmentGetClubSettingsQuery implements GetClubSettingsQuery {
       locale: LOCALE,
       cancellationDeadlineInHours: CANCELLATION_DEADLINE_IN_HOURS,
       emailSender: EMAIL_SENDER,
-      frontendBaseUrl:
-        this.configService.getOrThrow<string>('FRONTEND_BASE_URL'),
+      frontendBaseUrl: this.configService.getOrThrow<string>('FRONTEND_BASE_URL'),
       payments: {
+        accountId: this.configService.getOrThrow<string>('STRIPE_CONNECTED_ACCOUNT_ID',),
         taxRateId: this.configService.getOrThrow<string>('STRIPE_TAX_RATE_ID'),
       },
     })

@@ -78,6 +78,7 @@ Copy `.env.example` to `.env` and fill it in:
 | --- | --- |
 | `STRIPE_SECRET_KEY` | The restricted key from step 2 (`rk_test_…`) |
 | `STRIPE_TAX_RATE_ID` | The id of the tax rate from step 2 (`txr_…`) |
+| `STRIPE_CONNECTED_ACCOUNT_ID` | The id of the test club's connected account (`acct_…`) |
 | `STRIPE_WEBHOOK_SECRET` | The output of `stripe listen --print-secret` (`whsec_…`) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Any values you choose. They create the database user the first time the container starts |
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `LOCAL_TIME_ZONE`, `FRONTEND_BASE_URL` | Already filled in; leave them as they are |
