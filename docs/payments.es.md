@@ -35,13 +35,28 @@ Decidido el 2026-12-11.
 - **El panel del club y quién asume las pérdidas.** Con el panel completo de Stripe, Stripe asume los saldos negativos de la cuenta. Con el panel Express o sin panel, los asume la plataforma (Stripe rechaza Express con Stripe asumiendo las pérdidas), y sin panel la plataforma tiene que construir ella misma las pantallas para completar datos pendientes, disputas, reembolsos y transferencias.
 - **Quién paga las comisiones de Stripe**, y si la plataforma cobra una comisión por cada reserva (`application_fee_amount`).
 
+### Probado en el sandbox
+
+Hecho el 2026-12-11 y el 2026-12-12, a mano y sin código (fase 1 de la issue "Charge through a test club's Stripe connected account").
+
+- **Activar Connect.** Se puede activar en el sandbox sin activar la cuenta de Stripe. En el Dashboard se eligió la opción "Your merchants collect payments directly".
+- **El club de prueba.** Cuenta conectada "Club JC", `acct_1UlaN275JLcMByKc`. Se creó desde la CLI con `POST /v2/core/accounts`, con esta configuración: empresa en España, EUR, panel completo, Stripe cobra las comisiones y asume las pérdidas, y `card_payments` solicitado. Su alta se completó con un Account Link y los datos de prueba de Stripe, y `card_payments` quedó `active` sin requisitos pendientes.
+- **El alta.** Stripe guarda lo que el club ha rellenado: un Account Link nuevo retoma donde se quedó el anterior. Al terminar, Stripe lleva al club a `return_url`.
+- **Tipo de IVA por club.** Una sesión en la cuenta del club rechaza el `txr_…` de la plataforma (`resource_missing`: "No such tax rate"). Cada club necesita su propio tipo en su propia cuenta. El del club de prueba es `txr_1Ulalt75JLcMByKc6NHX2mPQ`, con los mismos valores que el de la plataforma (ver "Tipo de IVA"). Se creó desde la CLI con la sesión del desarrollador, así que a la clave de la aplicación le basta con leerlo.
+- **Códigos promocionales por cuenta.** Un código solo existe en la cuenta donde se creó. Una sesión en la cuenta del club acepta los códigos de ese club y rechaza los de la plataforma, tanto desde la API (`resource_missing`) como en la página de pago ("This promotion code is invalid"). El mismo texto puede existir como código en dos cuentas a la vez.
+- **IVA con descuento.** Con un código del 10 % sobre 15,00 €, el total es 13,50 € y el IVA (2,34 €) se calcula sobre el total ya descontado.
+- **Ciclo completo en la cuenta del club.** La clave restringida de la aplicación creó la sesión con `price_data` y el tipo de IVA del club. Tras pagar con una tarjeta de prueba, la sesión quedó `complete` / `paid`, y un reembolso por `payment_intent` quedó `succeeded`. La página de pago dice "Pay Club JC".
+- **Los objetos viven en la cuenta del club.** El pago y el reembolso solo se encuentran con la cabecera `Stripe-Account`. Sin ella, Stripe responde `resource_missing`, como si no existieran.
+- **Eventos de webhook.** `stripe listen --events-from @accounts` recibió los eventos de la cuenta del club, cada uno con `account` igual al `acct_…` del club. Entre ellos llegaron `checkout.session.completed`, `refund.created` y `refund.updated`, con el metadato `bookingId` que envía la aplicación. No siempre llegan en orden: `payment_intent.created` llegó después de `payment_intent.succeeded`.
+
 ### Sin comprobar
 
 - Si el programa de facturación puede leer los pagos de la cuenta conectada de un club, sobre todo cuando el club no tiene el panel completo.
-- Si `/v2/core/accounts` y `/v2/core/account_links` necesitan una versión preview de la API: la guía de Stripe usa `2026-11-18.preview`, y el proyecto usa `2026-11-18.endive`. La Account Session del alta integrada sigue en la v1 (`/v1/account_sessions`).
+- Si `/v2/core/accounts` y `/v2/core/account_links` necesitan una versión preview de la API: la guía de Stripe usa `2026-11-18.preview`, y el proyecto usa `2026-11-18.endive`. El club de prueba se creó desde la CLI, y no se sabe qué versión envió la CLI, así que sigue abierto para el código de la aplicación. La Account Session del alta integrada sigue en la v1 (`/v1/account_sessions`).
+- La versión de la API de los eventos de Connect. Los recibidos con `stripe listen` llegaron con `2026-10-28.endive`, la versión por defecto de la cuenta, mientras que la aplicación usa `2026-11-18.endive`.
+- Que la aplicación valide y procese un evento de una cuenta conectada. Los eventos solo se recibieron con `stripe listen`, sin reenviarlos al backend.
 - Las tarifas de Connect en cada configuración.
-- Si un club que ya tiene cuenta de Stripe puede vincularla, o Accounts v2 siempre crea una nueva.
-- Si objetos como el tipo de IVA tienen que crearse en la cuenta de cada club.
+- Si un club que ya tiene cuenta de Stripe puede vincularla, o Accounts v2 siempre crea una nueva. La primera pantalla del alta ofrece "Have a Stripe account? You can use the same email address", pero no se probó.
 
 ## Impuestos y facturación
 
@@ -89,7 +104,7 @@ Cada permiso tiene dos niveles: "In your account", para la cuenta de la platafor
 Comprobado hasta ahora:
 
 - En la cuenta de la plataforma, el flujo completo, incluido el precio al vuelo con `price_data` (con `court-booking-local`, el 2026-11-12).
-- En la cuenta conectada "Club JC", solo lecturas: recuperar una Checkout Session y el tipo de IVA del club. Falta probar ahí crear la sesión, pagar y reembolsar (issue "Charge through a test club's Stripe connected account").
+- En la cuenta conectada "Club JC", el ciclo completo: leer el tipo de IVA del club, crear la sesión con `price_data`, recuperarla tras el pago, y crear y recuperar el reembolso (el 2026-12-12, ver "Probado en el sandbox").
 
 Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una sin afectar a las demás.
 
@@ -104,6 +119,8 @@ Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una 
 - Conectada al sandbox con `stripe login`. Lo hace el desarrollador, porque es su sesión. La autorización caduca a los 90 días; se renueva repitiendo `stripe login`.
 - Para comprobar a qué cuenta está conectada: `stripe whoami --format json`.
 - `stripe listen` recibe los eventos del sandbox. Con `--forward-to localhost:3000/<ruta del webhook>` los reenvía al backend.
+- Por defecto `stripe listen` recibe los eventos de la plataforma y de sus cuentas conectadas (`--events-from all`). `--events-from @accounts` recibe solo los de las cuentas conectadas. Los eventos de Connect se reenvían a `--forward-connect-to`, que por defecto es la misma URL que `--forward-to`.
+- Para actuar sobre la cuenta conectada de un club desde la CLI: `--stripe-account=acct_…`.
 - Nunca se usa `--live`.
 
 ### Eventos del webhook
