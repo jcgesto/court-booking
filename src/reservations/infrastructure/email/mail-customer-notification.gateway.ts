@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
 import { Mailer } from '@nestjs/mail'
 import {
   CustomerNotificationGateway,
   type ReservationConfirmedMessage,
 } from '../../application/ports/customer-notification.gateway.js'
+import { GetClubSettingsQuery } from '../../application/ports/get-club-settings.query.js'
 import { ReservationConfirmedMail } from './reservation-confirmed.mail.js'
 
 /** Adapter that implements CustomerNotificationGateway with emails sent through @nestjs/mail. */
@@ -12,7 +12,7 @@ import { ReservationConfirmedMail } from './reservation-confirmed.mail.js'
 export class MailCustomerNotificationGateway implements CustomerNotificationGateway {
   constructor(
     private readonly mailer: Mailer,
-    private readonly configService: ConfigService,
+    private readonly getClubSettingsQuery: GetClubSettingsQuery,
   ) {}
 
   async sendReservationConfirmed(
@@ -30,18 +30,18 @@ export class MailCustomerNotificationGateway implements CustomerNotificationGate
         end: message.end,
         amountInCents: message.amountInCents,
         cancellationDeadlineInHours: message.cancellationDeadlineInHours,
-        managementUrl: this.getManagementUrl(message),
+        managementUrl: await this.getManagementUrl(message),
       },
     })
   }
 
-  private getManagementUrl({
+  private async getManagementUrl({
     courtUuid,
     reservationUuid,
     accessToken,
-  }: ReservationConfirmedMessage): string {
-    const baseUrl = this.configService.getOrThrow<string>('FRONTEND_BASE_URL')
+  }: ReservationConfirmedMessage): Promise<string> {
+    const { frontendBaseUrl } = await this.getClubSettingsQuery.execute()
 
-    return `${baseUrl}/court/${courtUuid}/reservation/${reservationUuid}#token=${accessToken}`
+    return `${frontendBaseUrl}/court/${courtUuid}/reservation/${reservationUuid}#token=${accessToken}`
   }
 }

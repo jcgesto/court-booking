@@ -33,7 +33,7 @@ export class CancelReservationUseCase {
       timeZone,
       cancellationDeadlineInHours,
     } = await this.getClubSettingsQuery.execute()
-    
+
     const deadlineInHours = cancellationDeadlineInHours[requestedBy]
 
     const court = await this.courtRepository.findByUuid(courtUuid)

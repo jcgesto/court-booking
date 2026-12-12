@@ -12,11 +12,11 @@ import { ReservationDate } from '../../domain/shared/reservation-date.value-obje
 import { PaymentGateway } from '../ports/payment.gateway.js'
 import { Reservation } from '../../domain/reservation/reservation.entity.js'
 import { Court } from '../../domain/court/court.entity.js'
-import { ConfigService } from '@nestjs/config'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
+import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
 
 export interface ReserveCourtInput {
   courtUuid: CourtUuid
@@ -36,7 +36,7 @@ export class ReserveCourtUseCase {
     private readonly paymentRepository: PaymentRepository,
     private readonly lockManager: LockManager,
     private readonly paymentGateway: PaymentGateway,
-    private readonly configService: ConfigService,
+    private readonly getClubSettingsQuery: GetClubSettingsQuery,
   ) {}
 
   public async execute(input: ReserveCourtInput): Promise<string> {
@@ -93,7 +93,7 @@ export class ReserveCourtUseCase {
       reservationUuid: reservation.uuid,
       paymentUuid: storedPayment.uuid,
       productName: this.getProductName(court, reservation),
-      callbackUrl: this.getCallbackUrl(reservation.uuid),
+      callbackUrl: await this.getCallbackUrl(reservation.uuid),
     })
 
     await this.lockManager.withLock(courtLockKey(input.courtUuid), async () => {
@@ -123,9 +123,9 @@ export class ReserveCourtUseCase {
     return `Reservation ${courtName} · ${reservationDate}, ${startTime} - ${endTime}`
   }
 
-  private getCallbackUrl(reservationUuid: ReservationUuid): string {
-    const baseUrl = this.configService.getOrThrow('FRONTEND_BASE_URL')
+  private async getCallbackUrl(reservationUuid: ReservationUuid): Promise<string> {
+    const { frontendBaseUrl } = await this.getClubSettingsQuery.execute()
 
-    return `${baseUrl}/reservation/${reservationUuid}/success`
+    return `${frontendBaseUrl}/reservation/${reservationUuid}/success`
   }
 }

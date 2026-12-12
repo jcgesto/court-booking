@@ -1,23 +1,48 @@
-import { ConfigModule } from '@nestjs/config'
+import { createMock } from '@golevelup/ts-vitest'
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail'
 import { Test } from '@nestjs/testing'
 import { EmailModule } from '../../../shared/infrastructure/email/email.module.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
-import { testEnvironmentVariables } from '../../../../test/test-environment.js'
 import type { ReservationConfirmedMessage } from '../../application/ports/customer-notification.gateway.js'
+import { CancellationRequester } from '../../application/use-cases/cancellation-requester.enum.js'
+import {
+  GetClubSettingsQuery,
+  type GetClubSettingsQueryResult,
+} from '../../application/ports/get-club-settings.query.js'
 import { MailCustomerNotificationGateway } from './mail-customer-notification.gateway.js'
 import { ReservationConfirmedMail } from './reservation-confirmed.mail.js'
 
 describe('MailCustomerNotificationGateway', () => {
   const transport = new InMemoryMailTransport()
+  const getClubSettingsQuery = createMock<GetClubSettingsQuery>()
+  const clubSettings: GetClubSettingsQueryResult = {
+    timeZone: 'Europe/Madrid',
+    currency: 'EUR',
+    locale: 'en-GB',
+    cancellationDeadlineInHours: {
+      [CancellationRequester.CUSTOMER]: 24,
+      [CancellationRequester.CLUB]: 0,
+    },
+    emailSender: 'Club Example <club@club.example>',
+    frontendBaseUrl: 'https://club.example',
+    payments: {
+      taxRateId: 'txr_made_up',
+    },
+  }
   let sut: MailCustomerNotificationGateway
 
   beforeAll(async () => {
     const testingModule = await Test.createTestingModule({
-      imports: [ConfigModule.forRoot({ isGlobal: true }), EmailModule],
-      providers: [MailCustomerNotificationGateway],
+      imports: [EmailModule],
+      providers: [
+        MailCustomerNotificationGateway,
+        {
+          provide: GetClubSettingsQuery,
+          useValue: getClubSettingsQuery,
+        },
+      ],
     })
       .overrideProvider(MailTransport)
       .useValue(transport)
@@ -28,6 +53,7 @@ describe('MailCustomerNotificationGateway', () => {
 
   beforeEach(() => {
     transport.clear()
+    getClubSettingsQuery.execute.mockResolvedValue(clubSettings)
   })
 
   const buildMessage = (): ReservationConfirmedMessage => ({
@@ -61,13 +87,13 @@ describe('MailCustomerNotificationGateway', () => {
       ])
     })
 
-    it('should link to the reservation in the frontend with the access token in the fragment', async () => {
+    it('should link to the reservation in the club\'s frontend with the access token in the fragment', async () => {
       const message = buildMessage()
 
       await sut.sendReservationConfirmed(message)
 
       expect(transport.assertSent().links).toEqual([
-        `${testEnvironmentVariables.FRONTEND_BASE_URL}/court/${message.courtUuid}/reservation/${message.reservationUuid}#token=${message.accessToken}`,
+        `${clubSettings.frontendBaseUrl}/court/${message.courtUuid}/reservation/${message.reservationUuid}#token=${message.accessToken}`,
       ])
     })
   })
