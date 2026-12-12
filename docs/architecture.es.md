@@ -42,7 +42,7 @@ Es la forma de separar el negocio de la tecnología: el negocio dice **qué** ne
 
 - Un **contrato** que define una capa interior (`domain` o `application`) para describir algo que necesita de fuera, **sin decir cómo se hace**. Por ejemplo, "guardar y recuperar un agregado" o "pedir algo a un servicio externo".
 - Se declara como **clase abstracta** (`export abstract class CourtRepository { abstract save(…): Promise<void> }`), no como `interface`. Una interfaz desaparece al compilar y Nest no podría usarla para inyectar; la clase abstracta existe en tiempo de ejecución y sirve de token. Así el caso de uso recibe el puerto por su tipo, sin `@Inject`, y el dominio sigue sin importar Nest.
-- Se expresa **en el lenguaje del dominio**: recibe y devuelve tipos propios, nunca tipos de una librería o de un proveedor.
+- Se expresa **en el lenguaje del dominio**: recibe y devuelve tipos propios, nunca tipos de una librería o de un proveedor. Lo mismo vale para sus nombres y sus comentarios: dicen lo que el sistema necesita, no cómo lo hace un proveedor.
 - Las capas interiores solo conocen el puerto, nunca su implementación.
 - Se diseña a partir de lo que el sistema necesita hoy, no para encajar con tecnologías o proveedores hipotéticos. Si un día cambia lo que hay detrás, el puerto puede cambiar: lo importante es que el cambio quede acotado al puerto, sus adaptadores y los casos de uso que lo usan.
 

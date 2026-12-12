@@ -42,7 +42,7 @@ This is how business is kept separate from technology: the business says **what*
 
 - A **contract** that an inner layer (`domain` or `application`) defines to describe something it needs from outside, **without saying how it is done**. For example, "save and retrieve an aggregate" or "request something from an external service".
 - It is declared as an **abstract class** (`export abstract class CourtRepository { abstract save(…): Promise<void> }`), not as an `interface`. An interface disappears at compile time and Nest could not use it for injection; the abstract class exists at runtime and serves as a token. This way the use case receives the port by its type, without `@Inject`, and the domain still does not import Nest.
-- It is expressed **in the language of the domain**: it receives and returns its own types, never types from a library or a provider.
+- It is expressed **in the language of the domain**: it receives and returns its own types, never types from a library or a provider. The same goes for its names and comments: they say what the system needs, not how a provider does it.
 - Inner layers only know the port, never its implementation.
 - It is designed around what the system needs today, not to fit hypothetical technologies or providers. If what is behind it changes one day, the port can change: what matters is that the change stays confined to the port, its adapters and the use cases that use it.
 
