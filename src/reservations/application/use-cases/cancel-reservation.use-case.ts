@@ -12,7 +12,6 @@ import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { CancellationRequester } from './cancellation-requester.enum.js'
-import { DEADLINE_IN_HOURS_BY_REQUESTER } from '../reservations.cancellation-deadline.js'
 import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
 
 @Injectable()
@@ -30,8 +29,12 @@ export class CancelReservationUseCase {
     reservationUuid: ReservationUuid,
     requestedBy: CancellationRequester,
   ) {
-    const { timeZone } = await this.getClubSettingsQuery.execute()
-    const deadlineInHours = DEADLINE_IN_HOURS_BY_REQUESTER[requestedBy]
+    const {
+      timeZone,
+      cancellationDeadlineInHours,
+    } = await this.getClubSettingsQuery.execute()
+    
+    const deadlineInHours = cancellationDeadlineInHours[requestedBy]
 
     const court = await this.courtRepository.findByUuid(courtUuid)
 

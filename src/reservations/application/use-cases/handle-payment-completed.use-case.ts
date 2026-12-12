@@ -11,7 +11,7 @@ import {
   CustomerNotificationGateway,
   type ReservationConfirmedMessage,
 } from '../ports/customer-notification.gateway.js'
-import { DEADLINE_IN_HOURS_BY_REQUESTER } from '../reservations.cancellation-deadline.js'
+import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
 import { CancellationRequester } from './cancellation-requester.enum.js'
 import { Reservation } from '../../domain/reservation/reservation.entity.js'
 import { Court } from '../../domain/court/court.entity.js'
@@ -26,6 +26,7 @@ export class HandlePaymentCompletedUseCase {
     private readonly lockManager: LockManager,
     private readonly reservationAccessTokenStore: ReservationAccessTokenStore,
     private readonly customerNotificationGateway: CustomerNotificationGateway,
+    private readonly getClubSettingsQuery: GetClubSettingsQuery,
   ) {}
 
   async execute(
@@ -39,6 +40,7 @@ export class HandlePaymentCompletedUseCase {
     }
 
     const { uuid: courtUuid } = court
+    const { cancellationDeadlineInHours } = await this.getClubSettingsQuery.execute()
 
     const confirmation = await this.lockManager.withLock(
       courtLockKey(courtUuid),
@@ -73,6 +75,7 @@ export class HandlePaymentCompletedUseCase {
           reservation,
           accessToken,
           payment.amount,
+          cancellationDeadlineInHours[CancellationRequester.CUSTOMER],
         )
       },
     )
@@ -102,6 +105,7 @@ export class HandlePaymentCompletedUseCase {
     reservation: Reservation,
     accessToken: string,
     paymentAmount: number,
+    cancellationDeadlineInHours: number,
   ): ReservationConfirmedMessage {
     return {
       customerName: reservation.customer.fullName,
@@ -112,8 +116,7 @@ export class HandlePaymentCompletedUseCase {
       start: reservation.startTime.value,
       end: reservation.endTime.value,
       amountInCents: paymentAmount,
-      cancellationDeadlineInHours:
-        DEADLINE_IN_HOURS_BY_REQUESTER[CancellationRequester.CUSTOMER],
+      cancellationDeadlineInHours,
       accessToken,
     }
   }

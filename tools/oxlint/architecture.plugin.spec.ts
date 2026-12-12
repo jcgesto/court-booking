@@ -233,8 +233,7 @@ describe('file-suffix', () => {
       },
       {
         name: 'a file with a suffix of several words',
-        filename:
-          'src/reservations/application/reservations.cancellation-deadline.ts',
+        filename: 'src/reservations/application/reservations.lock-key.ts',
         code: `export {}`,
       },
       {

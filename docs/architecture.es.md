@@ -294,7 +294,6 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.store.ts` | Guarda y comprueba valores que no son un agregado, como los tokens de acceso a las reservas: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/shared/infrastructure/database/` (ver "Concurrencia") |
 | `.lock-key.ts` | Las claves de bloqueo de un contexto, en `application/` (ver "Concurrencia") |
-| `.cancellation-deadline.ts` | El plazo de cancelación de un contexto para cada solicitante, en `application/` |
 | `.setup.ts` | Configuración que se aplica a la aplicación Nest al arrancar (`app.setup.ts`, con `configureApp`), compartida por `main.ts` y los tests que arrancan la aplicación |
 | `.spec.ts` | Test que no necesita nada externo (dominio, controllers con los casos de uso como mocks), junto al fichero que prueba. `pnpm test` |
 | `.int-spec.ts` | Test de integración contra la base de datos de test, junto al fichero que prueba (ver `docs/database.es.md`). `pnpm test:int` |

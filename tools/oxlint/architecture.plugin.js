@@ -102,7 +102,6 @@ const OTHER_SUFFIXES = [
   'mail',
   'logger',
   'lock-key',
-  'cancellation-deadline',
   'fixtures',
   'builder',
 ]
