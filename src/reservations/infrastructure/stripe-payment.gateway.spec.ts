@@ -1,4 +1,5 @@
 import { faker } from '@faker-js/faker'
+import { createMock } from '@golevelup/ts-vitest'
 import { ConfigModule } from '@nestjs/config'
 import { Test } from '@nestjs/testing'
 import Stripe from 'stripe'
@@ -13,21 +14,78 @@ import {
   getGatewayRefundId,
 } from '../testing/payment.fixtures.js'
 import { GatewayRefundStatus } from '../application/ports/gateway-refund-status.enum.js'
+import {
+  GetClubSettingsQuery,
+  type GetClubSettingsQueryResult,
+} from '../application/ports/get-club-settings.query.js'
+import { CancellationRequester } from '../application/use-cases/cancellation-requester.enum.js'
 
 // Signing and verifying a webhook is a local HMAC: these tests need no network.
 describe('StripePaymentGateway', () => {
   // The gateway reads the variables the Vitest config sets for every test.
   const webhookSecret = testEnvironmentVariables.STRIPE_WEBHOOK_SECRET
   const stripe = new Stripe(testEnvironmentVariables.STRIPE_SECRET_KEY)
+  const getClubSettingsQuery = createMock<GetClubSettingsQuery>()
+  const clubSettings: GetClubSettingsQueryResult = {
+    timeZone: 'Europe/Madrid',
+    currency: 'EUR',
+    locale: 'en-GB',
+    cancellationDeadlineInHours: {
+      [CancellationRequester.CUSTOMER]: 24,
+      [CancellationRequester.CLUB]: 0,
+    },
+    emailSender: 'Club Example <club@club.example>',
+    frontendBaseUrl: 'https://club.example',
+    payments: {
+      taxRateId: 'txr_club_made_up',
+    },
+  }
   let sut: StripePaymentGateway
 
   beforeAll(async () => {
     const testingModule = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ isGlobal: true })],
-      providers: [StripePaymentGateway],
+      providers: [
+        StripePaymentGateway,
+        {
+          provide: GetClubSettingsQuery,
+          useValue: getClubSettingsQuery,
+        },
+      ],
     }).compile()
 
     sut = testingModule.get(StripePaymentGateway)
+  })
+
+  beforeEach(() => {
+    getClubSettingsQuery.execute.mockResolvedValue(clubSettings)
+  })
+
+  describe('createPayment', () => {
+    it('should create the checkout session in the club\'s currency and with its VAT rate', async () => {
+      const create = vi.spyOn(sut['stripe'].checkout.sessions, 'create').mockResolvedValue({
+        id: `cs_test_${faker.string.alphanumeric(24)}`,
+        url: 'https://checkout.stripe.example/session',
+      } as unknown as Stripe.Response<Stripe.Checkout.Session>)
+
+      await sut.createPayment({
+        amountInCents: 1500,
+        reservationUuid: newUuid<ReservationUuid>(),
+        paymentUuid: newUuid(),
+        productName: 'Reservation Central court',
+        callbackUrl: 'https://club.example/reservation/r/success',
+      })
+
+      const [sessionParams] = create.mock.calls[0]
+      expect(sessionParams?.line_items).toEqual([
+        expect.objectContaining({
+          price_data: expect.objectContaining({
+            currency: clubSettings.currency,
+          }),
+          tax_rates: [clubSettings.payments.taxRateId],
+        }),
+      ])
+    })
   })
 
   const buildEventPayload = ({

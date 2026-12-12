@@ -20,6 +20,7 @@ import {
   InboundPaymentEventType,
 } from '../application/ports/inbound-payment-event.type.js'
 import { InvalidWebhookSignatureError } from '../application/errors/invalid-webhook-signature.error.js'
+import { GetClubSettingsQuery } from '../application/ports/get-club-settings.query.js'
 
 const STRIPE_API_VERSION = '2026-11-18.endive'
 
@@ -27,7 +28,6 @@ const STRIPE_API_VERSION = '2026-11-18.endive'
  * The payment mode, 'payment' for a one time only payment, 'subscription' for a recurrent payment
  */
 const PAYMENT_MODE = 'payment'
-const CURRENCY = 'EUR'
 
 /**
  * Payment methods whose payment is confirmed later, hours or days after the
@@ -63,7 +63,10 @@ export class StripePaymentGateway implements PaymentGateway {
   private readonly logger = new Logger(StripePaymentGateway.name)
   private readonly stripe: Stripe
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    private readonly getClubSettingsQuery: GetClubSettingsQuery,
+  ) {
     const secretKey = this.configService.getOrThrow<string>('STRIPE_SECRET_KEY')
 
     this.stripe = new Stripe(secretKey, { apiVersion: STRIPE_API_VERSION })
@@ -72,7 +75,10 @@ export class StripePaymentGateway implements PaymentGateway {
   async createPayment(
     params: CreatePaymentParams,
   ): Promise<PaymentCreationResponse> {
-    const taxRateId = this.configService.getOrThrow<string>('STRIPE_TAX_RATE_ID')
+    const {
+      currency,
+      payments,
+    } = await this.getClubSettingsQuery.execute()
     const expiresAt = Temporal.Now.instant().add({
       minutes: CHECKOUT_EXPIRATION_TIME,
     }).epochMilliseconds
@@ -84,11 +90,11 @@ export class StripePaymentGateway implements PaymentGateway {
           {
             quantity: 1,
             price_data: {
-              currency: CURRENCY,
+              currency,
               unit_amount: params.amountInCents,
               product_data: { name: params.productName },
             },
-            tax_rates: [taxRateId],
+            tax_rates: [payments.taxRateId],
           },
         ],
         excluded_payment_method_types: DELAYED_PAYMENT_METHOD_TYPES,
