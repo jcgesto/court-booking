@@ -20,7 +20,7 @@ export type Executor = Database | Transaction
 export class DrizzleTransactionManager extends TransactionManager {
   private readonly storage = new AsyncLocalStorage<Transaction>()
 
-  constructor(@InjectDrizzle() private readonly db: Database) {
+  constructor(@InjectDrizzle() private readonly database: Database) {
     super()
   }
 
@@ -29,7 +29,7 @@ export class DrizzleTransactionManager extends TransactionManager {
       return work()
     }
 
-    return this.db.transaction(async (tx) => {
+    return this.database.transaction(async (tx) => {
       // Provisional value: the final one and its domain error are pending
       // (see "Pending decisions" in docs/architecture.md).
       await tx.execute(sql`SET LOCAL lock_timeout = '5s'`)
@@ -39,6 +39,6 @@ export class DrizzleTransactionManager extends TransactionManager {
 
   /** The transaction in progress or, outside one, the pool. */
   get executor(): Executor {
-    return this.storage.getStore() ?? this.db
+    return this.storage.getStore() ?? this.database
   }
 }

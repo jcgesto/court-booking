@@ -64,8 +64,8 @@ export class StripePaymentGateway implements PaymentGateway {
   private readonly logger = new Logger(StripePaymentGateway.name)
   private readonly stripe: Stripe
 
-  constructor(private readonly config: ConfigService) {
-    const secretKey = this.config.getOrThrow<string>('STRIPE_SECRET_KEY')
+  constructor(private readonly configService: ConfigService) {
+    const secretKey = this.configService.getOrThrow<string>('STRIPE_SECRET_KEY')
 
     this.stripe = new Stripe(secretKey, { apiVersion: STRIPE_API_VERSION })
   }
@@ -73,7 +73,8 @@ export class StripePaymentGateway implements PaymentGateway {
   async createPayment(
     params: CreatePaymentParams,
   ): Promise<PaymentCreationResponse> {
-    const taxRateId = this.config.getOrThrow<string>('STRIPE_TAX_RATE_ID')
+    const taxRateId =
+      this.configService.getOrThrow<string>('STRIPE_TAX_RATE_ID')
     const expiresAt = Temporal.Now.instant().add({
       minutes: CHECKOUT_EXPIRATION_TIME,
     }).epochMilliseconds
@@ -194,7 +195,7 @@ export class StripePaymentGateway implements PaymentGateway {
     rawBody: Buffer,
     signature: string,
   ): InboundPaymentEvent {
-    const webhookSecret = this.config.getOrThrow('STRIPE_WEBHOOK_SECRET')
+    const webhookSecret = this.configService.getOrThrow('STRIPE_WEBHOOK_SECRET')
 
     let event: Stripe.Event
     try {

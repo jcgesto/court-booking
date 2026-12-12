@@ -15,46 +15,51 @@ import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.
 /** Adapter that implements CourtRepository with Drizzle and PostgreSQL. */
 @Injectable()
 export class DrizzleCourtRepository implements CourtRepository {
-  constructor(private readonly transactions: DrizzleTransactionManager) {}
+  constructor(
+    private readonly drizzleTransactionManager: DrizzleTransactionManager,
+  ) {}
 
   async findByUuid(uuid: CourtUuid): Promise<Court | null> {
-    const row = await this.transactions.executor.query.court.findFirst({
-      where: { uuid },
-      with: {
-        reservations: {
-          with: {
-            customer: true,
+    const row =
+      await this.drizzleTransactionManager.executor.query.court.findFirst({
+        where: { uuid },
+        with: {
+          reservations: {
+            with: {
+              customer: true,
+            },
           },
         },
-      },
-    })
+      })
 
     return row ? courtMapper.toDomain(row) : null
   }
 
   async findByReservationUuid(uuid: ReservationUuid): Promise<Court | null> {
-    const row = await this.transactions.executor.query.court.findFirst({
-      where: {
-        reservations: {
-          uuid,
-        },
-      },
-      with: {
-        reservations: {
-          with: {
-            customer: true,
+    const row =
+      await this.drizzleTransactionManager.executor.query.court.findFirst({
+        where: {
+          reservations: {
+            uuid,
           },
         },
-      },
-    })
+        with: {
+          reservations: {
+            with: {
+              customer: true,
+            },
+          },
+        },
+      })
 
     return row ? courtMapper.toDomain(row) : null
   }
 
   async existsByName(name: string): Promise<boolean> {
-    const court = await this.transactions.executor.query.court.findFirst({
-      where: { name },
-    })
+    const court =
+      await this.drizzleTransactionManager.executor.query.court.findFirst({
+        where: { name },
+      })
 
     return !!court
   }
@@ -69,8 +74,8 @@ export class DrizzleCourtRepository implements CourtRepository {
     )
 
     // Joins the use case's transaction, or opens its own outside one.
-    await this.transactions.run(async () => {
-      const tx = this.transactions.executor
+    await this.drizzleTransactionManager.run(async () => {
+      const tx = this.drizzleTransactionManager.executor
 
       await tx
         .insert(court)

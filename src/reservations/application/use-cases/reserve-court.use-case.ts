@@ -34,7 +34,7 @@ export class ReserveCourtUseCase {
   public constructor(
     private readonly courtRepository: CourtRepository,
     private readonly paymentRepository: PaymentRepository,
-    private readonly locks: LockManager,
+    private readonly lockManager: LockManager,
     private readonly paymentGateway: PaymentGateway,
     private readonly configService: ConfigService,
   ) {}
@@ -61,28 +61,31 @@ export class ReserveCourtUseCase {
       court,
       reservation,
       payment: storedPayment,
-    } = await this.locks.withLock(courtLockKey(input.courtUuid), async () => {
-      const court = await this.courtRepository.findByUuid(input.courtUuid)
+    } = await this.lockManager.withLock(
+      courtLockKey(input.courtUuid),
+      async () => {
+        const court = await this.courtRepository.findByUuid(input.courtUuid)
 
-      if (!court) {
-        throw new CourtNotFoundError()
-      }
+        if (!court) {
+          throw new CourtNotFoundError()
+        }
 
-      const courtReservation = court.reserveCourt(customer, reservationRange)
-      await this.courtRepository.save(court)
+        const courtReservation = court.reserveCourt(customer, reservationRange)
+        await this.courtRepository.save(court)
 
-      const payment = Payment.create(
-        courtReservation.reservation.uuid,
-        courtReservation.amount,
-      )
-      await this.paymentRepository.save(payment)
+        const payment = Payment.create(
+          courtReservation.reservation.uuid,
+          courtReservation.amount,
+        )
+        await this.paymentRepository.save(payment)
 
-      return {
-        court,
-        reservation: courtReservation.reservation,
-        payment,
-      }
-    })
+        return {
+          court,
+          reservation: courtReservation.reservation,
+          payment,
+        }
+      },
+    )
 
     // Outside of lock and transactional context to avoid a third party blocking execution for too long
     const createPaymentResult = await this.paymentGateway.createPayment({
@@ -93,7 +96,7 @@ export class ReserveCourtUseCase {
       callbackUrl: this.getCallbackUrl(reservation.uuid),
     })
 
-    await this.locks.withLock(courtLockKey(input.courtUuid), async () => {
+    await this.lockManager.withLock(courtLockKey(input.courtUuid), async () => {
       const payment = await this.paymentRepository.findByUuid(
         storedPayment.uuid,
       )

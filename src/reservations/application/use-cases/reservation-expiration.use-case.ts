@@ -21,7 +21,7 @@ export class ReservationExpirationUseCase {
     private readonly courtRepository: CourtRepository,
     private readonly paymentRepository: PaymentRepository,
     private readonly paymentGateway: PaymentGateway,
-    private readonly locks: LockManager,
+    private readonly lockManager: LockManager,
   ) {}
 
   async execute(): Promise<void> {
@@ -53,7 +53,7 @@ export class ReservationExpirationUseCase {
       }
     }
 
-    await this.locks.withLock(courtLockKey(courtUuid), async () => {
+    await this.lockManager.withLock(courtLockKey(courtUuid), async () => {
       const court = await this.courtRepository.findByUuid(courtUuid)
 
       if (!court) {

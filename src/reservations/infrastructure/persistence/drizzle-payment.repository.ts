@@ -11,20 +11,24 @@ import { PaymentUuid } from '../../domain/payment/payment-uuid.type.js'
 /** Adapter that implements PaymentRepository with Drizzle and PostgreSQL. */
 @Injectable()
 export class DrizzlePaymentRepository implements PaymentRepository {
-  constructor(private readonly transactions: DrizzleTransactionManager) {}
+  constructor(
+    private readonly drizzleTransactionManager: DrizzleTransactionManager,
+  ) {}
 
   async findByUuid(uuid: PaymentUuid): Promise<Payment | null> {
-    const row = await this.transactions.executor.query.payment.findFirst({
-      where: { uuid },
-    })
+    const row =
+      await this.drizzleTransactionManager.executor.query.payment.findFirst({
+        where: { uuid },
+      })
 
     return row ? paymentMapper.toDomain(row) : null
   }
 
   async findByReservationUuid(uuid: ReservationUuid): Promise<Payment | null> {
-    const row = await this.transactions.executor.query.payment.findFirst({
-      where: { reservationUuid: uuid },
-    })
+    const row =
+      await this.drizzleTransactionManager.executor.query.payment.findFirst({
+        where: { reservationUuid: uuid },
+      })
 
     return row ? paymentMapper.toDomain(row) : null
   }
@@ -32,15 +36,16 @@ export class DrizzlePaymentRepository implements PaymentRepository {
   async findByGatewayPaymentId(
     gatewayPaymentId: string,
   ): Promise<Payment | null> {
-    const row = await this.transactions.executor.query.payment.findFirst({
-      where: { gatewayPaymentId },
-    })
+    const row =
+      await this.drizzleTransactionManager.executor.query.payment.findFirst({
+        where: { gatewayPaymentId },
+      })
 
     return row ? paymentMapper.toDomain(row) : null
   }
 
   async save(entity: Payment): Promise<void> {
-    await this.transactions.executor
+    await this.drizzleTransactionManager.executor
       .insert(payment)
       .values(paymentMapper.toPersistence(entity))
       .onConflictDoUpdate({

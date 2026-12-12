@@ -361,6 +361,57 @@ const injectableFileSuffix = {
   },
 }
 
+// The name of a parameter's type, without its type arguments: `Repository<Court>` gives `Repository`.
+const typeName = (parameter) => {
+  const type = parameter.typeAnnotation?.typeAnnotation
+  if (type?.type !== 'TSTypeReference') return undefined
+
+  const { typeName: name } = type
+  if (name.type === 'Identifier') return name.name
+  if (name.type === 'TSQualifiedName') return name.right.name
+  return undefined
+}
+
+const injectedMemberName = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      useTypeName:
+        'Name an injected dependency after its type, with a lowercase first letter: {{expected}}: {{type}}, never an alias, so that the member says exactly what it is.',
+    },
+  },
+  create(context) {
+    return {
+      ClassDeclaration(node) {
+        if (!node.decorators?.some(isInjectableDecorator)) return
+
+        const constructor = node.body.body.find(
+          (member) =>
+            member.type === 'MethodDefinition' && member.kind === 'constructor',
+        )
+
+        for (const param of constructor?.value.params ?? []) {
+          const parameter =
+            param.type === 'TSParameterProperty' ? param.parameter : param
+          if (parameter.type !== 'Identifier') continue
+
+          const type = typeName(parameter)
+          if (type === undefined) continue
+
+          const expected = `${type[0].toLowerCase()}${type.slice(1)}`
+          if (parameter.name !== expected) {
+            context.report({
+              node: parameter,
+              messageId: 'useTypeName',
+              data: { expected, type },
+            })
+          }
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
   rules: {
@@ -371,5 +422,6 @@ export default {
     'no-module-close-in-unit-test': noModuleCloseInUnitTest,
     'file-suffix': fileSuffix,
     'injectable-file-suffix': injectableFileSuffix,
+    'injected-member-name': injectedMemberName,
   },
 }

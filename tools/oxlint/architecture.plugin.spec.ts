@@ -322,3 +322,98 @@ describe('injectable-file-suffix', () => {
     },
   )
 })
+
+describe('injected-member-name', () => {
+  ruleTester.run('injected-member-name', plugin.rules['injected-member-name'], {
+    valid: [
+      {
+        name: 'dependencies named after their type',
+        filename: 'cancel-reservation.use-case.ts',
+        code: `
+          @Injectable()
+          class CancelReservationUseCase {
+            constructor(
+              private readonly courtRepository: CourtRepository,
+              private readonly lockManager: LockManager,
+            ) {}
+          }
+        `,
+      },
+      {
+        name: 'a controller dependency named after its type',
+        filename: 'court.controller.ts',
+        code: `
+          @Controller('court')
+          class CourtController {
+            constructor(private readonly listCourtsQuery: ListCourtsQuery) {}
+          }
+        `,
+      },
+      {
+        name: 'a generic type named after its base name',
+        filename: 'court.service.ts',
+        code: `
+          @Injectable()
+          class CourtService {
+            constructor(private readonly repository: Repository<Court>) {}
+          }
+        `,
+      },
+      {
+        name: 'a dependency injected with a token, named after its type',
+        filename: 'drizzle-transaction.manager.ts',
+        code: `
+          @Injectable()
+          class DrizzleTransactionManager {
+            constructor(@InjectDrizzle() private readonly database: Database) {}
+          }
+        `,
+      },
+      {
+        name: 'a class Nest does not inject',
+        filename: 'domain-error.filter.ts',
+        code: `
+          @Catch(DomainError)
+          class DomainErrorFilter {
+            constructor(applicationRef: HttpServer, private readonly statusByError: HttpStatusByError) {}
+          }
+        `,
+      },
+    ],
+    invalid: [
+      {
+        name: 'a dependency with an alias',
+        filename: 'cancel-reservation.use-case.ts',
+        code: `
+          @Injectable()
+          class CancelReservationUseCase {
+            constructor(private readonly locks: LockManager) {}
+          }
+        `,
+        errors: [{ messageId: 'useTypeName' }],
+      },
+      {
+        name: 'a dependency injected with a token and an alias',
+        filename: 'drizzle-transaction.manager.ts',
+        code: `
+          @Injectable()
+          class DrizzleTransactionManager {
+            constructor(@InjectDrizzle() private readonly db: Database) {}
+          }
+        `,
+        errors: [{ messageId: 'useTypeName' }],
+      },
+      {
+        name: 'a constructor parameter without a modifier and with an alias',
+        filename: 'court.controller.ts',
+        code: `
+          @Controller('court')
+          class CourtController {
+            constructor(query: ListCourtsQuery) {}
+          }
+        `,
+        errors: [{ messageId: 'useTypeName' }],
+      },
+    ],
+  })
+})

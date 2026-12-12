@@ -10,13 +10,15 @@ const TOKEN_BYTES = 32
 /** Adapter that implements ReservationAccessTokenStore with Drizzle and PostgreSQL. */
 @Injectable()
 export class DrizzleReservationAccessTokenStore implements ReservationAccessTokenStore {
-  constructor(private readonly transactions: DrizzleTransactionManager) {}
+  constructor(
+    private readonly drizzleTransactionManager: DrizzleTransactionManager,
+  ) {}
 
   async issue(reservationUuid: ReservationUuid): Promise<string> {
     const token = randomBytes(TOKEN_BYTES).toString('base64url')
     const tokenHash = this.hashToken(token)
 
-    await this.transactions.executor
+    await this.drizzleTransactionManager.executor
       .insert(reservationAccessToken)
       .values({ reservationUuid, tokenHash })
       .onConflictDoUpdate({
@@ -32,9 +34,11 @@ export class DrizzleReservationAccessTokenStore implements ReservationAccessToke
     token: string,
   ): Promise<boolean> {
     const row =
-      await this.transactions.executor.query.reservationAccessToken.findFirst({
-        where: { reservationUuid },
-      })
+      await this.drizzleTransactionManager.executor.query.reservationAccessToken.findFirst(
+        {
+          where: { reservationUuid },
+        },
+      )
 
     if (!row) {
       return false

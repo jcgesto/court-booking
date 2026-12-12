@@ -23,7 +23,7 @@ export class HandlePaymentCompletedUseCase {
   constructor(
     private readonly courtRepository: CourtRepository,
     private readonly paymentRepository: PaymentRepository,
-    private readonly locks: LockManager,
+    private readonly lockManager: LockManager,
     private readonly reservationAccessTokenStore: ReservationAccessTokenStore,
     private readonly customerNotificationGateway: CustomerNotificationGateway,
   ) {}
@@ -41,7 +41,7 @@ export class HandlePaymentCompletedUseCase {
 
     const { uuid: courtUuid } = court
 
-    const confirmation = await this.locks.withLock(
+    const confirmation = await this.lockManager.withLock(
       courtLockKey(courtUuid),
       async (): Promise<ReservationConfirmedMessage | null> => {
         const court = await this.courtRepository.findByUuid(courtUuid)

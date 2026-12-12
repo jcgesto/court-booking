@@ -10,14 +10,16 @@ import { DrizzleTransactionManager } from './drizzle-transaction.manager.js'
  */
 @Injectable()
 export class PostgresLockManager extends LockManager {
-  constructor(private readonly transactions: DrizzleTransactionManager) {
+  constructor(
+    private readonly drizzleTransactionManager: DrizzleTransactionManager,
+  ) {
     super()
   }
 
   withLock<T>(key: string, work: () => Promise<T>): Promise<T> {
-    return this.transactions.run(async () => {
+    return this.drizzleTransactionManager.run(async () => {
       // Released on commit or rollback, never by hand.
-      await this.transactions.executor.execute(
+      await this.drizzleTransactionManager.executor.execute(
         sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}::text, 0))`,
       )
       return work()

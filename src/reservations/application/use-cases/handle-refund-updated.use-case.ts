@@ -16,7 +16,7 @@ export class HandleRefundUpdatedUseCase {
     private readonly paymentGateway: PaymentGateway,
     private readonly paymentRepository: PaymentRepository,
     private readonly courtRepository: CourtRepository,
-    private readonly locks: LockManager,
+    private readonly lockManager: LockManager,
   ) {}
 
   async execute(gatewayPaymentId: string, refundId: string): Promise<void> {
@@ -60,7 +60,7 @@ export class HandleRefundUpdatedUseCase {
     const { uuid: courtUuid } = court
     const { uuid: paymentUuid } = payment
 
-    await this.locks.withLock(courtLockKey(courtUuid), async () => {
+    await this.lockManager.withLock(courtLockKey(courtUuid), async () => {
       const payment = await this.paymentRepository.findByUuid(paymentUuid)
 
       if (!payment) {

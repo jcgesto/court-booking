@@ -9,24 +9,27 @@ import {
 /** Adapter that implements ExpiredReservationsQuery with Drizzle and PostgreSQL. */
 @Injectable()
 export class DrizzleExpiredReservationsQuery implements ExpiredReservationsQuery {
-  constructor(private readonly transactions: DrizzleTransactionManager) {}
+  constructor(
+    private readonly drizzleTransactionManager: DrizzleTransactionManager,
+  ) {}
 
   async execute(): Promise<ExpiredReservationsQueryResult[]> {
     const now = new Date()
 
-    const payments = await this.transactions.executor.query.payment.findMany({
-      with: {
-        reservation: true,
-      },
-      where: {
-        reservation: {
-          expiresAt: {
-            lte: now,
-          },
-          status: ReservationStatus.PENDING,
+    const payments =
+      await this.drizzleTransactionManager.executor.query.payment.findMany({
+        with: {
+          reservation: true,
         },
-      },
-    })
+        where: {
+          reservation: {
+            expiresAt: {
+              lte: now,
+            },
+            status: ReservationStatus.PENDING,
+          },
+        },
+      })
 
     return payments.map((p) => ({
       checkoutId: p.checkoutId,

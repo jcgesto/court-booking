@@ -20,7 +20,7 @@ export class CancelReservationUseCase {
   constructor(
     private readonly courtRepository: CourtRepository,
     private readonly paymentRepository: PaymentRepository,
-    private readonly locks: LockManager,
+    private readonly lockManager: LockManager,
     private readonly paymentGateway: PaymentGateway,
     private readonly getClubSettingsQuery: GetClubSettingsQuery,
   ) {}
@@ -63,7 +63,7 @@ export class CancelReservationUseCase {
       gatewayPaymentId,
     })
 
-    await this.locks.withLock(courtLockKey(courtUuid), async () => {
+    await this.lockManager.withLock(courtLockKey(courtUuid), async () => {
       const court = await this.courtRepository.findByUuid(courtUuid)
 
       if (!court) {
