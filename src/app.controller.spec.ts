@@ -2,7 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing'
 import { AppController } from './app.controller.js'
 
 describe('AppController', () => {
-  let appController: AppController
+  let sut: AppController
 
   beforeEach(async () => {
     const app: TestingModule = await Test.createTestingModule({
@@ -10,12 +10,12 @@ describe('AppController', () => {
       providers: [],
     }).compile()
 
-    appController = app.get<AppController>(AppController)
+    sut = app.get<AppController>(AppController)
   })
 
   describe('root', () => {
     it('should return "Hello world"', () => {
-      expect(appController.getHello()).toBe('Hello world')
+      expect(sut.getHello()).toBe('Hello world')
     })
   })
 })

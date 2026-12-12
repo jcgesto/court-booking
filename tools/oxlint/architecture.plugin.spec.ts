@@ -49,3 +49,276 @@ describe('http-status-by-name', () => {
     ],
   })
 })
+
+describe('unit-test-through-nest', () => {
+  ruleTester.run(
+    'unit-test-through-nest',
+    plugin.rules['unit-test-through-nest'],
+    {
+      valid: [
+        {
+          name: 'an injectable taken from the testing module',
+          filename: 'stripe-payment.gateway.spec.ts',
+          code: `
+            import { StripePaymentGateway } from './stripe-payment.gateway.js'
+            const testingModule = await Test.createTestingModule({ providers: [StripePaymentGateway] }).compile()
+            const sut = testingModule.get(StripePaymentGateway)
+          `,
+        },
+        {
+          name: 'a class that is not an injectable',
+          filename: 'reservation-confirmed.mail.spec.ts',
+          code: `
+            import { ReservationConfirmedMail } from './reservation-confirmed.mail.js'
+            const sut = new ReservationConfirmedMail()
+          `,
+        },
+        {
+          name: 'an injectable built by hand outside a unit test',
+          filename: 'drizzle-court.repository.int-spec.ts',
+          code: `
+            import { DrizzleCourtRepository } from './drizzle-court.repository.js'
+            const repository = new DrizzleCourtRepository(transactionManager)
+          `,
+        },
+      ],
+      invalid: [
+        {
+          name: 'an injectable built with new',
+          filename: 'stripe-payment.gateway.spec.ts',
+          code: `
+            import { StripePaymentGateway } from './stripe-payment.gateway.js'
+            const sut = new StripePaymentGateway(configService)
+          `,
+          errors: [{ messageId: 'buildThroughNest' }],
+        },
+        {
+          name: 'an injectable imported under another name and built with new',
+          filename: 'reservation-access-token.guard.spec.ts',
+          code: `
+            import { ReservationAccessTokenGuard as Guard } from './reservation-access-token.guard.js'
+            const sut = new Guard(store)
+          `,
+          errors: [{ messageId: 'buildThroughNest' }],
+        },
+        {
+          name: 'ConfigService built with new',
+          filename: 'stripe-payment.gateway.spec.ts',
+          code: `
+            import { ConfigService } from '@nestjs/config'
+            const configService = new ConfigService()
+          `,
+          errors: [{ messageId: 'buildThroughNest' }],
+        },
+      ],
+    },
+  )
+})
+
+describe('sut-name', () => {
+  ruleTester.run('sut-name', plugin.rules['sut-name'], {
+    valid: [
+      {
+        name: 'the tested class assigned to sut',
+        filename: 'stripe-payment.gateway.spec.ts',
+        code: `
+          import { StripePaymentGateway } from './stripe-payment.gateway.js'
+          let sut
+          sut = testingModule.get(StripePaymentGateway)
+        `,
+      },
+      {
+        name: 'the tested class declared as sut',
+        filename: 'stripe-payment.gateway.spec.ts',
+        code: `
+          import { StripePaymentGateway } from './stripe-payment.gateway.js'
+          const sut = testingModule.get(StripePaymentGateway)
+        `,
+      },
+      {
+        name: 'another class taken from the module under its own name',
+        filename: 'court.controller.spec.ts',
+        code: `
+          import { CourtController } from './court.controller.js'
+          import { ReserveCourtUseCase } from '../../application/use-cases/reserve-court.use-case.js'
+          const reserveCourtUseCase = moduleRef.get(ReserveCourtUseCase)
+        `,
+      },
+    ],
+    invalid: [
+      {
+        name: 'the tested class assigned to another name',
+        filename: 'stripe-payment.gateway.spec.ts',
+        code: `
+          import { StripePaymentGateway } from './stripe-payment.gateway.js'
+          let adapter
+          adapter = testingModule.get(StripePaymentGateway)
+        `,
+        errors: [{ messageId: 'useSut' }],
+      },
+      {
+        name: 'the tested class declared with another name',
+        filename: 'environment-get-club-settings.query.spec.ts',
+        code: `
+          import { EnvironmentGetClubSettingsQuery } from './environment-get-club-settings.query.js'
+          const query = testingModule.get(EnvironmentGetClubSettingsQuery)
+        `,
+        errors: [{ messageId: 'useSut' }],
+      },
+    ],
+  })
+})
+
+describe('no-module-close-in-unit-test', () => {
+  ruleTester.run(
+    'no-module-close-in-unit-test',
+    plugin.rules['no-module-close-in-unit-test'],
+    {
+      valid: [
+        {
+          name: 'an application closed in a unit test',
+          filename: 'domain-error.filter.spec.ts',
+          code: `
+            const moduleRef = await Test.createTestingModule({}).compile()
+            const app = moduleRef.createNestApplication()
+            afterAll(async () => { await app.close() })
+          `,
+        },
+        {
+          name: 'a testing module closed outside a unit test',
+          filename: 'reserve-court.use-case.int-spec.ts',
+          code: `
+            const moduleRef = await Test.createTestingModule({}).compile()
+            afterAll(async () => { await moduleRef.close() })
+          `,
+        },
+      ],
+      invalid: [
+        {
+          name: 'a testing module closed in a unit test',
+          filename: 'mail-customer-notification.gateway.spec.ts',
+          code: `
+            let moduleRef
+            beforeAll(async () => { moduleRef = await Test.createTestingModule({}).compile() })
+            afterAll(async () => { await moduleRef.close() })
+          `,
+          errors: [{ messageId: 'noModuleClose' }],
+        },
+        {
+          name: 'a testing module with overrides closed in a unit test',
+          filename: 'mail-customer-notification.gateway.spec.ts',
+          code: `
+            const testingModule = await Test.createTestingModule({}).overrideProvider(A).useValue(b).compile()
+            await testingModule.close()
+          `,
+          errors: [{ messageId: 'noModuleClose' }],
+        },
+      ],
+    },
+  )
+})
+
+describe('file-suffix', () => {
+  ruleTester.run('file-suffix', plugin.rules['file-suffix'], {
+    valid: [
+      {
+        name: 'a file with an injectable suffix',
+        filename: 'src/reservations/infrastructure/stripe-payment.gateway.ts',
+        code: `export {}`,
+      },
+      {
+        name: 'a file with another suffix',
+        filename: 'src/reservations/infrastructure/persistence/court.mapper.ts',
+        code: `export {}`,
+      },
+      {
+        name: 'a file with a suffix of several words',
+        filename:
+          'src/reservations/application/reservations.cancellation-deadline.ts',
+        code: `export {}`,
+      },
+      {
+        name: 'an integration test',
+        filename:
+          'src/reservations/infrastructure/persistence/drizzle-court.repository.int-spec.ts',
+        code: `export {}`,
+      },
+      {
+        name: 'an e2e test',
+        filename:
+          'src/reservations/presentation/http/court.controller.e2e-spec.ts',
+        code: `export {}`,
+      },
+      {
+        name: 'a file allowed by name without a suffix',
+        filename: 'src/main.ts',
+        code: `export {}`,
+      },
+    ],
+    invalid: [
+      {
+        name: 'a file with a suffix that is not on the list',
+        filename: 'src/reservations/application/reservation.helper.ts',
+        code: `export {}`,
+        errors: [{ messageId: 'unknownSuffix' }],
+      },
+      {
+        name: 'a test of a file with a suffix that is not on the list',
+        filename: 'src/reservations/application/reservation.helper.spec.ts',
+        code: `export {}`,
+        errors: [{ messageId: 'unknownSuffix' }],
+      },
+      {
+        name: 'a file without a suffix that is not allowed by name',
+        filename: 'src/reservations/application/helpers.ts',
+        code: `export {}`,
+        errors: [{ messageId: 'unknownSuffix' }],
+      },
+    ],
+  })
+})
+
+describe('injectable-file-suffix', () => {
+  ruleTester.run(
+    'injectable-file-suffix',
+    plugin.rules['injectable-file-suffix'],
+    {
+      valid: [
+        {
+          name: 'an injectable in a file with an injectable suffix',
+          filename: 'stripe-payment.gateway.ts',
+          code: `@Injectable() export class StripePaymentGateway {}`,
+        },
+        {
+          name: 'a controller in a file with an injectable suffix',
+          filename: 'court.controller.ts',
+          code: `@Controller('courts') export class CourtController {}`,
+        },
+        {
+          name: 'an exception filter, built with new',
+          filename: 'domain-error.filter.ts',
+          code: `@Catch(DomainError) export class DomainErrorFilter {}`,
+        },
+        {
+          name: 'a controller declared inside a test',
+          filename: 'domain-error.filter.spec.ts',
+          code: `@Controller() class ThrowingController {}`,
+        },
+      ],
+      invalid: [
+        {
+          name: 'an injectable in a file with another suffix',
+          filename: 'court.mapper.ts',
+          code: `@Injectable() export class CourtMapper {}`,
+          errors: [{ messageId: 'useInjectableSuffix' }],
+        },
+        {
+          name: 'a controller in a file without a suffix',
+          filename: 'courts.ts',
+          code: `@Controller('courts') export class CourtController {}`,
+          errors: [{ messageId: 'useInjectableSuffix' }],
+        },
+      ],
+    },
+  )
+})

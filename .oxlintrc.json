@@ -5,6 +5,10 @@
   "rules": {
     "architecture/value-object-extends-base": "error",
     "architecture/http-status-by-name": "error",
+    "architecture/unit-test-through-nest": "error",
+    "architecture/sut-name": "error",
+    "architecture/no-module-close-in-unit-test": "error",
+    "architecture/injectable-file-suffix": "error",
     "typescript/no-explicit-any": "off",
     "typescript/no-floating-promises": "error",
     "no-unused-vars": "error",
@@ -14,6 +18,12 @@
     "node": true
   },
   "overrides": [
+    {
+      "files": ["src/**"],
+      "rules": {
+        "architecture/file-suffix": "error"
+      }
+    },
     {
       "files": ["src/*/domain/**", "src/shared/domain/**"],
       "rules": {

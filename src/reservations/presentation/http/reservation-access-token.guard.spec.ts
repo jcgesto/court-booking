@@ -1,5 +1,6 @@
-import { createMock, type DeepMocked } from '@golevelup/ts-vitest'
+import { createMock } from '@golevelup/ts-vitest'
 import type { ExecutionContext } from '@nestjs/common'
+import { Test } from '@nestjs/testing'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { ReservationAccessTokenStore } from '../../application/ports/reservation-access-token.store.js'
 import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
@@ -10,13 +11,25 @@ import {
 } from './reservation-access-token.guard.js'
 
 describe('ReservationAccessTokenGuard', () => {
-  let reservationAccessTokenStore: DeepMocked<ReservationAccessTokenStore>
-  let guard: ReservationAccessTokenGuard
+  const reservationAccessTokenStore = createMock<ReservationAccessTokenStore>()
+  let sut: ReservationAccessTokenGuard
+
+  beforeAll(async () => {
+    const testingModule = await Test.createTestingModule({
+      providers: [
+        ReservationAccessTokenGuard,
+        {
+          provide: ReservationAccessTokenStore,
+          useValue: reservationAccessTokenStore,
+        },
+      ],
+    }).compile()
+
+    sut = testingModule.get(ReservationAccessTokenGuard)
+  })
 
   beforeEach(() => {
-    reservationAccessTokenStore = createMock<ReservationAccessTokenStore>()
     reservationAccessTokenStore.verify.mockResolvedValue(true)
-    guard = new ReservationAccessTokenGuard(reservationAccessTokenStore)
   })
 
   const buildContext = ({
@@ -42,7 +55,7 @@ describe('ReservationAccessTokenGuard', () => {
     const reservationUuid = newUuid<ReservationUuid>()
 
     await expect(
-      guard.canActivate(
+      sut.canActivate(
         buildContext({ reservationUuid, token: 'made-up-token' }),
       ),
     ).resolves.toBe(true)
@@ -57,7 +70,7 @@ describe('ReservationAccessTokenGuard', () => {
     reservationAccessTokenStore.verify.mockResolvedValue(false)
 
     await expect(
-      guard.canActivate(
+      sut.canActivate(
         buildContext({
           reservationUuid: newUuid<ReservationUuid>(),
           token: 'made-up-token',
@@ -68,7 +81,7 @@ describe('ReservationAccessTokenGuard', () => {
 
   it('should throw ReservationNotFoundError without checking anything for a request without a token', async () => {
     await expect(
-      guard.canActivate(
+      sut.canActivate(
         buildContext({ reservationUuid: newUuid<ReservationUuid>() }),
       ),
     ).rejects.toThrow(new ReservationNotFoundError())
@@ -78,7 +91,7 @@ describe('ReservationAccessTokenGuard', () => {
 
   it('should throw ReservationNotFoundError without checking the token when the reservation in the route is not a uuid', async () => {
     await expect(
-      guard.canActivate(
+      sut.canActivate(
         buildContext({ reservationUuid: 'not-a-uuid', token: 'made-up-token' }),
       ),
     ).rejects.toThrow(new ReservationNotFoundError())

@@ -277,19 +277,24 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 | `.table.ts` | Tabla de Drizzle |
 | `.db-schema.ts` | Esquema de PostgreSQL del contexto (`pgSchema`) |
 | `.relation.ts` | Relaciones de Drizzle del contexto (`defineRelationsPart`) |
+| `.mapper.ts` | Traducción entre las filas de una tabla y su entidad, en `infrastructure/persistence/` (ver "Mappers") |
 | `.module.ts`, `.controller.ts`, `.service.ts` | Piezas de Nest |
 | `.config.ts` | Lectura y validación de configuración |
+| `.logger.ts` | Un logger de Nest, como `SafeConsoleLogger` en `shared/infrastructure/logging/` |
 | `.error.ts` | Un error esperado, que extiende `DomainError` (ver "Errores") |
 | `.filter.ts` | Filtro de excepciones de Nest |
 | `.http-status.ts` | El contrato HTTP de un contexto: el status de cada uno de sus errores (ver "Errores") |
+| `.schema.ts` | El esquema de validación de la entrada de un endpoint (Zod), en `presentation/http/` |
 | `.repository.ts` | Persistencia de un agregado: el puerto en `domain/<agregado>/`, el adaptador en `infrastructure/persistence/` |
 | `.gateway.ts` | Acceso a un servicio externo: el puerto en `application/ports/`, el adaptador en `infrastructure/` |
 | `.guard.ts` | Una guarda de Nest que decide si una petición llega a su endpoint, en `presentation/http/` |
+| `.job.ts` | Una tarea programada (`@Cron` de `@nestjs/schedule`) que llama a un caso de uso, en `presentation/schedule/` |
 | `.query.ts` | Una consulta de lectura que no carga ningún agregado: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.mail.ts` | Un email: una clase `Mailable` de `@nestjs/mail` que compone su asunto y su cuerpo, junto al adaptador que lo manda en `infrastructure/` |
 | `.store.ts` | Guarda y comprueba valores que no son un agregado, como los tokens de acceso a las reservas: el puerto en `application/ports/`, el adaptador en `infrastructure/persistence/` |
 | `.manager.ts` | Transacciones y bloqueos: los puertos en `shared/application`, los adaptadores en `src/shared/infrastructure/database/` (ver "Concurrencia") |
 | `.lock-key.ts` | Las claves de bloqueo de un contexto, en `application/` (ver "Concurrencia") |
+| `.cancellation-deadline.ts` | El plazo de cancelación de un contexto para cada solicitante, en `application/` |
 | `.setup.ts` | Configuración que se aplica a la aplicación Nest al arrancar (`app.setup.ts`, con `configureApp`), compartida por `main.ts` y los tests que arrancan la aplicación |
 | `.spec.ts` | Test que no necesita nada externo (dominio, controllers con los casos de uso como mocks), junto al fichero que prueba. `pnpm test` |
 | `.int-spec.ts` | Test de integración contra la base de datos de test, junto al fichero que prueba (ver `docs/database.es.md`). `pnpm test:int` |
@@ -299,9 +304,17 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
 
 - **El sufijo dice qué necesita un test para ejecutarse, no qué capa prueba**, y todo test vive junto al fichero que prueba. Los tests no se replican en un árbol aparte: una segunda estructura hay que mantenerla al paso de `src/`, y un test que se queda atrás tras mover algo pasa desapercibido. La carpeta `test/` de la raíz solo contiene infraestructura compartida de tests, como `test/integration/` (base de datos de test) y `test/e2e/` (arranque de la aplicación).
 
-- **`.schema.ts` queda reservado** para los esquemas de validación de la entrada en `presentation`, si se adopta una librería de Standard Schema como Zod. Por eso el esquema de base de datos usa `.db-schema.ts`.
+- **`.schema.ts` es para los esquemas de validación de la entrada** en `presentation`. Por eso el esquema de base de datos usa `.db-schema.ts`.
 - **Un puerto y su adaptador comparten sufijo**, que dice qué tipo de pieza son, nunca si es puerto o adaptador: eso lo dice la carpeta (`domain/` o `application/` para el puerto, `infrastructure/` para el adaptador), y el nombre del adaptador empieza por su tecnología (`court.repository.ts` y `drizzle-court.repository.ts`, `CourtRepository` y `DrizzleCourtRepository`). Los nombres de las clases tampoco llevan `Port` ni `Adapter`; su JSDoc lo dice en lenguaje natural: "Port that defines…" o "Adapter that implements <puerto> with…".
-- Un tipo de pieza nuevo se añade a esta tabla al aparecer.
+- Un tipo de pieza nuevo se añade a esta tabla, y a las listas de sufijos de `tools/oxlint/architecture.plugin.js`, al aparecer.
+
+### Comprobación automática (oxlint)
+
+Dos reglas propias del plugin JS de oxlint comprueban los nombres, con las listas de sufijos guardadas en `tools/oxlint/architecture.plugin.js`.
+
+- **`architecture/file-suffix`**, solo en `src/`: todo fichero lleva un sufijo conocido. Unos pocos ficheros se permiten por nombre sin él (`main.ts` y las raíces de la base de datos). La carpeta `test/` de la raíz sigue sus propios nombres y no se comprueba.
+- **`architecture/injectable-file-suffix`**: un inyectable vive en un fichero con sufijo de inyectable. Las reglas sobre tests unitarios (ver "Estrategia de testing") reconocen un inyectable por el sufijo del fichero del que se importa, así que dependen de esta. `@Catch()` queda fuera: `DomainErrorFilter` se construye con `new`, no se inyecta.
+- Sin comprobar: un inyectable registrado con `useFactory`, sin decorador.
 
 ## Estrategia de testing
 
@@ -324,6 +337,11 @@ Por qué:
 - **La traducción de errores a HTTP se prueba una sola vez, en el test propio del filtro** (`domain-error.filter.spec.ts`), con errores y una tabla de prueba: un error mapeado responde su status con su `errorCode`, y uno sin mapear responde 500. Ni los tests de controller ni las tablas de los contextos (`*.http-status.ts`) la prueban error a error: solo repetirían la tabla, que se revisa leyéndola. Sin cubrir: que el filtro esté registrado en `configureApp`. Si esa línea desapareciera, los errores de dominio responderían 500 y ningún test lo detectaría.
 - **Sin tests propios para mappers ni esquemas de entrada.** Los mappers quedan cubiertos por las idas y vueltas del repositorio; una función de conversión con lógica delicada propia puede tener un test unitario. Los esquemas se prueban a través del endpoint (ver "Entidades y objetos valor").
 - **Un error esperado se comprueba por su clase, no por su mensaje**: `toThrow(ReservationOverlapError)`. La clase identifica la regla, y cambiar la redacción de un mensaje no rompe el test. Si el error lleva valores, el error esperado se construye con ellos: `toThrow(new InvalidStatusForExpirationError(status))`. Vitest compara entonces el error entero, mensaje incluido, así que el test también comprueba que el código pasó los valores correctos; el mensaje esperado sale de la misma clase, así que cambiar su redacción sigue sin romper el test. La excepción es una clase con varios mensajes (una por objeto valor o entidad, ver "Errores"): ahí la clase no dice qué regla ha fallado, así que el test comprueba el mensaje.
+- **Los tests unitarios de inyectables de Nest obtienen la clase de Nest**, nunca con `new`: `Test.createTestingModule({ providers: [LaClase, { provide: Dependencia, useValue: createMock<Dependencia>() }] }).compile()` y luego `testingModule.get(LaClase)`, en un solo `beforeAll`. Una clase que lee configuración importa `ConfigModule.forRoot({ isGlobal: true })` en vez de construir `ConfigService`. Así el test unitario de cualquier inyectable tiene la misma forma, y Nest construye la clase como lo hace la aplicación, resolviendo sus dependencias por sus tokens. Las clases de dominio, y las que Nest no inyecta (una clase de email, un logger, un filtro de excepciones), se construyen con `new`.
+  - **La instancia que se prueba se guarda en `sut`** (*system under test*), para que entre los mocks se vea de un vistazo de qué objeto trata el test.
+  - **El testing module no se cierra.** Compilar providers no abre ninguna conexión, servidor ni temporizador, así que `close()` no tiene nada que liberar. Solo cierra lo que arranca algo: la aplicación de un test de controller (`useTestController()`), el test propio del filtro y los tests de integración.
+  - **Los mocks de las dependencias se crean una vez**, junto a `sut`, y sus valores de retorno por defecto se fijan en un `beforeEach`. Vitest olvida sus llamadas antes de cada test (`clearMocks`), pero no los valores que un test les hizo devolver.
+  - oxlint comprueba los tres primeros (`architecture/unit-test-through-nest`, `architecture/sut-name`, `architecture/no-module-close-in-unit-test`), solo en `*.spec.ts`: los tests de integración construyen algunos adaptadores a mano (ver `docs/database.es.md`). Reconocen un inyectable por el sufijo de su fichero, que `architecture/injectable-file-suffix` garantiza (ver "Nombres de ficheros").
 - **Mocks solo en las fronteras que el proyecto no controla**: Stripe, el email y el reloj. El reloj se controla con `vi.useFakeTimers`, que solo mueve `Date`; `Temporal.Now`, que no lo mueve, con `vi.spyOn` sobre la función que llama el código (por ejemplo `vi.spyOn(Temporal.Now, 'plainDateTimeISO')`). Los servicios externos, con adaptadores falsos detrás de sus puertos.
 - **Las variables de entorno salen de un solo sitio.** Las tres configs de Vitest pasan `testEnvironmentVariables` (`test/test-environment.ts`) con `env`, así que todos los workers las tienen y ningún test las asigna a mano; ganan a `.env`. Sus valores son inventados, nunca claves reales: ningún test llama a Stripe, pero su adaptador las lee al construirse. Una variable nueva que lea la aplicación se añade ahí.
 - La forma resultante es una pirámide: una base ancha de tests de dominio, una franja media de integración y pocos e2e. Es consecuencia de tener casi toda la lógica en el dominio.

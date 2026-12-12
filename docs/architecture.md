@@ -277,19 +277,24 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 | `.table.ts` | Drizzle table |
 | `.db-schema.ts` | The context's PostgreSQL schema (`pgSchema`) |
 | `.relation.ts` | The context's Drizzle relations (`defineRelationsPart`) |
+| `.mapper.ts` | Translation between a table's rows and its entity, in `infrastructure/persistence/` (see "Mappers") |
 | `.module.ts`, `.controller.ts`, `.service.ts` | Nest pieces |
 | `.config.ts` | Reading and validating configuration |
+| `.logger.ts` | A Nest logger, such as `SafeConsoleLogger` in `shared/infrastructure/logging/` |
 | `.error.ts` | An expected error, extending `DomainError` (see "Errors") |
 | `.filter.ts` | Nest exception filter |
 | `.http-status.ts` | A context's HTTP contract: the status for each of its errors (see "Errors") |
+| `.schema.ts` | An endpoint's input validation schema (Zod), in `presentation/http/` |
 | `.repository.ts` | Persistence of an aggregate: the port in `domain/<aggregate>/`, the adapter in `infrastructure/persistence/` |
 | `.gateway.ts` | Access to an external service: the port in `application/ports/`, the adapter in `infrastructure/` |
 | `.guard.ts` | A Nest guard that decides whether a request reaches its endpoint, in `presentation/http/` |
+| `.job.ts` | A scheduled job (`@Cron` of `@nestjs/schedule`) that calls a use case, in `presentation/schedule/` |
 | `.query.ts` | A read query that loads no aggregate: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
 | `.mail.ts` | An email: a `Mailable` class of `@nestjs/mail` that builds its subject and body, next to the adapter that sends it in `infrastructure/` |
 | `.store.ts` | Stores and checks values that are not an aggregate, such as the reservation access tokens: the port in `application/ports/`, the adapter in `infrastructure/persistence/` |
 | `.manager.ts` | Transactions and locks: the ports in `shared/application`, the adapters in `src/shared/infrastructure/database/` (see "Concurrency") |
 | `.lock-key.ts` | A context's lock keys, in `application/` (see "Concurrency") |
+| `.cancellation-deadline.ts` | A context's cancellation deadline for each requester, in `application/` |
 | `.setup.ts` | Configuration applied to the Nest application at startup (`app.setup.ts`, with `configureApp`), shared by `main.ts` and the tests that start the application |
 | `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
 | `.int-spec.ts` | Integration test against the test database, next to the file it tests (see `docs/database.md`). `pnpm test:int` |
@@ -299,9 +304,17 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
 
 - **The suffix says what a test needs to run, not which layer it tests**, and every test lives next to the file it tests. Tests are not mirrored in a separate tree: a second structure has to be kept in step with `src/`, and a test left behind after a move goes unnoticed. The root `test/` folder only holds shared test infrastructure, such as `test/integration/` (test database) and `test/e2e/` (starting the application).
 
-- **`.schema.ts` is reserved** for input validation schemas in `presentation`, if a Standard Schema library such as Zod is adopted. That is why the database schema uses `.db-schema.ts`.
+- **`.schema.ts` is for input validation schemas** in `presentation`. That is why the database schema uses `.db-schema.ts`.
 - **A port and its adapter share the suffix**, which says what kind of piece they are, never whether it is a port or an adapter: the folder says that (`domain/` or `application/` for the port, `infrastructure/` for the adapter), and the adapter's name starts with its technology (`court.repository.ts` and `drizzle-court.repository.ts`, `CourtRepository` and `DrizzleCourtRepository`). The class names carry no `Port` or `Adapter` either; their JSDoc says it in natural language: "Port that defines…" or "Adapter that implements <port> with…".
-- A new kind of piece is added to this table when it appears.
+- A new kind of piece is added to this table, and to the suffix lists in `tools/oxlint/architecture.plugin.js`, when it appears.
+
+### Automatic check (oxlint)
+
+Two custom rules of the oxlint JS plugin check the names, with the suffix lists kept in `tools/oxlint/architecture.plugin.js`.
+
+- **`architecture/file-suffix`**, only in `src/`: every file carries a known suffix. A few files are allowed by name without one (`main.ts` and the database roots). The root `test/` folder follows its own names and is not checked.
+- **`architecture/injectable-file-suffix`**: an injectable lives in a file with an injectable suffix. The rules on unit tests (see "Testing strategy") recognise an injectable by the suffix of the file it is imported from, so they depend on this one. `@Catch()` is left out: `DomainErrorFilter` is built with `new`, not injected.
+- Not checked: an injectable registered with `useFactory`, without a decorator.
 
 ## Testing strategy
 
@@ -324,6 +337,11 @@ Why:
 - **The translation of errors to HTTP is tested once, in the filter's own test** (`domain-error.filter.spec.ts`), with test errors and a test table: a mapped error answers its status with its `errorCode`, and an unmapped one answers 500. Neither the controller tests nor the contexts' tables (`*.http-status.ts`) test it error by error: that would only restate the table, which is reviewed by reading it. Not covered: that the filter is registered in `configureApp`. If that line went missing, domain errors would answer 500 and no test would notice.
 - **No dedicated tests for mappers or input schemas.** Mappers are covered by the repository round trips; a mapping function with delicate logic of its own may get a unit test. Schemas are tested through the endpoint (see "Entities and value objects").
 - **An expected error is checked by its class, not its message**: `toThrow(ReservationOverlapError)`. The class identifies the rule, and rewording a message does not break the test. If the error takes values, the expected error is built with them: `toThrow(new InvalidStatusForExpirationError(status))`. Vitest then compares the whole error, message included, so the test also checks that the code passed the right values; the expected message comes from the same class, so rewording it still does not break the test. The exception is a class with several messages (one per value object or entity, see "Errors"): there the class does not say which rule failed, so the test checks the message.
+- **Unit tests of Nest injectables get the class from Nest**, never with `new`: `Test.createTestingModule({ providers: [TheClass, { provide: Dependency, useValue: createMock<Dependency>() }] }).compile()`, then `testingModule.get(TheClass)`, in a single `beforeAll`. A class that reads configuration imports `ConfigModule.forRoot({ isGlobal: true })` instead of building `ConfigService`. Every injectable's unit test then has the same shape, and Nest builds the class as the application does, resolving its dependencies by their tokens. Domain classes, and classes Nest does not inject (a mail class, a logger, an exception filter), are built with `new`.
+  - **The instance under test is stored in `sut`** (system under test), so that among the mocks it is obvious which object the test is about.
+  - **The testing module is not closed.** Compiling providers opens no connection, server or timer, so `close()` has nothing to release. Only what starts something closes it: the application of a controller test (`useTestController()`), the filter's own test and the integration tests.
+  - **The mocks of the dependencies are created once**, next to `sut`, and their default return values are set in a `beforeEach`. Vitest forgets their calls before each test (`clearMocks`), but not the values a test made them return.
+  - oxlint checks the first three (`architecture/unit-test-through-nest`, `architecture/sut-name`, `architecture/no-module-close-in-unit-test`), only in `*.spec.ts`: integration tests build some adapters by hand (see `docs/database.md`). They recognise an injectable by its file's suffix, which `architecture/injectable-file-suffix` guarantees (see "File names").
 - **Mocks only at the boundaries the project does not control**: Stripe, email and the clock. The clock is controlled with `vi.useFakeTimers`, which only moves `Date`; `Temporal.Now`, which it does not move, with `vi.spyOn` on the function the code calls (for example `vi.spyOn(Temporal.Now, 'plainDateTimeISO')`). External services, with fake adapters behind their ports.
 - **Environment variables come from one place.** `testEnvironmentVariables` (`test/test-environment.ts`) is passed with `env` by the three Vitest configs, so every worker has them and no test sets them by hand; they win over `.env`. Its values are made up, never real keys: no test calls Stripe, but its adapter reads them when it is built. A new variable that the application reads is added there.
 - The resulting shape is a pyramid: a wide base of domain tests, a middle band of integration tests and few e2e tests. It follows from keeping almost all the logic in the domain.

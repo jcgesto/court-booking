@@ -1,6 +1,6 @@
 import { ConfigModule } from '@nestjs/config'
 import { InMemoryMailTransport, MailTransport } from '@nestjs/mail'
-import { Test, type TestingModule } from '@nestjs/testing'
+import { Test } from '@nestjs/testing'
 import { EmailModule } from '../../../shared/infrastructure/email/email.module.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
@@ -12,26 +12,22 @@ import { ReservationConfirmedMail } from './reservation-confirmed.mail.js'
 
 describe('MailCustomerNotificationGateway', () => {
   const transport = new InMemoryMailTransport()
-  let moduleRef: TestingModule
-  let gateway: MailCustomerNotificationGateway
+  let sut: MailCustomerNotificationGateway
 
   beforeAll(async () => {
-    moduleRef = await Test.createTestingModule({
+    const testingModule = await Test.createTestingModule({
       imports: [ConfigModule.forRoot({ isGlobal: true }), EmailModule],
       providers: [MailCustomerNotificationGateway],
     })
       .overrideProvider(MailTransport)
       .useValue(transport)
       .compile()
-    gateway = moduleRef.get(MailCustomerNotificationGateway)
+
+    sut = testingModule.get(MailCustomerNotificationGateway)
   })
 
   beforeEach(() => {
     transport.clear()
-  })
-
-  afterAll(async () => {
-    await moduleRef.close()
   })
 
   const buildMessage = (): ReservationConfirmedMessage => ({
@@ -51,7 +47,7 @@ describe('MailCustomerNotificationGateway', () => {
     it('should send the confirmation email to the customer', async () => {
       const message = buildMessage()
 
-      await gateway.sendReservationConfirmed(message)
+      await sut.sendReservationConfirmed(message)
 
       const sent = transport.assertSent({
         to: message.customerEmail,
@@ -65,7 +61,7 @@ describe('MailCustomerNotificationGateway', () => {
     it('should link to the reservation in the frontend with the access token in the fragment', async () => {
       const message = buildMessage()
 
-      await gateway.sendReservationConfirmed(message)
+      await sut.sendReservationConfirmed(message)
 
       expect(transport.assertSent().links).toEqual([
         `${testEnvironmentVariables.FRONTEND_BASE_URL}/court/${message.courtUuid}/reservation/${message.reservationUuid}#token=${message.accessToken}`,

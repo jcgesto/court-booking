@@ -1,5 +1,6 @@
 import { faker } from '@faker-js/faker'
-import { ConfigService } from '@nestjs/config'
+import { ConfigModule } from '@nestjs/config'
+import { Test } from '@nestjs/testing'
 import Stripe from 'stripe'
 import { StripePaymentGateway } from './stripe-payment.gateway.js'
 import { InvalidWebhookSignatureError } from '../application/errors/invalid-webhook-signature.error.js'
@@ -15,13 +16,18 @@ import { GatewayRefundStatus } from '../application/ports/gateway-refund-status.
 
 // Signing and verifying a webhook is a local HMAC: these tests need no network.
 describe('StripePaymentGateway', () => {
-  // The adapter reads the variables the Vitest config sets for every test.
+  // The gateway reads the variables the Vitest config sets for every test.
   const webhookSecret = testEnvironmentVariables.STRIPE_WEBHOOK_SECRET
   const stripe = new Stripe(testEnvironmentVariables.STRIPE_SECRET_KEY)
-  let adapter: StripePaymentGateway
+  let sut: StripePaymentGateway
 
-  beforeAll(() => {
-    adapter = new StripePaymentGateway(new ConfigService())
+  beforeAll(async () => {
+    const testingModule = await Test.createTestingModule({
+      imports: [ConfigModule.forRoot({ isGlobal: true })],
+      providers: [StripePaymentGateway],
+    }).compile()
+
+    sut = testingModule.get(StripePaymentGateway)
   })
 
   const buildEventPayload = ({
@@ -65,7 +71,7 @@ describe('StripePaymentGateway', () => {
         paymentIntent: gatewayPaymentId,
       })
 
-      const event = adapter.parseIncomingWebhookEvent(
+      const event = sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -84,7 +90,7 @@ describe('StripePaymentGateway', () => {
         paymentIntent: null,
       })
 
-      const event = adapter.parseIncomingWebhookEvent(
+      const event = sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -99,7 +105,7 @@ describe('StripePaymentGateway', () => {
     it('should ignore a completed checkout session that is not paid', () => {
       const payload = buildEventPayload({ paymentStatus: 'unpaid' })
 
-      const event = adapter.parseIncomingWebhookEvent(
+      const event = sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -110,7 +116,7 @@ describe('StripePaymentGateway', () => {
     it('should ignore an event type other than checkout.session.completed', () => {
       const payload = buildEventPayload({ type: 'payment_intent.succeeded' })
 
-      const event = adapter.parseIncomingWebhookEvent(
+      const event = sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -121,7 +127,7 @@ describe('StripePaymentGateway', () => {
     it('should ignore a paid checkout session without bookingId in its metadata', () => {
       const payload = buildEventPayload({ metadata: {} })
 
-      const event = adapter.parseIncomingWebhookEvent(
+      const event = sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -134,7 +140,7 @@ describe('StripePaymentGateway', () => {
         metadata: { bookingId: 'not-a-uuid' },
       })
 
-      const event = adapter.parseIncomingWebhookEvent(
+      const event = sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -147,7 +153,7 @@ describe('StripePaymentGateway', () => {
       const signature = sign(payload, `whsec_${faker.string.alphanumeric(32)}`)
 
       expect(() =>
-        adapter.parseIncomingWebhookEvent(Buffer.from(payload), signature),
+        sut.parseIncomingWebhookEvent(Buffer.from(payload), signature),
       ).toThrow(InvalidWebhookSignatureError)
     })
 
@@ -156,7 +162,7 @@ describe('StripePaymentGateway', () => {
       const changedPayload = buildEventPayload()
 
       expect(() =>
-        adapter.parseIncomingWebhookEvent(
+        sut.parseIncomingWebhookEvent(
           Buffer.from(changedPayload),
           sign(signedPayload),
         ),
@@ -168,7 +174,7 @@ describe('StripePaymentGateway', () => {
       const sixMinutesAgo = Math.floor(Date.now() / 1000) - 6 * 60
 
       expect(() =>
-        adapter.parseIncomingWebhookEvent(
+        sut.parseIncomingWebhookEvent(
           Buffer.from(payload),
           sign(payload, webhookSecret, sixMinutesAgo),
         ),
@@ -211,7 +217,7 @@ describe('StripePaymentGateway', () => {
             paymentIntent: gatewayPaymentId,
           })
 
-          const event = adapter.parseIncomingWebhookEvent(
+          const event = sut.parseIncomingWebhookEvent(
             Buffer.from(payload),
             sign(payload),
           )
@@ -230,7 +236,7 @@ describe('StripePaymentGateway', () => {
           paymentIntent: null,
         })
 
-        const event = adapter.parseIncomingWebhookEvent(
+        const event = sut.parseIncomingWebhookEvent(
           Buffer.from(payload),
           sign(payload),
         )
@@ -248,7 +254,7 @@ describe('StripePaymentGateway', () => {
       id?: string
       status?: string | null
     } = {}) =>
-      vi.spyOn(adapter['stripe'].refunds, 'retrieve').mockResolvedValue({
+      vi.spyOn(sut['stripe'].refunds, 'retrieve').mockResolvedValue({
         id,
         object: 'refund',
         status,
@@ -259,7 +265,7 @@ describe('StripePaymentGateway', () => {
       const refundId = getGatewayRefundId()
       const retrieve = mockRetrievedRefund({ id: refundId })
 
-      const refund = await adapter.getRefund(refundId)
+      const refund = await sut.getRefund(refundId)
 
       expect(retrieve).toHaveBeenCalledExactlyOnceWith(refundId)
       expect(refund).toEqual({
@@ -279,7 +285,7 @@ describe('StripePaymentGateway', () => {
       async (status, expected) => {
         mockRetrievedRefund({ status })
 
-        const refund = await adapter.getRefund(getGatewayRefundId())
+        const refund = await sut.getRefund(getGatewayRefundId())
 
         expect(refund.status).toBe(expected)
       },

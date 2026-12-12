@@ -15,6 +15,10 @@ Testing strategy in `docs/architecture.md`, section "Testing strategy".
 - **Use case tests stop at their ports.** External boundaries (payment gateway, email) are replaced behind their port, never one layer below (no mail transport, no Stripe client); what an adapter stores and how (a table, a hash) is checked in the adapter's own test.
 - **Test behaviour, not configuration.** Do not read decorator metadata to check that a guard or a pipe is applied; check what the endpoint does with and without it.
 - **A unit with branches of its own** (a guard, a mail class) gets its own unit test; the controller test keeps only what proves it is wired.
+- **Unit tests of Nest injectables** (the rest is checked by oxlint):
+  - Each dependency is a `createMock` in `providers`, created once next to `sut`; its default return values go in a `beforeEach`, because Vitest clears the calls before each test but not the return values.
+  - A class that reads configuration gets `ConfigModule.forRoot({ isGlobal: true })` in `imports`.
+  - Domain classes, and classes Nest does not inject (a mail class, a logger, an exception filter), are built with `new`.
 
 - When checking a thrown error, compare it with an instance built with the expected values: `toThrow(new ErrorClass(...))`. Vitest compares its class (`name`), its message and its properties, so it also checks the values that are only used to build the message. `toThrow(ErrorClass)` alone is not enough if the error takes values:
 

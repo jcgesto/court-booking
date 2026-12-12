@@ -64,10 +64,312 @@ const httpStatusByName = {
   },
 }
 
+// Unit tests only: integration and e2e tests end in -spec.ts, not .spec.ts.
+const UNIT_TEST_FILE = /(^|[\\/])[^\\/]+\.spec\.ts$/
+
+// The file suffixes of src/ (docs/architecture.md, File names). A new kind of file
+// gets its suffix here first.
+const INJECTABLE_SUFFIXES = [
+  'controller',
+  'service',
+  'use-case',
+  'repository',
+  'gateway',
+  'query',
+  'store',
+  'guard',
+  'manager',
+  'job',
+]
+
+const OTHER_SUFFIXES = [
+  'entity',
+  'value-object',
+  'enum',
+  'type',
+  'regex',
+  'error',
+  'table',
+  'db-schema',
+  'relation',
+  'mapper',
+  'module',
+  'config',
+  'filter',
+  'http-status',
+  'schema',
+  'setup',
+  'mail',
+  'logger',
+  'lock-key',
+  'cancellation-deadline',
+  'fixtures',
+  'builder',
+]
+
+const FILES_WITHOUT_SUFFIX = [
+  'main.ts',
+  'schema.ts',
+  'relations.ts',
+  'database.ts',
+  'value-object.ts',
+]
+
+const ALLOWED_SUFFIXES = new Set([...INJECTABLE_SUFFIXES, ...OTHER_SUFFIXES])
+
+const INJECTABLE_FILE = new RegExp(
+  `\\.(${INJECTABLE_SUFFIXES.join('|')})\\.(js|ts)$`,
+)
+
+const TEST_FILE = /\.(spec|int-spec|e2e-spec)\.ts$/
+
+const baseName = (filename) => filename.split(/[\\/]/).pop()
+
+// Injectables of Nest's own packages that tests are tempted to build by hand.
+const NEST_INJECTABLES = new Map([['@nestjs/config', ['ConfigService']]])
+
+const isUnitTest = (filename) => UNIT_TEST_FILE.test(filename)
+
+const unitTestThroughNest = {
+  meta: {
+    type: 'problem',
+    messages: {
+      buildThroughNest:
+        '{{name}} is a Nest injectable: get it from the testing module (Test.createTestingModule(...).compile(), then testingModule.get(...)), with its dependencies replaced by createMock in providers, never with new (docs/architecture.md, Testing strategy).',
+    },
+  },
+  create(context) {
+    if (!isUnitTest(context.filename)) return {}
+
+    const injectables = new Set()
+
+    return {
+      ImportDeclaration(node) {
+        if (node.importKind === 'type') return
+
+        const source = node.source.value
+        const nestNames = NEST_INJECTABLES.get(source)
+
+        for (const specifier of node.specifiers) {
+          if (specifier.type !== 'ImportSpecifier') continue
+          if (specifier.importKind === 'type') continue
+
+          const imported = specifier.imported.name
+          if (INJECTABLE_FILE.test(source) || nestNames?.includes(imported)) {
+            injectables.add(specifier.local.name)
+          }
+        }
+      },
+      NewExpression(node) {
+        if (
+          node.callee.type === 'Identifier' &&
+          injectables.has(node.callee.name)
+        ) {
+          context.report({
+            node,
+            messageId: 'buildThroughNest',
+            data: { name: node.callee.name },
+          })
+        }
+      },
+    }
+  },
+}
+
+// The file a unit test tests: stripe-payment.gateway.spec.ts tests ./stripe-payment.gateway.js.
+const testedSource = (filename) =>
+  `./${filename
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.spec\.ts$/, '.js')}`
+
+// The name a value is stored in: `sut = …` or `const sut = …`.
+const assignedName = (node) => {
+  const { parent } = node
+  const target = parent?.type === 'AwaitExpression' ? parent.parent : parent
+
+  if (target?.type === 'AssignmentExpression') return target.left
+  if (target?.type === 'VariableDeclarator') return target.id
+  return undefined
+}
+
+const sutName = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      useSut:
+        'Store the instance of the class this file tests in a variable named sut (docs/architecture.md, Testing strategy).',
+    },
+  },
+  create(context) {
+    if (!isUnitTest(context.filename)) return {}
+
+    const source = testedSource(context.filename)
+    const testedClasses = new Set()
+
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== source) return
+
+        for (const specifier of node.specifiers) {
+          testedClasses.add(specifier.local.name)
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node
+        const [argument] = node.arguments
+        const isGet =
+          callee.type === 'MemberExpression' &&
+          callee.property.type === 'Identifier' &&
+          callee.property.name === 'get'
+
+        if (
+          !isGet ||
+          argument?.type !== 'Identifier' ||
+          !testedClasses.has(argument.name)
+        ) {
+          return
+        }
+
+        const target = assignedName(node)
+        if (target?.type === 'Identifier' && target.name !== 'sut') {
+          context.report({ node: target, messageId: 'useSut' })
+        }
+      },
+    }
+  },
+}
+
+// Whether an expression ends in `.compile()`, as Test.createTestingModule(...)...compile() does.
+const isCompileCall = (node) => {
+  const call = node?.type === 'AwaitExpression' ? node.argument : node
+
+  return (
+    call?.type === 'CallExpression' &&
+    call.callee.type === 'MemberExpression' &&
+    call.callee.property.type === 'Identifier' &&
+    call.callee.property.name === 'compile'
+  )
+}
+
+const noModuleCloseInUnitTest = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      noModuleClose:
+        'Do not close the testing module in a unit test: compiling providers opens no connection, server or timer, so there is nothing to close (docs/architecture.md, Testing strategy).',
+    },
+  },
+  create(context) {
+    if (!isUnitTest(context.filename)) return {}
+
+    const testingModules = new Set()
+
+    return {
+      VariableDeclarator(node) {
+        if (node.id.type === 'Identifier' && isCompileCall(node.init)) {
+          testingModules.add(node.id.name)
+        }
+      },
+      AssignmentExpression(node) {
+        if (node.left.type === 'Identifier' && isCompileCall(node.right)) {
+          testingModules.add(node.left.name)
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node
+        const isClose =
+          callee.type === 'MemberExpression' &&
+          callee.object.type === 'Identifier' &&
+          callee.property.type === 'Identifier' &&
+          callee.property.name === 'close'
+
+        if (isClose && testingModules.has(callee.object.name)) {
+          context.report({ node, messageId: 'noModuleClose' })
+        }
+      },
+    }
+  },
+}
+
+const fileSuffix = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      unknownSuffix:
+        '{{name}} has no known suffix: name it <name>.<suffix>.ts with a suffix from the File names table in docs/architecture.md, or add the new kind of file to that table and to tools/oxlint/architecture.plugin.js.',
+    },
+  },
+  create(context) {
+    const name = baseName(context.filename)
+    // A test is named after the file it tests: court.controller.spec.ts tests court.controller.ts.
+    const testedName = name.replace(TEST_FILE, '.ts')
+    if (FILES_WITHOUT_SUFFIX.includes(testedName)) return {}
+
+    const suffix = /^[^.]+\.(.+)\.ts$/.exec(testedName)?.[1]
+    if (suffix !== undefined && ALLOWED_SUFFIXES.has(suffix)) return {}
+
+    return {
+      Program(node) {
+        context.report({ node, messageId: 'unknownSuffix', data: { name } })
+      },
+    }
+  },
+}
+
+// Decorators that make a class something Nest builds and injects.
+const INJECTABLE_DECORATORS = new Set(['Injectable', 'Controller'])
+
+const isInjectableDecorator = (decorator) => {
+  const { expression } = decorator
+
+  return (
+    expression.type === 'CallExpression' &&
+    expression.callee.type === 'Identifier' &&
+    INJECTABLE_DECORATORS.has(expression.callee.name)
+  )
+}
+
+const injectableFileSuffix = {
+  meta: {
+    type: 'problem',
+    messages: {
+      useInjectableSuffix:
+        '{{name}} is a Nest injectable: put it in a file whose suffix is one of {{suffixes}}, so that the rules on unit tests recognise it (docs/architecture.md, File names).',
+    },
+  },
+  create(context) {
+    const { filename } = context
+    if (TEST_FILE.test(filename) || INJECTABLE_FILE.test(filename)) return {}
+
+    return {
+      ClassDeclaration(node) {
+        if (!node.decorators?.some(isInjectableDecorator)) return
+
+        context.report({
+          node: node.id ?? node,
+          messageId: 'useInjectableSuffix',
+          data: {
+            name: node.id?.name ?? 'This class',
+            suffixes: INJECTABLE_SUFFIXES.map((suffix) => `.${suffix}.ts`).join(
+              ', ',
+            ),
+          },
+        })
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
   rules: {
     'value-object-extends-base': valueObjectExtendsBase,
     'http-status-by-name': httpStatusByName,
+    'unit-test-through-nest': unitTestThroughNest,
+    'sut-name': sutName,
+    'no-module-close-in-unit-test': noModuleCloseInUnitTest,
+    'file-suffix': fileSuffix,
+    'injectable-file-suffix': injectableFileSuffix,
   },
 }
