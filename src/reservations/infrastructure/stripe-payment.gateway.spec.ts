@@ -62,20 +62,37 @@ describe('StripePaymentGateway', () => {
     getClubSettingsQuery.execute.mockResolvedValue(clubSettings)
   })
 
+  const clubRequestOptions = { stripeAccount: clubSettings.payments.accountId }
+
   describe('createPayment', () => {
-    it('should create the checkout session in the club\'s currency and with its VAT rate', async () => {
-      const create = vi.spyOn(sut['stripe'].checkout.sessions, 'create').mockResolvedValue({
+    const mockCreatedSession = () =>
+      vi.spyOn(sut['stripe'].checkout.sessions, 'create').mockResolvedValue({
         id: `cs_test_${faker.string.alphanumeric(24)}`,
         url: 'https://checkout.stripe.example/session',
       } as unknown as Stripe.Response<Stripe.Checkout.Session>)
 
-      await sut.createPayment({
+    const createPayment = () =>
+      sut.createPayment({
         amountInCents: 1500,
         reservationUuid: newUuid<ReservationUuid>(),
         paymentUuid: newUuid(),
         productName: 'Reservation Central court',
         callbackUrl: 'https://club.example/reservation/r/success',
       })
+
+    it('should create the checkout session on the club\'s account', async () => {
+      const create = mockCreatedSession()
+
+      await createPayment()
+
+      const [, requestOptions] = create.mock.calls[0]
+      expect(requestOptions).toMatchObject(clubRequestOptions)
+    })
+
+    it('should create the checkout session in the club\'s currency and with its VAT rate', async () => {
+      const create = mockCreatedSession()
+
+      await createPayment()
 
       const [sessionParams] = create.mock.calls[0]
       expect(sessionParams?.line_items).toEqual([
@@ -86,6 +103,50 @@ describe('StripePaymentGateway', () => {
           tax_rates: [clubSettings.payments.taxRateId],
         }),
       ])
+    })
+  })
+
+  describe('expireCheckout', () => {
+    it('should expire the checkout session on the club\'s account', async () => {
+      const checkoutId = `cs_test_${faker.string.alphanumeric(24)}`
+      const expire = vi.spyOn(sut['stripe'].checkout.sessions, 'expire').mockResolvedValue({} as Stripe.Response<Stripe.Checkout.Session>)
+
+      await sut.expireCheckout(checkoutId)
+
+      expect(expire).toHaveBeenCalledExactlyOnceWith(checkoutId, {}, clubRequestOptions)
+    })
+
+    it('should read the checkout session on the club\'s account when Stripe refuses to expire it', async () => {
+      const checkoutId = `cs_test_${faker.string.alphanumeric(24)}`
+      vi.spyOn(sut['stripe'].checkout.sessions, 'expire').mockRejectedValue(
+        new Stripe.errors.StripeInvalidRequestError({
+          type: 'invalid_request_error',
+          message: 'Only open sessions can be expired.',
+        }),
+      )
+      const retrieve = vi.spyOn(sut['stripe'].checkout.sessions, 'retrieve').mockResolvedValue({ status: 'expired' } as Stripe.Response<Stripe.Checkout.Session>)
+
+      await sut.expireCheckout(checkoutId)
+
+      expect(retrieve).toHaveBeenCalledExactlyOnceWith(checkoutId, {}, clubRequestOptions)
+    })
+  })
+
+  describe('createRefund', () => {
+    it('should create the refund on the club\'s account', async () => {
+      const create = vi.spyOn(sut['stripe'].refunds, 'create').mockResolvedValue({
+        id: getGatewayRefundId(),
+        status: 'succeeded',
+      } as Stripe.Response<Stripe.Refund>)
+
+      await sut.createRefund({
+        gatewayPaymentId: getGatewayPaymentId(),
+        reservationUuid: newUuid<ReservationUuid>(),
+        paymentUuid: newUuid(),
+      })
+
+      const [, requestOptions] = create.mock.calls[0]
+      expect(requestOptions).toMatchObject(clubRequestOptions)
     })
   })
 
@@ -321,13 +382,13 @@ describe('StripePaymentGateway', () => {
         payment_intent: getGatewayPaymentId(),
       } as unknown as Stripe.Response<Stripe.Refund>)
 
-    it('should retrieve the refund with its id and its status', async () => {
+    it('should retrieve the refund with its id and its status on the club\'s account', async () => {
       const refundId = getGatewayRefundId()
       const retrieve = mockRetrievedRefund({ id: refundId })
 
       const refund = await sut.getRefund(refundId)
 
-      expect(retrieve).toHaveBeenCalledExactlyOnceWith(refundId)
+      expect(retrieve).toHaveBeenCalledExactlyOnceWith(refundId, {}, clubRequestOptions)
       expect(refund).toEqual({
         refundId,
         status: GatewayRefundStatus.SUCCEEDED,

@@ -104,7 +104,10 @@ export class StripePaymentGateway implements PaymentGateway {
         success_url: params.callbackUrl,
         // cancel_url: params.cancelUrl, TODO: To decide in the future if this should be implemented
       },
-      { idempotencyKey: `checkout-${params.paymentUuid}` },
+      {
+        idempotencyKey: `checkout-${params.paymentUuid}`,
+        stripeAccount: payments.accountId,
+      },
     )
 
     const url = session.url
@@ -119,8 +122,14 @@ export class StripePaymentGateway implements PaymentGateway {
   }
 
   async expireCheckout(checkoutId: string): Promise<CheckoutExpirationResult> {
+    const requestOptions = await this.getClubRequestOptions()
+
     try {
-      await this.stripe.checkout.sessions.expire(checkoutId)
+      await this.stripe.checkout.sessions.expire(
+        checkoutId,
+        {},
+        requestOptions,
+      )
       return CheckoutExpirationResult.EXPIRATION_COMPLETED
     } catch (error) {
       // Stripe only expires an `open` session and does not document the error
@@ -129,7 +138,11 @@ export class StripePaymentGateway implements PaymentGateway {
         throw error // network, rate limit, auth: the next run retries
       }
 
-      const session = await this.stripe.checkout.sessions.retrieve(checkoutId)
+      const session = await this.stripe.checkout.sessions.retrieve(
+        checkoutId,
+        {},
+        requestOptions,
+      )
 
       switch (session.status) {
         case 'expired':
@@ -145,13 +158,17 @@ export class StripePaymentGateway implements PaymentGateway {
   async createRefund(
     params: CreateRefundParams,
   ): Promise<RefundCreationResult> {
+    const requestOptions = await this.getClubRequestOptions()
     const refund = await this.stripe.refunds.create(
       {
         payment_intent: params.gatewayPaymentId,
         reason: 'requested_by_customer',
         metadata: { bookingId: params.reservationUuid },
       },
-      { idempotencyKey: `refund-${params.paymentUuid}` },
+      {
+        ...requestOptions,
+        idempotencyKey: `refund-${params.paymentUuid}`,
+      },
     )
 
     switch (refund.status) {
@@ -174,12 +191,27 @@ export class StripePaymentGateway implements PaymentGateway {
   }
 
   async getRefund(refundId: string): Promise<GatewayRefund> {
-    const refund = await this.stripe.refunds.retrieve(refundId)
+    const requestOptions = await this.getClubRequestOptions()
+    const refund = await this.stripe.refunds.retrieve(
+      refundId,
+      {},
+      requestOptions,
+    )
 
     return {
       refundId: refund.id,
       status: this.toGatewayRefundStatus(refund.status),
     }
+  }
+
+  /**
+   * Reads the club's connected account and returns the request options that make a call act on it, as
+   * every payment and refund of the club lives in its account, not in the platform's.
+   */
+  private async getClubRequestOptions(): Promise<Stripe.RequestOptions> {
+    const { payments } = await this.getClubSettingsQuery.execute()
+
+    return { stripeAccount: payments.accountId }
   }
 
   /**

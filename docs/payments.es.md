@@ -85,7 +85,7 @@ Hecho y probado el 2026-11-12. Se hizo un ciclo completo de prueba sin código: 
 | Variable | Contenido | Origen |
 | --- | --- | --- |
 | `STRIPE_SECRET_KEY` | Clave restringida `rk_test_…` | Dashboard → API keys → clave restringida `court-booking-local-connect` |
-| `STRIPE_TAX_RATE_ID` | Id del tipo de IVA `txr_…` (no es secreto) | Dashboard → Tax rates |
+| `STRIPE_TAX_RATE_ID` | Id del tipo de IVA `txr_…` de la cuenta conectada del club de prueba (no es secreto): una sesión en la cuenta del club rechaza el de la plataforma | Dashboard → Tax rates, en la cuenta del club |
 | `STRIPE_CONNECTED_ACCOUNT_ID` | Id de la cuenta conectada del club de prueba `acct_…` (no es secreto) | Dashboard → Connect → Connected accounts |
 | `STRIPE_WEBHOOK_SECRET` | Secreto `whsec_…` de la Stripe CLI en esta máquina | `stripe listen --print-secret` |
 

@@ -85,7 +85,7 @@ Done and tested on 2026-11-12. A full test cycle was run without code: read the 
 | Variable | Content | Source |
 | --- | --- | --- |
 | `STRIPE_SECRET_KEY` | Restricted key `rk_test_…` | Dashboard → API keys → restricted key `court-booking-local-connect` |
-| `STRIPE_TAX_RATE_ID` | VAT rate id `txr_…` (not a secret) | Dashboard → Tax rates |
+| `STRIPE_TAX_RATE_ID` | VAT rate id `txr_…` on the test club's connected account (not a secret): a session on the club's account rejects the platform's | Dashboard → Tax rates, on the club's account |
 | `STRIPE_CONNECTED_ACCOUNT_ID` | Test club's connected account id `acct_…` (not a secret) | Dashboard → Connect → Connected accounts |
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` secret from the Stripe CLI on this machine | `stripe listen --print-secret` |
 

@@ -31,7 +31,7 @@ export class EnvironmentGetClubSettingsQuery implements GetClubSettingsQuery {
       emailSender: EMAIL_SENDER,
       frontendBaseUrl: this.configService.getOrThrow<string>('FRONTEND_BASE_URL'),
       payments: {
-        accountId: this.configService.getOrThrow<string>('STRIPE_CONNECTED_ACCOUNT_ID',),
+        accountId: this.configService.getOrThrow<string>('STRIPE_CONNECTED_ACCOUNT_ID'),
         taxRateId: this.configService.getOrThrow<string>('STRIPE_TAX_RATE_ID'),
       },
     })
