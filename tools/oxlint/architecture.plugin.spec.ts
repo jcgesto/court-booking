@@ -474,3 +474,70 @@ describe('no-inline-await', () => {
     ],
   })
 })
+
+describe('noun-value-name', () => {
+  ruleTester.run('noun-value-name', plugin.rules['noun-value-name'], {
+    valid: [
+      {
+        name: 'a value named after what it is',
+        code: `const requestOptions = { stripeAccount }`,
+      },
+      {
+        name: 'a noun that ends with a preposition',
+        code: `const numberWithSpaces = ' 600 '`,
+      },
+      {
+        name: 'a function stored in a constant that starts with a preposition',
+        code: `const toLocalDateTime = (value) => value`,
+      },
+      {
+        name: 'a function or a method that starts with a preposition',
+        code: `function toReservationUuid(value) { return value } class A { onModuleInit() {} }`,
+      },
+      {
+        name: 'a property of an object literal, whose name an outside API may set',
+        code: `send({ from: sender, to: customer })`,
+      },
+      {
+        name: 'a preposition alone',
+        code: `function between(from, to) { return [from, to] }`,
+      },
+      {
+        name: 'a word that only starts like an article',
+        code: `const theme = 'dark'; const otherTheme = theme`,
+      },
+    ],
+    invalid: [
+      {
+        name: 'a constant that starts with a preposition',
+        code: `const withSpaces = ' 600 '`,
+        errors: [{ messageId: 'noun' }],
+      },
+      {
+        name: 'a parameter that starts with a preposition',
+        code: `function reserve(forCourt) { return forCourt }`,
+        errors: [{ messageId: 'noun' }],
+      },
+      {
+        name: 'a class property that starts with a preposition',
+        code: `class A { inMemory = new Map() }`,
+        errors: [{ messageId: 'noun' }],
+      },
+      {
+        name: 'a function with an article',
+        code: `const reserveTheSlot = () => reserve()`,
+        errors: [{ messageId: 'article' }],
+      },
+      {
+        name: 'a method with an article',
+        code: `class A { getTheCourt() {} }`,
+        errors: [{ messageId: 'article' }],
+      },
+      {
+        name: 'a value that starts with a preposition and has an article',
+        code: `const onTheClubsAccount = { stripeAccount }`,
+        errors: [{ messageId: 'noun' }, { messageId: 'article' }],
+      },
+    ],
+  })
+})

@@ -458,6 +458,67 @@ const noInlineAwait = {
   },
 }
 
+const PREPOSITION_PREFIX = /^(on|in|at|for|with|from|to|by|of|into|via|per|without)[A-Z]/
+const ARTICLE = /(^the[A-Z]|The([A-Z]|$))/
+
+const isFunction = (node) =>
+  node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression'
+
+const nounValueName = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      noun:
+        'Name a value after what it is, with a noun (requestOptions, numberWithSpaces), not with a phrase that starts with a preposition: only functions start with one (toReservationUuid).',
+      article:
+        'Leave articles out of names (reserveSlot, not reserveTheSlot): they add nothing.',
+    },
+  },
+  create(context) {
+    const check = (identifier, isValue) => {
+      if (identifier?.type !== 'Identifier') return
+
+      if (isValue && PREPOSITION_PREFIX.test(identifier.name)) {
+        context.report({
+          node: identifier,
+          messageId: 'noun',
+        })
+      }
+
+      if (ARTICLE.test(identifier.name)) {
+        context.report({
+          node: identifier,
+          messageId: 'article',
+        })
+      }
+    }
+
+    const checkParams = (node) => {
+      for (const param of node.params) {
+        check(param.type === 'TSParameterProperty' ? param.parameter : param, true)
+      }
+    }
+
+    return {
+      VariableDeclarator(node) {
+        check(node.id, !isFunction(node.init))
+      },
+      FunctionDeclaration(node) {
+        check(node.id, false)
+        checkParams(node)
+      },
+      FunctionExpression: checkParams,
+      ArrowFunctionExpression: checkParams,
+      PropertyDefinition(node) {
+        check(node.key, !isFunction(node.value))
+      },
+      MethodDefinition(node) {
+        check(node.key, false)
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
   rules: {
@@ -470,5 +531,6 @@ export default {
     'injectable-file-suffix': injectableFileSuffix,
     'injected-member-name': injectedMemberName,
     'no-inline-await': noInlineAwait,
+    'noun-value-name': nounValueName,
   },
 }

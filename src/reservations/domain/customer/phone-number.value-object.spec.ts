@@ -37,27 +37,27 @@ describe('PhoneNumber', () => {
 
     it('should remove whitespace', () => {
       const number = `+${digits(11)}`
-      const withSpaces = ` ${number.slice(0, 3)} ${number.slice(3, 6)}\t${number.slice(6)} `
+      const numberWithSpaces = ` ${number.slice(0, 3)} ${number.slice(3, 6)}\t${number.slice(6)} `
 
-      const phoneNumber = PhoneNumber.create(withSpaces)
+      const phoneNumber = PhoneNumber.create(numberWithSpaces)
 
       expect(phoneNumber.value).toBe(number)
     })
 
     it('should remove dashes', () => {
       const number = `+${digits(11)}`
-      const withDashes = `${number.slice(0, 3)}-${number.slice(3, 6)}-${number.slice(6)}`
+      const numberWithDashes = `${number.slice(0, 3)}-${number.slice(3, 6)}-${number.slice(6)}`
 
-      const phoneNumber = PhoneNumber.create(withDashes)
+      const phoneNumber = PhoneNumber.create(numberWithDashes)
 
       expect(phoneNumber.value).toBe(number)
     })
 
     it('should remove parentheses', () => {
       const number = digits(9)
-      const withParentheses = `(${number.slice(0, 3)})${number.slice(3)}`
+      const numberWithParentheses = `(${number.slice(0, 3)})${number.slice(3)}`
 
-      const phoneNumber = PhoneNumber.create(withParentheses)
+      const phoneNumber = PhoneNumber.create(numberWithParentheses)
 
       expect(phoneNumber.value).toBe(number)
     })

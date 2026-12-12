@@ -138,7 +138,7 @@ describe('ReserveCourtUseCase', () => {
 
   it('should let only one of two simultaneous reservations of the same slot in', async () => {
     const court = await saveCourt()
-    const reserveTheSlot = () =>
+    const reserveSlot = () =>
       useCase.execute({
         courtUuid: court.uuid,
         ...getReserveCourtBody({ startTime: `${DAY}T10:00` }),
@@ -156,8 +156,8 @@ describe('ReserveCourtUseCase', () => {
       })
 
     const results = await Promise.allSettled([
-      reserveTheSlot(),
-      reserveTheSlot(),
+      reserveSlot(),
+      reserveSlot(),
     ])
     slowRead.mockRestore()
 
