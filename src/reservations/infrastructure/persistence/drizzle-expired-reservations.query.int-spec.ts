@@ -24,7 +24,10 @@ describe('DrizzleExpiredReservationsQuery', () => {
     await courtRepository.save(court)
     for (const reservation of court.activeAndPendingReservations) {
       await paymentRepository.save(
-        buildPayment({ reservationUuid: reservation.uuid, checkoutId }).build(),
+        buildPayment({
+          reservationUuid: reservation.uuid,
+          checkoutId,
+        }).build(),
       )
     }
   }

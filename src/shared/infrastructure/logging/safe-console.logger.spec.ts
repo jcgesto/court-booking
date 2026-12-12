@@ -130,7 +130,10 @@ describe('SafeConsoleLogger', () => {
 
       expect(written).toEqual({
         reservationUuid: 'a-made-up-uuid',
-        errors: [{ name: 'Error', stack: expect.stringContaining('at ') }],
+        errors: [{
+          name: 'Error',
+          stack: expect.stringContaining('at '),
+        }],
       })
     })
 

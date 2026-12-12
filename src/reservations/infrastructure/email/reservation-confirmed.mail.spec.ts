@@ -46,8 +46,7 @@ describe('ReservationConfirmedMail', () => {
   })
 
   it('should link to the management page', () => {
-    const managementUrl =
-      'https://frontend.example/court/c/reservation/r#token=made-up-token'
+    const managementUrl = 'https://frontend.example/court/c/reservation/r#token=made-up-token'
 
     const html = renderHtml(buildData({ managementUrl }))
 

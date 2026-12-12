@@ -26,7 +26,10 @@ export class PaymentBuilder {
     const {
       uuid = newUuid<PaymentUuid>(),
       reservationUuid = newUuid<ReservationUuid>(),
-      amount = faker.number.int({ min: 1, max: 50000 }),
+      amount = faker.number.int({
+        min: 1,
+        max: 50000,
+      }),
       status = PaymentStatus.REGISTERED,
       checkoutId = null,
       gatewayPaymentId = null,

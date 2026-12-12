@@ -94,7 +94,10 @@ describe('CourtController', () => {
 
       expect(
         listCourtReservationsUseCase.execute,
-      ).toHaveBeenCalledExactlyOnceWith({ uuid: courtUuid, day: '2027-03-15' })
+      ).toHaveBeenCalledExactlyOnceWith({
+        uuid: courtUuid,
+        day: '2027-03-15',
+      })
       expect(response.body).toEqual(JSON.parse(JSON.stringify(reservations)))
     })
 
@@ -131,7 +134,10 @@ describe('CourtController', () => {
         startTime: Temporal.PlainDateTime.from('2027-03-15T10:00'),
         endTime: Temporal.PlainDateTime.from('2027-03-15T11:00'),
         status: ReservationStatus.ACTIVE,
-        payment: { amount: 2400, status: PaymentStatus.COMPLETED },
+        payment: {
+          amount: 2400,
+          status: PaymentStatus.COMPLETED,
+        },
         customer: {
           fullName: 'Jane Example',
           email: 'jane@example.com',
@@ -200,7 +206,10 @@ describe('CourtController', () => {
     })
 
     it('should reject an invalid body', async () => {
-      const body = { ...getReserveCourtBody(), startTime: undefined }
+      const body = {
+        ...getReserveCourtBody(),
+        startTime: undefined,
+      }
 
       await request(testController.app.getHttpServer())
         .post(`/court/${courtUuid}/reservation`)

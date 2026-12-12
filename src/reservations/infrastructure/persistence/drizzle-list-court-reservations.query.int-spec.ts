@@ -21,12 +21,19 @@ describe('DrizzleListCourtReservationsQuery', () => {
   describe('when executing', () => {
     it('should return the uuid, start and end of a reservation of the day as local date-times', async () => {
       const court = buildCourt()
-        .withReservation({ day: DAY, start: '10:00', end: '11:30' })
+        .withReservation({
+          day: DAY,
+          start: '10:00',
+          end: '11:30',
+        })
         .build()
       await drizzleCourtRepository.save(court)
       const [reservation] = court.activeAndPendingReservations
 
-      const [listed] = await adapter.execute({ uuid: court.uuid, day })
+      const [listed] = await adapter.execute({
+        uuid: court.uuid,
+        day,
+      })
 
       expect(listed.uuid).toBe(reservation.uuid)
       expect(listed.startTime).toBeInstanceOf(Temporal.PlainDateTime)
@@ -37,14 +44,33 @@ describe('DrizzleListCourtReservationsQuery', () => {
 
     it('should return the reservations at the very start and end of the day, and not those of the days around it', async () => {
       const court = buildCourt()
-        .withReservation({ day: '2027-03-14', start: '23:00', end: '23:30' })
-        .withReservation({ day: DAY, start: '00:00', end: '00:30' })
-        .withReservation({ day: DAY, start: '23:00', end: '23:30' })
-        .withReservation({ day: '2027-03-16', start: '00:00', end: '00:30' })
+        .withReservation({
+          day: '2027-03-14',
+          start: '23:00',
+          end: '23:30',
+        })
+        .withReservation({
+          day: DAY,
+          start: '00:00',
+          end: '00:30',
+        })
+        .withReservation({
+          day: DAY,
+          start: '23:00',
+          end: '23:30',
+        })
+        .withReservation({
+          day: '2027-03-16',
+          start: '00:00',
+          end: '00:30',
+        })
         .build()
       await drizzleCourtRepository.save(court)
 
-      const listed = await adapter.execute({ uuid: court.uuid, day })
+      const listed = await adapter.execute({
+        uuid: court.uuid,
+        day,
+      })
 
       expect(listed.map((r) => r.startTime.toString())).toEqual([
         '2027-03-15T00:00:00',
@@ -54,13 +80,28 @@ describe('DrizzleListCourtReservationsQuery', () => {
 
     it('should return the reservations ordered by start time', async () => {
       const court = buildCourt()
-        .withReservation({ day: DAY, start: '18:00', end: '19:00' })
-        .withReservation({ day: DAY, start: '09:00', end: '10:00' })
-        .withReservation({ day: DAY, start: '12:00', end: '13:00' })
+        .withReservation({
+          day: DAY,
+          start: '18:00',
+          end: '19:00',
+        })
+        .withReservation({
+          day: DAY,
+          start: '09:00',
+          end: '10:00',
+        })
+        .withReservation({
+          day: DAY,
+          start: '12:00',
+          end: '13:00',
+        })
         .build()
       await drizzleCourtRepository.save(court)
 
-      const listed = await adapter.execute({ uuid: court.uuid, day })
+      const listed = await adapter.execute({
+        uuid: court.uuid,
+        day,
+      })
 
       expect(listed.map((r) => r.startTime.toString())).toEqual([
         '2027-03-15T09:00:00',
@@ -75,11 +116,19 @@ describe('DrizzleListCourtReservationsQuery', () => {
       ReservationStatus.COMPLETED,
     ])('should return a %s reservation', async (status) => {
       const court = buildCourt()
-        .withReservation({ day: DAY, start: '10:00', end: '11:00', status })
+        .withReservation({
+          day: DAY,
+          start: '10:00',
+          end: '11:00',
+          status,
+        })
         .build()
       await drizzleCourtRepository.save(court)
 
-      const listed = await adapter.execute({ uuid: court.uuid, day })
+      const listed = await adapter.execute({
+        uuid: court.uuid,
+        day,
+      })
 
       expect(listed).toHaveLength(1)
     })
@@ -88,11 +137,19 @@ describe('DrizzleListCourtReservationsQuery', () => {
       'should not return a %s reservation',
       async (status) => {
         const court = buildCourt()
-          .withReservation({ day: DAY, start: '10:00', end: '11:00', status })
+          .withReservation({
+            day: DAY,
+            start: '10:00',
+            end: '11:00',
+            status,
+          })
           .build()
         await drizzleCourtRepository.save(court)
 
-        const listed = await adapter.execute({ uuid: court.uuid, day })
+        const listed = await adapter.execute({
+          uuid: court.uuid,
+          day,
+        })
 
         expect(listed).toEqual([])
       },
@@ -101,12 +158,19 @@ describe('DrizzleListCourtReservationsQuery', () => {
     it('should not return the reservations of another court', async () => {
       const court = buildCourt().build()
       const otherCourt = buildCourt()
-        .withReservation({ day: DAY, start: '10:00', end: '11:00' })
+        .withReservation({
+          day: DAY,
+          start: '10:00',
+          end: '11:00',
+        })
         .build()
       await drizzleCourtRepository.save(court)
       await drizzleCourtRepository.save(otherCourt)
 
-      const listed = await adapter.execute({ uuid: court.uuid, day })
+      const listed = await adapter.execute({
+        uuid: court.uuid,
+        day,
+      })
 
       expect(listed).toEqual([])
     })

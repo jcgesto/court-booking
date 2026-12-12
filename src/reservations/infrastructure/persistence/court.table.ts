@@ -13,7 +13,11 @@ export const court = reservationsSchema.table('court', {
   sport: sportEnum('sport').notNull(),
   costPerSlot: integer('cost_per_slot').notNull(),
   operatingIntervals: jsonb('operating_intervals')
-    .$type<{ weekDay: Weekday; start: string; end: string }[]>()
+    .$type<{
+    weekDay: Weekday
+    start: string
+    end: string
+  }[]>()
     .notNull(),
 
   createdAt: timestamp('created_at', { withTimezone: true })

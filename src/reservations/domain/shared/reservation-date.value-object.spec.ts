@@ -4,7 +4,10 @@ import { getRandomDay } from '../../testing/reservation-date.fixtures.js'
 
 const pad = (value: number): string => String(value).padStart(2, '0')
 
-const randomHour = (): number => faker.number.int({ min: 0, max: 23 })
+const randomHour = (): number => faker.number.int({
+  min: 0,
+  max: 23,
+})
 
 const localDateTime = (day: string, hours: number, minutes: number): string =>
   `${day}T${pad(hours)}:${pad(minutes)}`
@@ -60,8 +63,7 @@ describe('ReservationDate', () => {
       expect(() =>
         ReservationDate.create(
           localDateTime(getRandomDay(), randomHour(), minutes),
-        ),
-      ).toThrow('Reservation times must be on the hour or half-hour.')
+        )).toThrow('Reservation times must be on the hour or half-hour.')
     })
   })
 })

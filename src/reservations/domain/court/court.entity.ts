@@ -80,9 +80,9 @@ export class Court {
         const interval1 = operatingIntervals[i]
         const interval2 = operatingIntervals[j]
         if (
-          interval1.weekDay === interval2.weekDay &&
-          interval1.start < interval2.end &&
-          interval2.start < interval1.end
+          interval1.weekDay === interval2.weekDay
+          && interval1.start < interval2.end
+          && interval2.start < interval1.end
         ) {
           throw new OverlappingOperatingIntervalsError()
         }
@@ -137,8 +137,8 @@ export class Court {
     const isWithinOperatingIntervals = weekDayOperatingIntervals.some(
       (operatingInterval) => {
         return (
-          reservationStart >= operatingInterval.start &&
-          reservationEnd <= operatingInterval.end
+          reservationStart >= operatingInterval.start
+          && reservationEnd <= operatingInterval.end
         )
       },
     )
@@ -149,14 +149,17 @@ export class Court {
   }
 
   private validateReservationDoesNotOverlap(reservation: Reservation): void {
-    const { startTime, endTime } = reservation
+    const {
+      startTime,
+      endTime,
+    } = reservation
 
     for (const active of this.activeAndPendingReservations) {
       if (
-        Temporal.PlainDateTime.compare(startTime.value, active.endTime.value) <
-          0 &&
-        Temporal.PlainDateTime.compare(active.startTime.value, endTime.value) <
-          0
+        Temporal.PlainDateTime.compare(startTime.value, active.endTime.value)
+        < 0
+        && Temporal.PlainDateTime.compare(active.startTime.value, endTime.value)
+        < 0
       ) {
         throw new ReservationOverlapError()
       }

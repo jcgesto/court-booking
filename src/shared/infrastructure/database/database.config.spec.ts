@@ -11,8 +11,7 @@ const variables: Record<string, string> = {
   POSTGRES_DB: 'test_db',
 }
 
-const readFrom =
-  (values: Record<string, string>) =>
+const readFrom = (values: Record<string, string>) =>
   (name: string): string => {
     const value = values[name]
     if (value === undefined) throw new Error(`missing ${name}`)
@@ -34,15 +33,19 @@ describe('postgresConnection', () => {
     'rejects an invalid port (%s)',
     (port) => {
       expect(() =>
-        postgresConnection(readFrom({ ...variables, POSTGRES_PORT: port })),
-      ).toThrow('POSTGRES_PORT must be a port number between 1 and 65535')
+        postgresConnection(readFrom({
+          ...variables,
+          POSTGRES_PORT: port,
+        }))).toThrow('POSTGRES_PORT must be a port number between 1 and 65535')
     },
   )
 
   it('does not include the invalid port value in the error', () => {
     expect(() =>
-      postgresConnection(readFrom({ ...variables, POSTGRES_PORT: 'secret' })),
-    ).toThrow(
+      postgresConnection(readFrom({
+        ...variables,
+        POSTGRES_PORT: 'secret',
+      }))).toThrow(
       expect.objectContaining({
         message: expect.not.stringContaining('secret'),
       }),
@@ -50,7 +53,10 @@ describe('postgresConnection', () => {
   })
 
   it('propagates a missing variable error', () => {
-    const { POSTGRES_PASSWORD: _omitted, ...withoutPassword } = variables
+    const {
+      POSTGRES_PASSWORD: _omitted,
+      ...withoutPassword
+    } = variables
     expect(() => postgresConnection(readFrom(withoutPassword))).toThrow(
       'missing POSTGRES_PASSWORD',
     )
@@ -72,8 +78,7 @@ describe('readRequiredProcessVariable', () => {
   it.each([undefined, ''])('throws when the variable is %j', (value) => {
     vi.stubEnv('COURT_BOOKING_TEST_VARIABLE', value)
     expect(() =>
-      readRequiredProcessVariable('COURT_BOOKING_TEST_VARIABLE'),
-    ).toThrow(
+      readRequiredProcessVariable('COURT_BOOKING_TEST_VARIABLE')).toThrow(
       'Missing required environment variable COURT_BOOKING_TEST_VARIABLE',
     )
   })

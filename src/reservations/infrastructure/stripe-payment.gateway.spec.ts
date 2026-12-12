@@ -60,7 +60,11 @@ describe('StripePaymentGateway', () => {
     payload: string,
     secret: string = webhookSecret,
     timestamp?: number,
-  ) => stripe.webhooks.generateTestHeaderString({ payload, secret, timestamp })
+  ) => stripe.webhooks.generateTestHeaderString({
+    payload,
+    secret,
+    timestamp,
+  })
 
   describe('parseIncomingWebhookEvent', () => {
     it('should return a completed payment with the reservation uuid and the gateway payment id for a paid checkout session', () => {
@@ -153,8 +157,7 @@ describe('StripePaymentGateway', () => {
       const signature = sign(payload, `whsec_${faker.string.alphanumeric(32)}`)
 
       expect(() =>
-        sut.parseIncomingWebhookEvent(Buffer.from(payload), signature),
-      ).toThrow(InvalidWebhookSignatureError)
+        sut.parseIncomingWebhookEvent(Buffer.from(payload), signature)).toThrow(InvalidWebhookSignatureError)
     })
 
     it('should throw InvalidWebhookSignatureError for a body changed after it was signed', () => {
@@ -165,8 +168,7 @@ describe('StripePaymentGateway', () => {
         sut.parseIncomingWebhookEvent(
           Buffer.from(changedPayload),
           sign(signedPayload),
-        ),
-      ).toThrow(InvalidWebhookSignatureError)
+        )).toThrow(InvalidWebhookSignatureError)
     })
 
     it('should throw InvalidWebhookSignatureError for a signature older than 5 minutes', () => {
@@ -177,8 +179,7 @@ describe('StripePaymentGateway', () => {
         sut.parseIncomingWebhookEvent(
           Buffer.from(payload),
           sign(payload, webhookSecret, sixMinutesAgo),
-        ),
-      ).toThrow(InvalidWebhookSignatureError)
+        )).toThrow(InvalidWebhookSignatureError)
     })
 
     describe('for a refund event', () => {

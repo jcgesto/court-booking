@@ -21,6 +21,12 @@ export const getReservationRange = ({
   day = getRandomDay(),
 }: ReservationRangeOptions): ReservationRange =>
   ReservationRange.create(
-    getReservationDate({ day, time: start }),
-    getReservationDate({ day, time: end }),
+    getReservationDate({
+      day,
+      time: start,
+    }),
+    getReservationDate({
+      day,
+      time: end,
+    }),
   )

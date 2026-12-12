@@ -16,20 +16,19 @@ export class DrizzleExpiredReservationsQuery implements ExpiredReservationsQuery
   async execute(): Promise<ExpiredReservationsQueryResult[]> {
     const now = new Date()
 
-    const payments =
-      await this.drizzleTransactionManager.executor.query.payment.findMany({
-        with: {
-          reservation: true,
-        },
-        where: {
-          reservation: {
-            expiresAt: {
-              lte: now,
-            },
-            status: ReservationStatus.PENDING,
+    const payments = await this.drizzleTransactionManager.executor.query.payment.findMany({
+      with: {
+        reservation: true,
+      },
+      where: {
+        reservation: {
+          expiresAt: {
+            lte: now,
           },
+          status: ReservationStatus.PENDING,
         },
-      })
+      },
+    })
 
     return payments.map((p) => ({
       checkoutId: p.checkoutId,

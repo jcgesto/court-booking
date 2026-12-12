@@ -16,37 +16,36 @@ export class DrizzleGetCourtReservationQuery implements GetCourtReservationQuery
   async execute(
     input: GetCourtReservationQueryInput,
   ): Promise<GetCourtReservationQueryResult | null> {
-    const payment =
-      await this.drizzleTransactionManager.executor.query.payment.findFirst({
-        columns: {
-          amount: true,
-          status: true,
-        },
-        with: {
-          reservation: {
-            columns: {
-              startTime: true,
-              endTime: true,
-              status: true,
-            },
-            with: {
-              customer: {
-                columns: {
-                  fullName: true,
-                  email: true,
-                  phoneNumber: true,
-                },
+    const payment = await this.drizzleTransactionManager.executor.query.payment.findFirst({
+      columns: {
+        amount: true,
+        status: true,
+      },
+      with: {
+        reservation: {
+          columns: {
+            startTime: true,
+            endTime: true,
+            status: true,
+          },
+          with: {
+            customer: {
+              columns: {
+                fullName: true,
+                email: true,
+                phoneNumber: true,
               },
             },
           },
         },
-        where: {
-          reservation: {
-            uuid: input.reservationUuid,
-            courtUuid: input.courtUuid,
-          },
+      },
+      where: {
+        reservation: {
+          uuid: input.reservationUuid,
+          courtUuid: input.courtUuid,
         },
-      })
+      },
+    })
 
     if (!payment) {
       return null

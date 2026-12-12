@@ -56,7 +56,10 @@ describe('ReservationAccessTokenGuard', () => {
 
     await expect(
       sut.canActivate(
-        buildContext({ reservationUuid, token: 'made-up-token' }),
+        buildContext({
+          reservationUuid,
+          token: 'made-up-token',
+        }),
       ),
     ).resolves.toBe(true)
 
@@ -92,7 +95,10 @@ describe('ReservationAccessTokenGuard', () => {
   it('should throw ReservationNotFoundError without checking the token when the reservation in the route is not a uuid', async () => {
     await expect(
       sut.canActivate(
-        buildContext({ reservationUuid: 'not-a-uuid', token: 'made-up-token' }),
+        buildContext({
+          reservationUuid: 'not-a-uuid',
+          token: 'made-up-token',
+        }),
       ),
     ).rejects.toThrow(new ReservationNotFoundError())
 

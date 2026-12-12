@@ -50,10 +50,16 @@ export class CourtBuilder {
       uuid = newUuid<CourtUuid>(),
       name = faker.company.name(),
       sport = faker.helpers.enumValue(Sport),
-      costPerSlot = faker.number.int({ min: 1, max: 5000 }),
+      costPerSlot = faker.number.int({
+        min: 1,
+        max: 5000,
+      }),
       operatingIntervals = ALL_WEEKDAYS.map((weekDay) =>
-        getOperatingInterval({ weekDay, start: '08:00', end: '22:00' }),
-      ),
+        getOperatingInterval({
+          weekDay,
+          start: '08:00',
+          end: '22:00',
+        })),
     } = this.options
 
     return Court.restore(

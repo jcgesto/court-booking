@@ -18,7 +18,11 @@ const holdLock = (locks: PostgresLockManager, key: string) => {
     await left
   })
 
-  return { entered, leave, done }
+  return {
+    entered,
+    leave,
+    done,
+  }
 }
 
 describe('PostgresLockManager', () => {

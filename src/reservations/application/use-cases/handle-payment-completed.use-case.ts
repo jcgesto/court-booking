@@ -32,8 +32,7 @@ export class HandlePaymentCompletedUseCase {
     reservationUuid: ReservationUuid,
     gatewayPaymentId: string | null,
   ): Promise<void> {
-    const court =
-      await this.courtRepository.findByReservationUuid(reservationUuid)
+    const court = await this.courtRepository.findByReservationUuid(reservationUuid)
 
     if (!court) {
       throw new CourtNotFoundError()
@@ -50,8 +49,7 @@ export class HandlePaymentCompletedUseCase {
           throw new CourtNotFoundError()
         }
 
-        const payment =
-          await this.paymentRepository.findByReservationUuid(reservationUuid)
+        const payment = await this.paymentRepository.findByReservationUuid(reservationUuid)
 
         if (!payment) {
           throw new ReservationWithoutPaymentError()
@@ -67,8 +65,7 @@ export class HandlePaymentCompletedUseCase {
           return null
         }
 
-        const accessToken =
-          await this.reservationAccessTokenStore.issue(reservationUuid)
+        const accessToken = await this.reservationAccessTokenStore.issue(reservationUuid)
         const reservation = court.findReservation(reservationUuid)
 
         return this.getConfirmationMessagePayload(

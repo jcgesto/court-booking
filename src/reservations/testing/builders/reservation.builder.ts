@@ -40,7 +40,11 @@ export class ReservationBuilder {
       expiresAt = faker.date.soon(),
       status = ReservationStatus.PENDING,
     } = this.options
-    const range = getReservationRange({ day, start, end })
+    const range = getReservationRange({
+      day,
+      start,
+      end,
+    })
 
     return Reservation.restore(
       uuid,

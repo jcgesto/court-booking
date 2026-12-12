@@ -19,7 +19,10 @@ export class MailCustomerNotificationGateway implements CustomerNotificationGate
     message: ReservationConfirmedMessage,
   ): Promise<void> {
     await this.mailer.send(ReservationConfirmedMail, {
-      to: { name: message.customerName, address: message.customerEmail },
+      to: {
+        name: message.customerName,
+        address: message.customerEmail,
+      },
       data: {
         customerName: message.customerName,
         courtName: message.courtName,

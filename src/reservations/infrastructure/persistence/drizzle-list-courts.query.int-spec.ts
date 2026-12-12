@@ -20,7 +20,11 @@ describe('DrizzleListCourtsQuery', () => {
       const courts = await adapter.execute()
 
       expect(courts).toEqual([
-        { uuid: court.uuid, name: court.name, sport: court.sport },
+        {
+          uuid: court.uuid,
+          name: court.name,
+          sport: court.sport,
+        },
       ])
     })
 

@@ -47,15 +47,16 @@ export class CancelReservationUseCase {
       deadlineInHours,
     )
 
-    const payment =
-      await this.paymentRepository.findByReservationUuid(reservationUuid)
+    const payment = await this.paymentRepository.findByReservationUuid(reservationUuid)
 
     if (!payment) {
       throw new ReservationWithoutPaymentError()
     }
 
-    const { paymentUuid, gatewayPaymentId } =
-      payment.ensureRefundCanBeRequested()
+    const {
+      paymentUuid,
+      gatewayPaymentId,
+    } = payment.ensureRefundCanBeRequested()
 
     const refundRequestResult = await this.paymentGateway.createRefund({
       reservationUuid,
@@ -70,8 +71,7 @@ export class CancelReservationUseCase {
         throw new CourtNotFoundError()
       }
 
-      const payment =
-        await this.paymentRepository.findByReservationUuid(reservationUuid)
+      const payment = await this.paymentRepository.findByReservationUuid(reservationUuid)
 
       if (!payment) {
         throw new ReservationWithoutPaymentError()
@@ -82,7 +82,10 @@ export class CancelReservationUseCase {
         return
       }
 
-      const { refundId, status } = refundRequestResult
+      const {
+        refundId,
+        status,
+      } = refundRequestResult
 
       court.cancelReservation(reservationUuid, requestedAt, deadlineInHours)
       payment.requestRefund(refundId)

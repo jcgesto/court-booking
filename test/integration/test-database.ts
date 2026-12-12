@@ -26,7 +26,10 @@ export const testConnection = (): PostgresConnection => ({
 export type TestDatabase = Database & { $client: pg.Pool }
 
 export const createTestDatabase = (): TestDatabase =>
-  drizzle({ connection: testConnection(), relations })
+  drizzle({
+    connection: testConnection(),
+    relations,
+  })
 
 /**
  * Empties every application table. It reads the table list from PostgreSQL, so

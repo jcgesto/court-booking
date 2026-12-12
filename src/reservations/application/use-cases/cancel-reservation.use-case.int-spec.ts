@@ -50,7 +50,10 @@ describe('CancelReservationUseCase', () => {
 
   const testModule = useTestModule(
     [ReservationsModule],
-    [{ provide: PaymentGateway, useValue: paymentGateway }],
+    [{
+      provide: PaymentGateway,
+      useValue: paymentGateway,
+    }],
   )
 
   beforeAll(() => {
@@ -72,7 +75,10 @@ describe('CancelReservationUseCase', () => {
 
   const saveReservation = async (
     reservation: ReservationBuilderOptions = {},
-  ): Promise<{ courtUuid: CourtUuid; reservationUuid: ReservationUuid }> => {
+  ): Promise<{
+    courtUuid: CourtUuid
+    reservationUuid: ReservationUuid
+  }> => {
     const court = buildCourt()
       .withReservation({
         day: DAY_BEFORE_THE_DEADLINE,
@@ -82,7 +88,10 @@ describe('CancelReservationUseCase', () => {
       .build()
     await courtRepository.save(court)
     const [saved] = court.activeAndPendingReservations
-    return { courtUuid: court.uuid, reservationUuid: saved.uuid }
+    return {
+      courtUuid: court.uuid,
+      reservationUuid: saved.uuid,
+    }
   }
 
   /** Saves an active reservation that can be canceled and its completed payment, unless given. */
@@ -94,7 +103,10 @@ describe('CancelReservationUseCase', () => {
     reservationUuid: ReservationUuid
     payment: Payment
   }> => {
-    const { courtUuid, reservationUuid } = await saveReservation(reservation)
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservation(reservation)
     const saved = buildPayment({
       status: PaymentStatus.COMPLETED,
       gatewayPaymentId: getGatewayPaymentId(),
@@ -102,7 +114,11 @@ describe('CancelReservationUseCase', () => {
       reservationUuid,
     }).build()
     await paymentRepository.save(saved)
-    return { courtUuid, reservationUuid, payment: saved }
+    return {
+      courtUuid,
+      reservationUuid,
+      payment: saved,
+    }
   }
 
   // The repository only loads active and pending reservations, so the
@@ -114,8 +130,11 @@ describe('CancelReservationUseCase', () => {
     paymentRepository.findByReservationUuid(reservationUuid)
 
   it('should request the refund of the payment from the payment gateway', async () => {
-    const { courtUuid, reservationUuid, payment } =
-      await saveReservationWithPayment()
+    const {
+      courtUuid,
+      reservationUuid,
+      payment,
+    } = await saveReservationWithPayment()
 
     await useCase.execute(
       courtUuid,
@@ -131,7 +150,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should read the current time in the local time zone', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment()
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment()
 
     await useCase.execute(
       courtUuid,
@@ -143,7 +165,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should cancel the reservation and confirm the refund when the payment gateway refunds at once', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment()
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment()
 
     await useCase.execute(
       courtUuid,
@@ -161,7 +186,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should cancel the reservation and leave the refund requested when the payment gateway refunds later', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment()
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment()
     paymentGateway.createRefund.mockResolvedValue({
       refundId: gatewayRefundId,
       status: RefundCreationStatus.PENDING,
@@ -183,17 +211,22 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should end without changing anything when the refund webhook records the refund while the payment gateway is called', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment()
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment()
     paymentGateway.createRefund.mockImplementation(async () => {
       const court = await courtRepository.findByUuid(courtUuid)
       court!.cancelReservationAfterRefund(reservationUuid)
       await courtRepository.save(court!)
-      const payment =
-        await paymentRepository.findByReservationUuid(reservationUuid)
+      const payment = await paymentRepository.findByReservationUuid(reservationUuid)
       payment!.requestRefund(gatewayRefundId)
       payment!.confirmRefund()
       await paymentRepository.save(payment!)
-      return { refundId: gatewayRefundId, status: RefundCreationStatus.PENDING }
+      return {
+        refundId: gatewayRefundId,
+        status: RefundCreationStatus.PENDING,
+      }
     })
 
     await useCase.execute(
@@ -217,7 +250,10 @@ describe('CancelReservationUseCase', () => {
   ])(
     'should throw CancellationDeadlinePassedError without requesting a refund when the deadline of the %s has passed',
     async (requestedBy, day, deadlineInHours) => {
-      const { courtUuid, reservationUuid } = await saveReservationWithPayment({
+      const {
+        courtUuid,
+        reservationUuid,
+      } = await saveReservationWithPayment({
         day,
         start: '09:00',
         end: '10:00',
@@ -244,7 +280,10 @@ describe('CancelReservationUseCase', () => {
   )
 
   it('should let the club cancel a reservation that has not started yet, past the customer deadline', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment({
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment({
       day: '2027-03-16',
       start: '09:00',
       end: '10:00',
@@ -262,9 +301,15 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should throw ReservationStatusNotValidForCancellationError without requesting a refund for a pending reservation', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment(
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment(
       { status: ReservationStatus.PENDING },
-      { status: PaymentStatus.REGISTERED, gatewayPaymentId: null },
+      {
+        status: PaymentStatus.REGISTERED,
+        gatewayPaymentId: null,
+      },
     )
 
     await expect(
@@ -286,7 +331,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should throw InvalidStatusForRefundRequestError without requesting a refund when the payment is not completed', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment(
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment(
       {},
       { status: PaymentStatus.REFUND_REQUESTED },
     )
@@ -308,7 +356,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should throw NothingChargedToRefundError without requesting a refund when nothing was charged', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment(
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment(
       {},
       { gatewayPaymentId: null },
     )
@@ -328,7 +379,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should throw ReservationWithoutPaymentError without requesting a refund for a reservation without a payment', async () => {
-    const { courtUuid, reservationUuid } = await saveReservation()
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservation()
 
     await expect(
       useCase.execute(
@@ -385,7 +439,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should throw ReservationNotFoundError for a reservation already canceled', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment()
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment()
     await useCase.execute(
       courtUuid,
       reservationUuid,
@@ -404,7 +461,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should leave the reservation and the payment unchanged when the payment gateway fails', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment()
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment()
     const gatewayFailure = new Error('Payment gateway unavailable')
     paymentGateway.createRefund.mockRejectedValue(gatewayFailure)
 
@@ -426,7 +486,10 @@ describe('CancelReservationUseCase', () => {
   })
 
   it('should cancel neither the reservation nor the payment if saving the payment fails', async () => {
-    const { courtUuid, reservationUuid } = await saveReservationWithPayment()
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment()
     const saveFailure = new Error('Saving the payment failed')
     vi.spyOn(paymentRepository, 'save').mockRejectedValueOnce(saveFailure)
 

@@ -24,7 +24,10 @@ describe('Payment', () => {
   describe('when creating a payment', () => {
     it('should create a registered payment of its reservation without a checkout id', () => {
       const reservationUuid = newUuid<ReservationUuid>()
-      const amount = faker.number.int({ min: 1, max: 50000 })
+      const amount = faker.number.int({
+        min: 1,
+        max: 50000,
+      })
 
       const payment = Payment.create(reservationUuid, amount)
 
@@ -55,7 +58,10 @@ describe('Payment', () => {
     it('should keep the value of the stored properties', () => {
       const uuid = newUuid<PaymentUuid>()
       const reservationUuid = newUuid<ReservationUuid>()
-      const amount = faker.number.int({ min: 1, max: 50000 })
+      const amount = faker.number.int({
+        min: 1,
+        max: 50000,
+      })
       const status = faker.helpers.enumValue(PaymentStatus)
       const checkoutId = getCheckoutId()
       const gatewayPaymentId = getGatewayPaymentId()
@@ -90,8 +96,7 @@ describe('Payment', () => {
           null,
           null,
           null,
-        ),
-      ).toThrow(NegativeAmountError)
+        )).toThrow(NegativeAmountError)
     })
   })
 
@@ -351,7 +356,10 @@ describe('Payment', () => {
       'should mark a payment in status %s as refund failed and keep its gateway refund id',
       (status) => {
         const gatewayRefundId = getGatewayRefundId()
-        const payment = buildPayment({ status, gatewayRefundId }).build()
+        const payment = buildPayment({
+          status,
+          gatewayRefundId,
+        }).build()
 
         payment.failRefund()
 

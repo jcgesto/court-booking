@@ -29,7 +29,10 @@ describe('ReserveCourtUseCase', () => {
 
   const testModule = useTestModule(
     [ReservationsModule],
-    [{ provide: PaymentGateway, useValue: paymentGateway }],
+    [{
+      provide: PaymentGateway,
+      useValue: paymentGateway,
+    }],
   )
 
   beforeAll(() => {

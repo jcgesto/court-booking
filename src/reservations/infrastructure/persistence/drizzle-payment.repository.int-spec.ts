@@ -64,8 +64,7 @@ describe('DrizzlePaymentRepository', () => {
     })
 
     it('should return null for a reservation without a payment', async () => {
-      const found =
-        await repository.findByReservationUuid(newUuid<ReservationUuid>())
+      const found = await repository.findByReservationUuid(newUuid<ReservationUuid>())
 
       expect(found).toBeNull()
     })

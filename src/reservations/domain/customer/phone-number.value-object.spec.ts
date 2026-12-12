@@ -2,13 +2,22 @@ import { InvalidPhoneNumberError } from './invalid-phone-number.error.js'
 import { faker } from '@faker-js/faker'
 import { PhoneNumber } from './phone-number.value-object.js'
 
-const digits = (length: number | { min: number; max: number }): string =>
-  faker.string.numeric({ length, allowLeadingZeros: true })
+const digits = (length: number | {
+  min: number
+  max: number
+}): string =>
+  faker.string.numeric({
+    length,
+    allowLeadingZeros: true,
+  })
 
 describe('PhoneNumber', () => {
   describe('when creating a phone number value object', () => {
     it('should create a phone number from 7 to 15 digits', () => {
-      const number = digits({ min: 7, max: 15 })
+      const number = digits({
+        min: 7,
+        max: 15,
+      })
 
       const phoneNumber = PhoneNumber.create(number)
 
@@ -16,7 +25,10 @@ describe('PhoneNumber', () => {
     })
 
     it('should accept a leading +', () => {
-      const number = `+${digits({ min: 7, max: 15 })}`
+      const number = `+${digits({
+        min: 7,
+        max: 15,
+      })}`
 
       const phoneNumber = PhoneNumber.create(number)
 

@@ -47,7 +47,10 @@ export class ReservationConfirmedMail implements Mailable<ReservationConfirmedMa
   private formatTime(dateTime: Temporal.PlainDateTime): string {
     return dateTime
       .toPlainTime()
-      .toLocaleString(LOCALE, { hour: '2-digit', minute: '2-digit' })
+      .toLocaleString(LOCALE, {
+        hour: '2-digit',
+        minute: '2-digit',
+      })
   }
 
   private formatAmount(amountInCents: number): string {

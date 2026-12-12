@@ -42,11 +42,14 @@ export class ReservationExpirationUseCase {
   private async expireReservation(
     expiredReservation: ExpiredReservationsQueryResult,
   ): Promise<void> {
-    const { courtUuid, checkoutId, reservationUuid } = expiredReservation
+    const {
+      courtUuid,
+      checkoutId,
+      reservationUuid,
+    } = expiredReservation
 
     if (checkoutId) {
-      const expirationResult =
-        await this.paymentGateway.expireCheckout(checkoutId)
+      const expirationResult = await this.paymentGateway.expireCheckout(checkoutId)
 
       if (expirationResult === CheckoutExpirationResult.ALREADY_PAID) {
         return
@@ -60,8 +63,7 @@ export class ReservationExpirationUseCase {
         throw new CourtNotFoundError()
       }
 
-      const payment =
-        await this.paymentRepository.findByReservationUuid(reservationUuid)
+      const payment = await this.paymentRepository.findByReservationUuid(reservationUuid)
 
       if (!payment) {
         throw new ReservationWithoutPaymentError()

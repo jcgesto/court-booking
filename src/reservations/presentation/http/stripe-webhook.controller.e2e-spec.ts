@@ -48,7 +48,10 @@ describe('StripeWebhookController (e2e)', () => {
       expect(saved).toMatchObject({ status: ReservationStatus.ACTIVE })
       expect(
         await paymentRepository.findByReservationUuid(reservation.uuid),
-      ).toMatchObject({ status: PaymentStatus.COMPLETED, gatewayPaymentId })
+      ).toMatchObject({
+        status: PaymentStatus.COMPLETED,
+        gatewayPaymentId,
+      })
       testApp.app
         .get<InMemoryMailTransport>(MailTransport)
         .assertSent({ to: reservation.customer.email.value })

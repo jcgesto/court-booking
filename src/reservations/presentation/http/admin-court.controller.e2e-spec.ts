@@ -27,7 +27,10 @@ describe('AdminCourtController (e2e)', () => {
   // Stripe is a boundary the project does not control: never called for real.
   const paymentGateway = createMock<PaymentGateway>()
   const testApp = useTestApp([
-    { provide: PaymentGateway, useValue: paymentGateway },
+    {
+      provide: PaymentGateway,
+      useValue: paymentGateway,
+    },
   ])
 
   describe('POST /admin/court', () => {
@@ -52,7 +55,10 @@ describe('AdminCourtController (e2e)', () => {
         .add({ days: 7 })
         .toString()
       const court = buildCourt()
-        .withReservation({ day, status: ReservationStatus.ACTIVE })
+        .withReservation({
+          day,
+          status: ReservationStatus.ACTIVE,
+        })
         .build()
       await testApp.app.get(CourtRepository).save(court)
       const [reservation] = court.activeAndPendingReservations

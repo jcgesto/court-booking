@@ -30,7 +30,11 @@ describe('DrizzleCourtRepository', () => {
 
     it('should find a saved court with its reservations and their customers', async () => {
       const court = buildCourt()
-        .withReservation({ day: '2026-11-16', start: '10:00', end: '11:30' })
+        .withReservation({
+          day: '2026-11-16',
+          start: '10:00',
+          end: '11:30',
+        })
         .build()
       const [reservation] = court.activeAndPendingReservations
 
@@ -74,8 +78,14 @@ describe('DrizzleCourtRepository', () => {
   describe('when finding a court by the uuid of one of its reservations', () => {
     it('should find the court with all its reservations, not only the one searched for', async () => {
       const court = buildCourt()
-        .withReservation({ start: '10:00', end: '11:00' })
-        .withReservation({ start: '12:00', end: '13:00' })
+        .withReservation({
+          start: '10:00',
+          end: '11:00',
+        })
+        .withReservation({
+          start: '12:00',
+          end: '13:00',
+        })
         .build()
       const [searched, other] = court.activeAndPendingReservations
       await repository.save(court)
@@ -104,8 +114,7 @@ describe('DrizzleCourtRepository', () => {
     it('should return null for a reservation uuid that does not exist', async () => {
       await repository.save(buildCourt().withReservation().build())
 
-      const found =
-        await repository.findByReservationUuid(newUuid<ReservationUuid>())
+      const found = await repository.findByReservationUuid(newUuid<ReservationUuid>())
 
       expect(found).toBeNull()
     })

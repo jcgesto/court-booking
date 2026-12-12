@@ -38,20 +38,19 @@ const CURRENCY = 'EUR'
  * so they are excluded (see "Steps" in docs/reservation-flow.md). The rest are
  * managed in the Stripe Dashboard.
  */
-const DELAYED_PAYMENT_METHOD_TYPES: Stripe.Checkout.SessionCreateParams.ExcludedPaymentMethodType[] =
-  [
-    'acss_debit',
-    'au_becs_debit',
-    'bacs_debit',
-    'boleto',
-    'customer_balance',
-    'konbini',
-    'multibanco',
-    'nz_bank_account',
-    'oxxo',
-    'sepa_debit',
-    'us_bank_account',
-  ]
+const DELAYED_PAYMENT_METHOD_TYPES: Stripe.Checkout.SessionCreateParams.ExcludedPaymentMethodType[] = [
+  'acss_debit',
+  'au_becs_debit',
+  'bacs_debit',
+  'boleto',
+  'customer_balance',
+  'konbini',
+  'multibanco',
+  'nz_bank_account',
+  'oxxo',
+  'sepa_debit',
+  'us_bank_account',
+]
 
 /**
  * The timeout to be applied to the checkout session. By Stripe definition the miminum value is 30, and one additional minute is added for covering slowness in the infrastructure
@@ -73,8 +72,7 @@ export class StripePaymentGateway implements PaymentGateway {
   async createPayment(
     params: CreatePaymentParams,
   ): Promise<PaymentCreationResponse> {
-    const taxRateId =
-      this.configService.getOrThrow<string>('STRIPE_TAX_RATE_ID')
+    const taxRateId = this.configService.getOrThrow<string>('STRIPE_TAX_RATE_ID')
     const expiresAt = Temporal.Now.instant().add({
       minutes: CHECKOUT_EXPIRATION_TIME,
     }).epochMilliseconds
@@ -152,9 +150,15 @@ export class StripePaymentGateway implements PaymentGateway {
 
     switch (refund.status) {
       case 'succeeded':
-        return { refundId: refund.id, status: RefundCreationStatus.SUCCESS }
+        return {
+          refundId: refund.id,
+          status: RefundCreationStatus.SUCCESS,
+        }
       case 'pending':
-        return { refundId: refund.id, status: RefundCreationStatus.PENDING }
+        return {
+          refundId: refund.id,
+          status: RefundCreationStatus.PENDING,
+        }
       default:
         // requires_action, failed, canceled or null: not expected on creation.
         throw new Error(
@@ -249,10 +253,9 @@ export class StripePaymentGateway implements PaymentGateway {
 
     // An id in webhook events, which are never expanded; the SDK type also allows the object.
     const paymentIntent = session.payment_intent
-    const gatewayPaymentId =
-      typeof paymentIntent === 'string'
-        ? paymentIntent
-        : (paymentIntent?.id ?? null)
+    const gatewayPaymentId = typeof paymentIntent === 'string'
+      ? paymentIntent
+      : (paymentIntent?.id ?? null)
 
     return {
       action: InboundPaymentEventType.PAYMENT_COMPLETE,
@@ -270,10 +273,9 @@ export class StripePaymentGateway implements PaymentGateway {
     const refundId = event.data.object.id
 
     const paymentIntent = event.data.object.payment_intent
-    const gatewayPaymentId =
-      typeof paymentIntent === 'string'
-        ? paymentIntent
-        : (paymentIntent?.id ?? null)
+    const gatewayPaymentId = typeof paymentIntent === 'string'
+      ? paymentIntent
+      : (paymentIntent?.id ?? null)
 
     if (!gatewayPaymentId) {
       this.logger.warn(

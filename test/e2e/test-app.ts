@@ -29,7 +29,10 @@ export const useTestApp = (
       .overrideProvider(MailTransport)
       .useValue(new InMemoryMailTransport())
 
-    for (const { provide, useValue } of overrides) {
+    for (const {
+      provide,
+      useValue,
+    } of overrides) {
       builder.overrideProvider(provide).useValue(useValue)
     }
 

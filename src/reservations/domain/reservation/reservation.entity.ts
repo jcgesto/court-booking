@@ -92,15 +92,15 @@ export class Reservation {
    */
   activate(): boolean {
     if (
-      this._status === ReservationStatus.ACTIVE ||
-      this._status === ReservationStatus.COMPLETED
+      this._status === ReservationStatus.ACTIVE
+      || this._status === ReservationStatus.COMPLETED
     ) {
       return false
     }
 
     if (
-      this._status === ReservationStatus.EXPIRED ||
-      this._status === ReservationStatus.CANCELED
+      this._status === ReservationStatus.EXPIRED
+      || this._status === ReservationStatus.CANCELED
     ) {
       throw new ReservationStatusNotValidForActivationError(this._status)
     }
@@ -130,8 +130,7 @@ export class Reservation {
     const deadline = this.startTime.value.subtract({
       hours: deadlineInHours,
     })
-    const hasDeadlinePassed =
-      Temporal.PlainDateTime.compare(requestedAt, deadline) > 0
+    const hasDeadlinePassed = Temporal.PlainDateTime.compare(requestedAt, deadline) > 0
 
     if (hasDeadlinePassed) {
       throw new CancellationDeadlinePassedError(

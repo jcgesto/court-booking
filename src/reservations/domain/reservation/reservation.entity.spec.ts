@@ -30,7 +30,10 @@ describe('Reservation', () => {
     it('should create a reservation', () => {
       const courtUuid = newUuid<CourtUuid>()
       const customer = getCustomer()
-      const range = getReservationRange({ start: '10:00', end: '11:30' })
+      const range = getReservationRange({
+        start: '10:00',
+        end: '11:30',
+      })
 
       const reservation = Reservation.create(courtUuid, customer, range)
 
@@ -46,7 +49,10 @@ describe('Reservation', () => {
       const now = faker.date.recent()
       vi.useFakeTimers({ now })
 
-      const reservation = getReservation({ start: '10:00', end: '11:00' })
+      const reservation = getReservation({
+        start: '10:00',
+        end: '11:00',
+      })
 
       expect(reservation.expiresAt).toEqual(
         new Date(now.getTime() + EXPIRATION_TIME_IN_MINUTES * 60 * 1000),
@@ -55,7 +61,10 @@ describe('Reservation', () => {
 
     it('should generate a different uuid for each reservation', () => {
       const create = (): Reservation =>
-        getReservation({ start: '10:00', end: '11:00' })
+        getReservation({
+          start: '10:00',
+          end: '11:00',
+        })
 
       expect(create().uuid).not.toBe(create().uuid)
     })
@@ -72,8 +81,14 @@ describe('Reservation', () => {
         uuid,
         newUuid<CourtUuid>(),
         getCustomer(),
-        getReservationDate({ day, time: '10:00' }),
-        getReservationDate({ day, time: '11:00' }),
+        getReservationDate({
+          day,
+          time: '10:00',
+        }),
+        getReservationDate({
+          day,
+          time: '11:00',
+        }),
         expiresAt,
         status,
       )
@@ -91,12 +106,17 @@ describe('Reservation', () => {
           newUuid<ReservationUuid>(),
           newUuid<CourtUuid>(),
           getCustomer(),
-          getReservationDate({ day, time: '11:00' }),
-          getReservationDate({ day, time: '10:00' }),
+          getReservationDate({
+            day,
+            time: '11:00',
+          }),
+          getReservationDate({
+            day,
+            time: '10:00',
+          }),
           faker.date.past(),
           ReservationStatus.ACTIVE,
-        ),
-      ).toThrow('Start time must be before end time.')
+        )).toThrow('Start time must be before end time.')
     })
 
     it('should reject a reservation that ends on a later date', () => {
@@ -105,12 +125,17 @@ describe('Reservation', () => {
           newUuid<ReservationUuid>(),
           newUuid<CourtUuid>(),
           getCustomer(),
-          getReservationDate({ day: '2026-04-20', time: '23:00' }),
-          getReservationDate({ day: '2026-04-21', time: '00:30' }),
+          getReservationDate({
+            day: '2026-04-20',
+            time: '23:00',
+          }),
+          getReservationDate({
+            day: '2026-04-21',
+            time: '00:30',
+          }),
           faker.date.past(),
           ReservationStatus.ACTIVE,
-        ),
-      ).toThrow('Reservation must start and end on the same date.')
+        )).toThrow('Reservation must start and end on the same date.')
     })
   })
 
@@ -193,7 +218,11 @@ describe('Reservation', () => {
 
     const buildActiveReservation = (
       status: ReservationStatus = ReservationStatus.ACTIVE,
-    ) => buildReservation({ status, day: '2026-12-10', start: '10:00' }).build()
+    ) => buildReservation({
+      status,
+      day: '2026-12-10',
+      start: '10:00',
+    }).build()
 
     describe('when checking whether it can be canceled', () => {
       it.each([
@@ -205,8 +234,7 @@ describe('Reservation', () => {
           const reservation = buildActiveReservation()
 
           expect(() =>
-            reservation.ensureCanBeCanceled(requestedAt, DEADLINE_IN_HOURS),
-          ).not.toThrow()
+            reservation.ensureCanBeCanceled(requestedAt, DEADLINE_IN_HOURS)).not.toThrow()
           expect(reservation.status).toBe(ReservationStatus.ACTIVE)
         },
       )
@@ -222,8 +250,7 @@ describe('Reservation', () => {
           const reservation = buildActiveReservation(status)
 
           expect(() =>
-            reservation.ensureCanBeCanceled(deadline, DEADLINE_IN_HOURS),
-          ).toThrow(new ReservationStatusNotValidForCancellationError(status))
+            reservation.ensureCanBeCanceled(deadline, DEADLINE_IN_HOURS)).toThrow(new ReservationStatusNotValidForCancellationError(status))
         },
       )
 
@@ -231,8 +258,7 @@ describe('Reservation', () => {
         const reservation = buildActiveReservation()
 
         expect(() =>
-          reservation.ensureCanBeCanceled(afterDeadline, DEADLINE_IN_HOURS),
-        ).toThrow(
+          reservation.ensureCanBeCanceled(afterDeadline, DEADLINE_IN_HOURS)).toThrow(
           new CancellationDeadlinePassedError(
             afterDeadline,
             deadline,
@@ -247,8 +273,7 @@ describe('Reservation', () => {
           const reservation = buildActiveReservation()
 
           expect(() =>
-            reservation.ensureCanBeCanceled(deadline, deadlineInHours),
-          ).toThrow(new InvalidDeadlineInHoursError(deadlineInHours))
+            reservation.ensureCanBeCanceled(deadline, deadlineInHours)).toThrow(new InvalidDeadlineInHoursError(deadlineInHours))
         },
       )
     })
@@ -273,8 +298,7 @@ describe('Reservation', () => {
       const reservation = buildActiveReservation()
 
       expect(() =>
-        reservation.cancel(afterDeadline, DEADLINE_IN_HOURS),
-      ).toThrow(
+        reservation.cancel(afterDeadline, DEADLINE_IN_HOURS)).toThrow(
         new CancellationDeadlinePassedError(
           afterDeadline,
           deadline,

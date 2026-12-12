@@ -20,46 +20,43 @@ export class DrizzleCourtRepository implements CourtRepository {
   ) {}
 
   async findByUuid(uuid: CourtUuid): Promise<Court | null> {
-    const row =
-      await this.drizzleTransactionManager.executor.query.court.findFirst({
-        where: { uuid },
-        with: {
-          reservations: {
-            with: {
-              customer: true,
-            },
+    const row = await this.drizzleTransactionManager.executor.query.court.findFirst({
+      where: { uuid },
+      with: {
+        reservations: {
+          with: {
+            customer: true,
           },
         },
-      })
+      },
+    })
 
     return row ? courtMapper.toDomain(row) : null
   }
 
   async findByReservationUuid(uuid: ReservationUuid): Promise<Court | null> {
-    const row =
-      await this.drizzleTransactionManager.executor.query.court.findFirst({
-        where: {
-          reservations: {
-            uuid,
+    const row = await this.drizzleTransactionManager.executor.query.court.findFirst({
+      where: {
+        reservations: {
+          uuid,
+        },
+      },
+      with: {
+        reservations: {
+          with: {
+            customer: true,
           },
         },
-        with: {
-          reservations: {
-            with: {
-              customer: true,
-            },
-          },
-        },
-      })
+      },
+    })
 
     return row ? courtMapper.toDomain(row) : null
   }
 
   async existsByName(name: string): Promise<boolean> {
-    const court =
-      await this.drizzleTransactionManager.executor.query.court.findFirst({
-        where: { name },
-      })
+    const court = await this.drizzleTransactionManager.executor.query.court.findFirst({
+      where: { name },
+    })
 
     return !!court
   }
@@ -67,11 +64,9 @@ export class DrizzleCourtRepository implements CourtRepository {
   async save(entity: Court): Promise<void> {
     const courtRow = courtMapper.toPersistence(entity)
     const reservationRows = entity.activeAndPendingReservations.map((r) =>
-      reservationMapper.toPersistence(r),
-    )
+      reservationMapper.toPersistence(r))
     const customerRows = entity.activeAndPendingReservations.map((r) =>
-      customerMapper.toPersistence(r.customer, r.uuid),
-    )
+      customerMapper.toPersistence(r.customer, r.uuid))
 
     // Joins the use case's transaction, or opens its own outside one.
     await this.drizzleTransactionManager.run(async () => {

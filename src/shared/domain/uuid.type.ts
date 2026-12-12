@@ -9,8 +9,7 @@ export const newUuid = <T extends Uuid<string>>(): T => crypto.randomUUID() as T
  * (RFC 9562), in lowercase, with the version digit 4 and the variant digit
  * 8, 9, a or b.
  */
-const UUID_FORMAT =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+const UUID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 /**
  * Turns a string that comes from outside (an external service, a stored

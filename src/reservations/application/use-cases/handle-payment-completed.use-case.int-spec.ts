@@ -65,7 +65,10 @@ describe('HandlePaymentCompletedUseCase', () => {
   ): Promise<ReservationUuid> => {
     const reservationUuid = await saveReservation(reservation)
     await paymentRepository.save(
-      buildPayment({ ...payment, reservationUuid }).build(),
+      buildPayment({
+        ...payment,
+        reservationUuid,
+      }).build(),
     )
     return reservationUuid
   }
@@ -86,7 +89,10 @@ describe('HandlePaymentCompletedUseCase', () => {
     })
     expect(
       await paymentRepository.findByReservationUuid(reservationUuid),
-    ).toMatchObject({ status: PaymentStatus.COMPLETED, gatewayPaymentId })
+    ).toMatchObject({
+      status: PaymentStatus.COMPLETED,
+      gatewayPaymentId,
+    })
   })
 
   it('should issue the access token of the reservation', async () => {
@@ -127,8 +133,7 @@ describe('HandlePaymentCompletedUseCase', () => {
       expect(
         customerNotificationGateway.sendReservationConfirmed,
       ).toHaveBeenCalledOnce()
-      const [message] =
-        customerNotificationGateway.sendReservationConfirmed.mock.calls[0]
+      const [message] = customerNotificationGateway.sendReservationConfirmed.mock.calls[0]
       expect(message).toMatchObject({
         customerName: reservation.customer.fullName,
         customerEmail: reservation.customer.email.value,
@@ -201,7 +206,10 @@ describe('HandlePaymentCompletedUseCase', () => {
     const gatewayPaymentId = getGatewayPaymentId()
     const reservationUuid = await saveReservationWithPayment(
       { status: ReservationStatus.ACTIVE },
-      { status: PaymentStatus.COMPLETED, gatewayPaymentId },
+      {
+        status: PaymentStatus.COMPLETED,
+        gatewayPaymentId,
+      },
     )
 
     await useCase.execute(reservationUuid, getGatewayPaymentId())
@@ -211,7 +219,10 @@ describe('HandlePaymentCompletedUseCase', () => {
     })
     expect(
       await paymentRepository.findByReservationUuid(reservationUuid),
-    ).toMatchObject({ status: PaymentStatus.COMPLETED, gatewayPaymentId })
+    ).toMatchObject({
+      status: PaymentStatus.COMPLETED,
+      gatewayPaymentId,
+    })
   })
 
   it('should throw ReservationNotFoundError and leave an expired reservation unchanged', async () => {

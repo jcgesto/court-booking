@@ -46,7 +46,10 @@ export class StripeWebhookController {
     )
 
     if (event.action === InboundPaymentEventType.PAYMENT_COMPLETE) {
-      const { reservationUuid, gatewayPaymentId } = event
+      const {
+        reservationUuid,
+        gatewayPaymentId,
+      } = event
 
       try {
         await this.handlePaymentCompletedUseCase.execute(
@@ -66,7 +69,10 @@ export class StripeWebhookController {
     }
 
     if (event.action === InboundPaymentEventType.REFUND_UPDATED) {
-      const { gatewayPaymentId, refundId } = event
+      const {
+        gatewayPaymentId,
+        refundId,
+      } = event
 
       try {
         await this.handleRefundUpdatedUseCase.execute(

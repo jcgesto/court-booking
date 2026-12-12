@@ -4,6 +4,6 @@ export class NegativeAmountError extends DomainError {
   readonly code = 'NEGATIVE_AMOUNT'
 
   constructor() {
-    super("Amount can't be negative.")
+    super('Amount can\'t be negative.')
   }
 }

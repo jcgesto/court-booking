@@ -16,19 +16,17 @@ export class DrizzlePaymentRepository implements PaymentRepository {
   ) {}
 
   async findByUuid(uuid: PaymentUuid): Promise<Payment | null> {
-    const row =
-      await this.drizzleTransactionManager.executor.query.payment.findFirst({
-        where: { uuid },
-      })
+    const row = await this.drizzleTransactionManager.executor.query.payment.findFirst({
+      where: { uuid },
+    })
 
     return row ? paymentMapper.toDomain(row) : null
   }
 
   async findByReservationUuid(uuid: ReservationUuid): Promise<Payment | null> {
-    const row =
-      await this.drizzleTransactionManager.executor.query.payment.findFirst({
-        where: { reservationUuid: uuid },
-      })
+    const row = await this.drizzleTransactionManager.executor.query.payment.findFirst({
+      where: { reservationUuid: uuid },
+    })
 
     return row ? paymentMapper.toDomain(row) : null
   }
@@ -36,10 +34,9 @@ export class DrizzlePaymentRepository implements PaymentRepository {
   async findByGatewayPaymentId(
     gatewayPaymentId: string,
   ): Promise<Payment | null> {
-    const row =
-      await this.drizzleTransactionManager.executor.query.payment.findFirst({
-        where: { gatewayPaymentId },
-      })
+    const row = await this.drizzleTransactionManager.executor.query.payment.findFirst({
+      where: { gatewayPaymentId },
+    })
 
     return row ? paymentMapper.toDomain(row) : null
   }

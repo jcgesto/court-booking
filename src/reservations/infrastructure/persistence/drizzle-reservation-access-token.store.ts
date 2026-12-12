@@ -20,10 +20,16 @@ export class DrizzleReservationAccessTokenStore implements ReservationAccessToke
 
     await this.drizzleTransactionManager.executor
       .insert(reservationAccessToken)
-      .values({ reservationUuid, tokenHash })
+      .values({
+        reservationUuid,
+        tokenHash,
+      })
       .onConflictDoUpdate({
         target: reservationAccessToken.reservationUuid,
-        set: { tokenHash, createdAt: new Date() },
+        set: {
+          tokenHash,
+          createdAt: new Date(),
+        },
       })
 
     return token
@@ -33,12 +39,11 @@ export class DrizzleReservationAccessTokenStore implements ReservationAccessToke
     reservationUuid: ReservationUuid,
     token: string,
   ): Promise<boolean> {
-    const row =
-      await this.drizzleTransactionManager.executor.query.reservationAccessToken.findFirst(
-        {
-          where: { reservationUuid },
-        },
-      )
+    const row = await this.drizzleTransactionManager.executor.query.reservationAccessToken.findFirst(
+      {
+        where: { reservationUuid },
+      },
+    )
 
     if (!row) {
       return false

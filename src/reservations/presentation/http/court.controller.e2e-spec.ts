@@ -30,7 +30,10 @@ describe('CourtController (e2e)', () => {
   // Stripe is a boundary the project does not control: never called for real.
   const paymentGateway = createMock<PaymentGateway>()
   const testApp = useTestApp([
-    { provide: PaymentGateway, useValue: paymentGateway },
+    {
+      provide: PaymentGateway,
+      useValue: paymentGateway,
+    },
   ])
 
   beforeEach(() => {
@@ -50,7 +53,11 @@ describe('CourtController (e2e)', () => {
         .expect(HttpStatus.OK)
 
       expect(response.body).toEqual([
-        { uuid: court.uuid, name: court.name, sport: court.sport },
+        {
+          uuid: court.uuid,
+          name: court.name,
+          sport: court.sport,
+        },
       ])
     })
   })
@@ -58,7 +65,11 @@ describe('CourtController (e2e)', () => {
   describe('GET /court/:courtUuid/reservation', () => {
     it('should list the reservations of the court on the given day', async () => {
       const court = buildCourt()
-        .withReservation({ day: '2027-03-15', start: '10:00', end: '11:00' })
+        .withReservation({
+          day: '2027-03-15',
+          start: '10:00',
+          end: '11:00',
+        })
         .build()
       await testApp.app.get(CourtRepository).save(court)
       const [reservation] = court.activeAndPendingReservations
@@ -103,7 +114,10 @@ describe('CourtController (e2e)', () => {
         startTime: JSON.parse(JSON.stringify(reservation.startTime.value)),
         endTime: JSON.parse(JSON.stringify(reservation.endTime.value)),
         status: ReservationStatus.ACTIVE,
-        payment: { amount: payment.amount, status: PaymentStatus.COMPLETED },
+        payment: {
+          amount: payment.amount,
+          status: PaymentStatus.COMPLETED,
+        },
         customer: {
           fullName: reservation.customer.fullName,
           email: reservation.customer.email.value,
@@ -149,7 +163,10 @@ describe('CourtController (e2e)', () => {
         .add({ days: 7 })
         .toString()
       const court = buildCourt()
-        .withReservation({ day, status: ReservationStatus.ACTIVE })
+        .withReservation({
+          day,
+          status: ReservationStatus.ACTIVE,
+        })
         .build()
       await testApp.app.get(CourtRepository).save(court)
       const [reservation] = court.activeAndPendingReservations

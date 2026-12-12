@@ -29,19 +29,32 @@ describe('ListCourtReservationsUseCase', () => {
 
   const saveCourtWithReservationsTodayAndOtherDay = async () => {
     const court = buildCourt()
-      .withReservation({ day: TODAY, start: '10:00', end: '11:00' })
-      .withReservation({ day: OTHER_DAY, start: '10:00', end: '11:00' })
+      .withReservation({
+        day: TODAY,
+        start: '10:00',
+        end: '11:00',
+      })
+      .withReservation({
+        day: OTHER_DAY,
+        start: '10:00',
+        end: '11:00',
+      })
       .build()
     await courtRepository.save(court)
-    const [todayReservation, otherDayReservation] =
-      court.activeAndPendingReservations
-    return { court, todayReservation, otherDayReservation }
+    const [todayReservation, otherDayReservation] = court.activeAndPendingReservations
+    return {
+      court,
+      todayReservation,
+      otherDayReservation,
+    }
   }
 
   describe('when executing', () => {
     it('should list the reservations of the given day', async () => {
-      const { court, otherDayReservation } =
-        await saveCourtWithReservationsTodayAndOtherDay()
+      const {
+        court,
+        otherDayReservation,
+      } = await saveCourtWithReservationsTodayAndOtherDay()
 
       const reservations = await useCase.execute({
         uuid: court.uuid,
@@ -53,9 +66,11 @@ describe('ListCourtReservationsUseCase', () => {
       ])
     })
 
-    it("should list the reservations of today in the club's local time when no day is given", async () => {
-      const { court, todayReservation } =
-        await saveCourtWithReservationsTodayAndOtherDay()
+    it('should list the reservations of today in the club\'s local time when no day is given', async () => {
+      const {
+        court,
+        todayReservation,
+      } = await saveCourtWithReservationsTodayAndOtherDay()
 
       const reservations = await useCase.execute({ uuid: court.uuid })
 

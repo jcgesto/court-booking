@@ -40,7 +40,10 @@ describe('AdminCourtController', () => {
     })
 
     it('should reject an invalid body', async () => {
-      const body = { ...getCreateCourtBody(), name: undefined }
+      const body = {
+        ...getCreateCourtBody(),
+        name: undefined,
+      }
 
       await request(testController.app.getHttpServer())
         .post('/admin/court')

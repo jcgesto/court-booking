@@ -32,12 +32,18 @@ describe('DrizzleGetCourtReservationQuery', () => {
       .build()
     await drizzleCourtRepository.save(court)
     const [reservation] = court.activeAndPendingReservations
-    return { court, reservation }
+    return {
+      court,
+      reservation,
+    }
   }
 
   describe('when executing', () => {
     it('should return the reservation with its payment and its customer', async () => {
-      const { court, reservation } = await saveCourtWithReservation()
+      const {
+        court,
+        reservation,
+      } = await saveCourtWithReservation()
       await drizzlePaymentRepository.save(
         buildPayment({
           reservationUuid: reservation.uuid,
@@ -57,7 +63,10 @@ describe('DrizzleGetCourtReservationQuery', () => {
       expect(found?.endTime.toString()).toBe('2027-03-15T11:30:00')
       expect(found).toMatchObject({
         status: ReservationStatus.ACTIVE,
-        payment: { amount: 2400, status: PaymentStatus.COMPLETED },
+        payment: {
+          amount: 2400,
+          status: PaymentStatus.COMPLETED,
+        },
         customer: {
           fullName: reservation.customer.fullName,
           email: reservation.customer.email.value,
@@ -81,7 +90,10 @@ describe('DrizzleGetCourtReservationQuery', () => {
     })
 
     it('should return null for a reservation without a payment', async () => {
-      const { court, reservation } = await saveCourtWithReservation()
+      const {
+        court,
+        reservation,
+      } = await saveCourtWithReservation()
 
       const found = await adapter.execute({
         courtUuid: court.uuid,

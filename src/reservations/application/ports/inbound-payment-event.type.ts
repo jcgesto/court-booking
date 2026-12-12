@@ -6,8 +6,7 @@ export enum InboundPaymentEventType {
   REFUND_UPDATED = 'REFUND_UPDATED',
 }
 
-export type InboundPaymentEvent =
-  InboundPaymentCompleteEvent | InboundIgnoreEvent | InboundRefundUpdatedEvent
+export type InboundPaymentEvent = InboundPaymentCompleteEvent | InboundIgnoreEvent | InboundRefundUpdatedEvent
 
 export interface InboundPaymentCompleteEvent {
   action: InboundPaymentEventType.PAYMENT_COMPLETE

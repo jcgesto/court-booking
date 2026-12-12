@@ -25,7 +25,10 @@ describe('ReservationExpirationUseCase', () => {
 
   const testModule = useTestModule(
     [ReservationsModule],
-    [{ provide: PaymentGateway, useValue: paymentGateway }],
+    [{
+      provide: PaymentGateway,
+      useValue: paymentGateway,
+    }],
   )
 
   beforeAll(() => {
@@ -50,7 +53,10 @@ describe('ReservationExpirationUseCase', () => {
     await courtRepository.save(court)
     const [reservation] = court.activeAndPendingReservations
     await paymentRepository.save(
-      buildPayment({ reservationUuid: reservation.uuid, checkoutId }).build(),
+      buildPayment({
+        reservationUuid: reservation.uuid,
+        checkoutId,
+      }).build(),
     )
     return reservation.uuid
   }

@@ -19,16 +19,21 @@ import { relations } from './relations.js'
       useFactory: (config: ConfigService) => ({
         drizzle,
         connection: postgresConnection((name) =>
-          config.getOrThrow<string>(name),
-        ),
+          config.getOrThrow<string>(name)),
         relations,
       }),
     }),
   ],
   providers: [
     DrizzleTransactionManager,
-    { provide: TransactionManager, useExisting: DrizzleTransactionManager },
-    { provide: LockManager, useClass: PostgresLockManager },
+    {
+      provide: TransactionManager,
+      useExisting: DrizzleTransactionManager,
+    },
+    {
+      provide: LockManager,
+      useClass: PostgresLockManager,
+    },
   ],
   exports: [DrizzleTransactionManager, TransactionManager, LockManager],
 })

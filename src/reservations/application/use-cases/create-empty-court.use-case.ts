@@ -10,7 +10,11 @@ export interface CreateEmptyCourtInput {
   name: string
   sport: Sport
   costPerSlot: number
-  operatingIntervals: { weekDay: Weekday; start: string; end: string }[]
+  operatingIntervals: {
+    weekDay: Weekday
+    start: string
+    end: string
+  }[]
 }
 
 @Injectable()
@@ -31,8 +35,7 @@ export class CreateEmptyCourtUseCase {
         interval.weekDay,
         interval.start,
         interval.end,
-      ),
-    )
+      ))
 
     const court = Court.create(
       input.name,

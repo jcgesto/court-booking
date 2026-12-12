@@ -131,8 +131,8 @@ export class Payment {
   confirmRefund(): void {
     // A failed refund is final, so a confirmation that arrives later changes nothing.
     if (
-      this._status === PaymentStatus.REFUND_CONFIRMED ||
-      this._status === PaymentStatus.REFUND_FAILED
+      this._status === PaymentStatus.REFUND_CONFIRMED
+      || this._status === PaymentStatus.REFUND_FAILED
     ) {
       return
     }
@@ -150,8 +150,8 @@ export class Payment {
     }
 
     if (
-      this._status !== PaymentStatus.REFUND_REQUESTED &&
-      this._status !== PaymentStatus.REFUND_CONFIRMED
+      this._status !== PaymentStatus.REFUND_REQUESTED
+      && this._status !== PaymentStatus.REFUND_CONFIRMED
     ) {
       throw new InvalidStatusForRefundFailureError(this._status)
     }

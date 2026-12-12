@@ -54,7 +54,10 @@ describe('MailCustomerNotificationGateway', () => {
         mail: ReservationConfirmedMail,
       })
       expect(sent.to).toEqual([
-        { name: message.customerName, address: message.customerEmail },
+        {
+          name: message.customerName,
+          address: message.customerEmail,
+        },
       ])
     })
 

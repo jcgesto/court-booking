@@ -35,9 +35,18 @@ import { EnvironmentGetClubSettingsQuery } from './infrastructure/environment-ge
   imports: [],
   controllers: [AdminCourtController, CourtController, StripeWebhookController],
   providers: [
-    { provide: CourtRepository, useClass: DrizzleCourtRepository },
-    { provide: PaymentRepository, useClass: DrizzlePaymentRepository },
-    { provide: PaymentGateway, useClass: StripePaymentGateway },
+    {
+      provide: CourtRepository,
+      useClass: DrizzleCourtRepository,
+    },
+    {
+      provide: PaymentRepository,
+      useClass: DrizzlePaymentRepository,
+    },
+    {
+      provide: PaymentGateway,
+      useClass: StripePaymentGateway,
+    },
     {
       provide: CustomerNotificationGateway,
       useClass: MailCustomerNotificationGateway,

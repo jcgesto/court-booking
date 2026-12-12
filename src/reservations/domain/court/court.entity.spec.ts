@@ -27,7 +27,10 @@ describe('Court', () => {
     it('should create a court with no reservations', () => {
       const name = faker.location.street()
       const sport = faker.helpers.enumValue(Sport)
-      const costPerSlot = faker.number.int({ min: 1, max: 5000 })
+      const costPerSlot = faker.number.int({
+        min: 1,
+        max: 5000,
+      })
       const operatingIntervals = [
         getOperatingInterval({
           weekDay: Weekday.MONDAY,
@@ -81,8 +84,7 @@ describe('Court', () => {
                 end: end2,
               }),
             ],
-          }),
-        ).toThrow(OverlappingOperatingIntervalsError)
+          })).toThrow(OverlappingOperatingIntervalsError)
       },
     )
 
@@ -128,7 +130,10 @@ describe('Court', () => {
   describe('when restoring a court', () => {
     it('should keep the stored uuid, cost per slot and reservations', () => {
       const uuid = newUuid<CourtUuid>()
-      const costPerSlot = faker.number.int({ min: 1, max: 5000 })
+      const costPerSlot = faker.number.int({
+        min: 1,
+        max: 5000,
+      })
       const operatingIntervals = [
         getOperatingInterval({
           weekDay: Weekday.MONDAY,
@@ -158,7 +163,10 @@ describe('Court', () => {
           newUuid<CourtUuid>(),
           faker.location.street(),
           faker.helpers.enumValue(Sport),
-          faker.number.int({ min: 1, max: 5000 }),
+          faker.number.int({
+            min: 1,
+            max: 5000,
+          }),
           [
             getOperatingInterval({
               weekDay: Weekday.MONDAY,
@@ -172,8 +180,7 @@ describe('Court', () => {
             }),
           ],
           [],
-        ),
-      ).toThrow(OverlappingOperatingIntervalsError)
+        )).toThrow(OverlappingOperatingIntervalsError)
     })
   })
 
@@ -192,7 +199,11 @@ describe('Court', () => {
     // A Monday court that already has a reservation from 10:00 to 11:00.
     const getMondayCourtWithReservation = (): Court =>
       buildMondayCourt()
-        .withReservation({ day: MONDAY, start: '10:00', end: '11:00' })
+        .withReservation({
+          day: MONDAY,
+          start: '10:00',
+          end: '11:00',
+        })
         .build()
 
     it('should add a reservation that fits an interval of its weekday', () => {
@@ -218,7 +229,11 @@ describe('Court', () => {
 
       const { amount } = court.reserveCourt(
         getCustomer(),
-        getReservationRange({ day: MONDAY, start: '10:00', end: '11:30' }),
+        getReservationRange({
+          day: MONDAY,
+          start: '10:00',
+          end: '11:30',
+        }),
       )
 
       expect(amount).toBe(3 * court.costPerSlot)
@@ -229,7 +244,11 @@ describe('Court', () => {
 
       court.reserveCourt(
         getCustomer(),
-        getReservationRange({ day: MONDAY, start: '09:00', end: '21:00' }),
+        getReservationRange({
+          day: MONDAY,
+          start: '09:00',
+          end: '21:00',
+        }),
       )
 
       expect(court.activeAndPendingReservations).toHaveLength(1)
@@ -245,9 +264,12 @@ describe('Court', () => {
       expect(() =>
         court.reserveCourt(
           getCustomer(),
-          getReservationRange({ day: MONDAY, start, end }),
-        ),
-      ).toThrow(ReservationOutsideOperatingHoursError)
+          getReservationRange({
+            day: MONDAY,
+            start,
+            end,
+          }),
+        )).toThrow(ReservationOutsideOperatingHoursError)
       expect(court.activeAndPendingReservations).toEqual([])
     })
 
@@ -257,9 +279,12 @@ describe('Court', () => {
       expect(() =>
         court.reserveCourt(
           getCustomer(),
-          getReservationRange({ day: TUESDAY, start: '10:00', end: '11:00' }),
-        ),
-      ).toThrow(ReservationOutsideOperatingHoursError)
+          getReservationRange({
+            day: TUESDAY,
+            start: '10:00',
+            end: '11:00',
+          }),
+        )).toThrow(ReservationOutsideOperatingHoursError)
     })
 
     it('should use the hours of the reservation weekday', () => {
@@ -281,9 +306,12 @@ describe('Court', () => {
       expect(() =>
         court.reserveCourt(
           getCustomer(),
-          getReservationRange({ day: TUESDAY, start: '10:00', end: '11:00' }),
-        ),
-      ).toThrow(ReservationOutsideOperatingHoursError)
+          getReservationRange({
+            day: TUESDAY,
+            start: '10:00',
+            end: '11:00',
+          }),
+        )).toThrow(ReservationOutsideOperatingHoursError)
     })
 
     it.each([
@@ -300,9 +328,12 @@ describe('Court', () => {
         expect(() =>
           court.reserveCourt(
             getCustomer(),
-            getReservationRange({ day: MONDAY, start, end }),
-          ),
-        ).toThrow(ReservationOverlapError)
+            getReservationRange({
+              day: MONDAY,
+              start,
+              end,
+            }),
+          )).toThrow(ReservationOverlapError)
         expect(court.activeAndPendingReservations).toEqual([existing])
       },
     )
@@ -317,7 +348,11 @@ describe('Court', () => {
 
         court.reserveCourt(
           getCustomer(),
-          getReservationRange({ day: MONDAY, start, end }),
+          getReservationRange({
+            day: MONDAY,
+            start,
+            end,
+          }),
         )
 
         expect(court.activeAndPendingReservations).toHaveLength(2)
@@ -329,7 +364,11 @@ describe('Court', () => {
 
       court.reserveCourt(
         getCustomer(),
-        getReservationRange({ day: NEXT_MONDAY, start: '10:00', end: '11:00' }),
+        getReservationRange({
+          day: NEXT_MONDAY,
+          start: '10:00',
+          end: '11:00',
+        }),
       )
 
       expect(court.activeAndPendingReservations).toHaveLength(2)
@@ -358,8 +397,14 @@ describe('Court', () => {
   describe('when finding a reservation', () => {
     it('should return the reservation of the court with that uuid', () => {
       const court = buildCourt()
-        .withReservation({ start: '10:00', end: '11:00' })
-        .withReservation({ start: '12:00', end: '13:00' })
+        .withReservation({
+          start: '10:00',
+          end: '11:00',
+        })
+        .withReservation({
+          start: '12:00',
+          end: '13:00',
+        })
         .build()
       const [, reservation] = court.activeAndPendingReservations
 
@@ -399,8 +444,7 @@ describe('Court', () => {
       const court = buildCourt().withReservation().build()
 
       expect(() =>
-        court.activateReservation(newUuid<ReservationUuid>()),
-      ).toThrow(ReservationNotFoundError)
+        court.activateReservation(newUuid<ReservationUuid>())).toThrow(ReservationNotFoundError)
     })
   })
 
@@ -429,8 +473,7 @@ describe('Court', () => {
             reservation.uuid,
             deadline,
             DEADLINE_IN_HOURS,
-          ),
-        ).not.toThrow()
+          )).not.toThrow()
         expect(reservation.status).toBe(ReservationStatus.ACTIVE)
       })
 
@@ -443,8 +486,7 @@ describe('Court', () => {
             reservation.uuid,
             afterDeadline,
             DEADLINE_IN_HOURS,
-          ),
-        ).toThrow(
+          )).toThrow(
           new CancellationDeadlinePassedError(
             afterDeadline,
             deadline,
@@ -461,8 +503,7 @@ describe('Court', () => {
             newUuid<ReservationUuid>(),
             deadline,
             DEADLINE_IN_HOURS,
-          ),
-        ).toThrow(new ReservationNotFoundError())
+          )).toThrow(new ReservationNotFoundError())
       })
     })
 
@@ -483,8 +524,7 @@ describe('Court', () => {
           newUuid<ReservationUuid>(),
           deadline,
           DEADLINE_IN_HOURS,
-        ),
-      ).toThrow(new ReservationNotFoundError())
+        )).toThrow(new ReservationNotFoundError())
     })
 
     describe('when its payment has already been refunded', () => {
@@ -501,8 +541,7 @@ describe('Court', () => {
         const court = buildCourtWithActiveReservation()
 
         expect(() =>
-          court.cancelReservationAfterRefund(newUuid<ReservationUuid>()),
-        ).toThrow(new ReservationNotFoundError())
+          court.cancelReservationAfterRefund(newUuid<ReservationUuid>())).toThrow(new ReservationNotFoundError())
       })
     })
   })

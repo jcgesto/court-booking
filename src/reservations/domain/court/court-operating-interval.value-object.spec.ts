@@ -13,8 +13,14 @@ describe('CourtOperatingInterval', () => {
   describe('when creating a court operating interval value object', () => {
     it('should create an interval on the hour or half-hour', () => {
       const weekDay = randomWeekday()
-      const startHour = faker.number.int({ min: 0, max: 22 })
-      const endHour = faker.number.int({ min: startHour + 1, max: 23 })
+      const startHour = faker.number.int({
+        min: 0,
+        max: 22,
+      })
+      const endHour = faker.number.int({
+        min: startHour + 1,
+        max: 23,
+      })
       const start = time(startHour, randomMinutes())
       const end = time(endHour, randomMinutes())
 
@@ -26,7 +32,10 @@ describe('CourtOperatingInterval', () => {
     })
 
     it('should create an interval that lasts half an hour', () => {
-      const hour = faker.number.int({ min: 0, max: 23 })
+      const hour = faker.number.int({
+        min: 0,
+        max: 23,
+      })
 
       const interval = CourtOperatingInterval.create(
         randomWeekday(),
@@ -47,8 +56,7 @@ describe('CourtOperatingInterval', () => {
       ['text that is not a time', 'nine'],
     ])('should reject a start time with %s', (_case, start) => {
       expect(() =>
-        CourtOperatingInterval.create(randomWeekday(), start, '23:00:00'),
-      ).toThrow('Operating hours must be on the hour or half-hour.')
+        CourtOperatingInterval.create(randomWeekday(), start, '23:00:00')).toThrow('Operating hours must be on the hour or half-hour.')
     })
 
     it.each([
@@ -57,32 +65,38 @@ describe('CourtOperatingInterval', () => {
       ['an hour above 23', '24:00:00'],
     ])('should reject an end time with %s', (_case, end) => {
       expect(() =>
-        CourtOperatingInterval.create(randomWeekday(), '08:00:00', end),
-      ).toThrow('Operating hours must be on the hour or half-hour.')
+        CourtOperatingInterval.create(randomWeekday(), '08:00:00', end)).toThrow('Operating hours must be on the hour or half-hour.')
     })
 
     it('should reject an interval whose start equals its end', () => {
       const instant = time(
-        faker.number.int({ min: 0, max: 23 }),
+        faker.number.int({
+          min: 0,
+          max: 23,
+        }),
         randomMinutes(),
       )
 
       expect(() =>
-        CourtOperatingInterval.create(randomWeekday(), instant, instant),
-      ).toThrow('Operating hours start time must be before end time.')
+        CourtOperatingInterval.create(randomWeekday(), instant, instant)).toThrow('Operating hours start time must be before end time.')
     })
 
     it('should reject an interval whose start is after its end', () => {
-      const endHour = faker.number.int({ min: 0, max: 22 })
-      const startHour = faker.number.int({ min: endHour + 1, max: 23 })
+      const endHour = faker.number.int({
+        min: 0,
+        max: 22,
+      })
+      const startHour = faker.number.int({
+        min: endHour + 1,
+        max: 23,
+      })
 
       expect(() =>
         CourtOperatingInterval.create(
           randomWeekday(),
           time(startHour, randomMinutes()),
           time(endHour, randomMinutes()),
-        ),
-      ).toThrow('Operating hours start time must be before end time.')
+        )).toThrow('Operating hours start time must be before end time.')
     })
   })
 })

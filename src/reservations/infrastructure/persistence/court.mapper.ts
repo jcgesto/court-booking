@@ -21,8 +21,8 @@ export const courtMapper = {
   ): Court {
     const activeAndPendingReservations = row.reservations.filter(
       (reservation) =>
-        reservation.status === ReservationStatus.ACTIVE ||
-        reservation.status === ReservationStatus.PENDING,
+        reservation.status === ReservationStatus.ACTIVE
+        || reservation.status === ReservationStatus.PENDING,
     )
 
     const operatingIntervals = row.operatingIntervals.map((interval) =>
@@ -30,8 +30,7 @@ export const courtMapper = {
         interval.weekDay,
         interval.start,
         interval.end,
-      ),
-    )
+      ))
 
     return Court.restore(
       row.uuid,
@@ -40,8 +39,7 @@ export const courtMapper = {
       row.costPerSlot,
       operatingIntervals,
       activeAndPendingReservations.map((reservation) =>
-        reservationMapper.toDomain(reservation),
-      ),
+        reservationMapper.toDomain(reservation)),
     )
   },
 

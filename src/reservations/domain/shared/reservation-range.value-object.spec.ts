@@ -9,8 +9,14 @@ describe('ReservationRange', () => {
   describe('when creating a reservation range', () => {
     it('should keep its start and end', () => {
       const day = getRandomDay()
-      const start = getReservationDate({ day, time: '10:00' })
-      const end = getReservationDate({ day, time: '11:30' })
+      const start = getReservationDate({
+        day,
+        time: '10:00',
+      })
+      const end = getReservationDate({
+        day,
+        time: '11:30',
+      })
 
       const range = ReservationRange.create(start, end)
 
@@ -26,19 +32,29 @@ describe('ReservationRange', () => {
 
       expect(() =>
         ReservationRange.create(
-          getReservationDate({ day, time: start }),
-          getReservationDate({ day, time: end }),
-        ),
-      ).toThrow('Start time must be before end time.')
+          getReservationDate({
+            day,
+            time: start,
+          }),
+          getReservationDate({
+            day,
+            time: end,
+          }),
+        )).toThrow('Start time must be before end time.')
     })
 
     it('should reject a range that ends on a later date', () => {
       expect(() =>
         ReservationRange.create(
-          getReservationDate({ day: '2026-04-20', time: '23:00' }),
-          getReservationDate({ day: '2026-04-21', time: '00:30' }),
-        ),
-      ).toThrow('Reservation must start and end on the same date.')
+          getReservationDate({
+            day: '2026-04-20',
+            time: '23:00',
+          }),
+          getReservationDate({
+            day: '2026-04-21',
+            time: '00:30',
+          }),
+        )).toThrow('Reservation must start and end on the same date.')
     })
   })
 
@@ -50,7 +66,10 @@ describe('ReservationRange', () => {
     ])(
       'should count the slots of a range lasting %s',
       (_case, start, end, slots) => {
-        const range = getReservationRange({ start, end })
+        const range = getReservationRange({
+          start,
+          end,
+        })
 
         expect(range.getReservationSlots()).toBe(slots)
       },

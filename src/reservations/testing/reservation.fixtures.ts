@@ -28,5 +28,9 @@ export const getReservation = ({
   Reservation.create(
     courtUuid,
     customer,
-    getReservationRange({ day, start, end }),
+    getReservationRange({
+      day,
+      start,
+      end,
+    }),
   )

@@ -20,16 +20,15 @@ export class HandleRefundUpdatedUseCase {
   ) {}
 
   async execute(gatewayPaymentId: string, refundId: string): Promise<void> {
-    const payment =
-      await this.paymentRepository.findByGatewayPaymentId(gatewayPaymentId)
+    const payment = await this.paymentRepository.findByGatewayPaymentId(gatewayPaymentId)
 
     if (!payment) {
       throw new PaymentNotFoundError()
     }
 
     if (
-      payment.gatewayRefundId !== null &&
-      payment.gatewayRefundId !== refundId
+      payment.gatewayRefundId !== null
+      && payment.gatewayRefundId !== refundId
     ) {
       this.logger.warn('Refund of a payment that already has another refund', {
         gatewayPaymentId,

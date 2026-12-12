@@ -33,6 +33,9 @@ export const getCourt = ({
   operatingIntervals,
   name = faker.company.name(),
   sport = faker.helpers.enumValue(Sport),
-  costPerSlot = faker.number.int({ min: 1, max: 5000 }),
+  costPerSlot = faker.number.int({
+    min: 1,
+    max: 5000,
+  }),
 }: CourtOptions): Court =>
   Court.create(name, sport, costPerSlot, operatingIntervals)

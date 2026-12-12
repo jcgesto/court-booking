@@ -17,31 +17,30 @@ export class DrizzleListCourtReservationsQuery implements ListCourtReservationsQ
   async execute(
     input: ListCourtReservationsQueryInput,
   ): Promise<ListCourtReservationsQueryResult[]> {
-    const reservations =
-      await this.drizzleTransactionManager.executor.query.reservation.findMany({
-        columns: {
-          uuid: true,
-          startTime: true,
-          endTime: true,
+    const reservations = await this.drizzleTransactionManager.executor.query.reservation.findMany({
+      columns: {
+        uuid: true,
+        startTime: true,
+        endTime: true,
+      },
+      where: {
+        courtUuid: input.uuid,
+        status: {
+          OR: [
+            ReservationStatus.PENDING,
+            ReservationStatus.ACTIVE,
+            ReservationStatus.COMPLETED,
+          ],
         },
-        where: {
-          courtUuid: input.uuid,
-          status: {
-            OR: [
-              ReservationStatus.PENDING,
-              ReservationStatus.ACTIVE,
-              ReservationStatus.COMPLETED,
-            ],
-          },
-          startTime: {
-            lt: input.day.add({ days: 1 }).toPlainDateTime().toString(),
-          },
-          endTime: { gt: input.day.toPlainDateTime().toString() },
+        startTime: {
+          lt: input.day.add({ days: 1 }).toPlainDateTime().toString(),
         },
-        orderBy: {
-          startTime: 'asc',
-        },
-      })
+        endTime: { gt: input.day.toPlainDateTime().toString() },
+      },
+      orderBy: {
+        startTime: 'asc',
+      },
+    })
 
     return reservations.map((r) => ({
       uuid: r.uuid,

@@ -5,7 +5,12 @@ import { customer } from './customer.table.js'
 import { payment } from './payment.table.js'
 
 export const reservationRelations = defineRelationsPart(
-  { court, reservation, customer, payment },
+  {
+    court,
+    reservation,
+    customer,
+    payment,
+  },
   (r) => ({
     court: {
       reservations: r.many.reservation(),
