@@ -62,13 +62,19 @@ pnpm install
 
 ### 2. Prepare the Stripe sandbox (once)
 
-In the Stripe Dashboard, inside a sandbox:
+The application charges on a club's Stripe connected account, so the sandbox needs Connect and a test club. In the Stripe Dashboard, inside a sandbox:
 
-1. Create a **restricted key** with these permissions: Checkout Sessions (Write), Charges and Refunds (Write), PaymentIntents (Read) and Tax Rates (Read).
-2. Create a **tax rate**: VAT, 21 %, inclusive, country ES.
-3. Connect the Stripe CLI to the sandbox: `stripe login`.
+1. Enable **Connect**, choosing "Your merchants collect payments directly".
+2. Create the **test club's connected account** and complete its onboarding with Stripe's test data, until `card_payments` is `active`.
+3. Create a **restricted key** with these permissions, each one both "In your account" and "In connected accounts": Checkout Sessions (Write), Charges and Refunds (Write), PaymentIntents (Read) and Tax Rates (Read). The "In connected accounts" column only shows up when creating a new key, not when editing one.
+4. Connect the Stripe CLI to the sandbox: `stripe login`.
+5. Create the **tax rate on the club's account**, not on the platform's: VAT, 21 %, inclusive, country ES. A payment on the club's account rejects the platform's rate.
 
-The details, and why each permission is needed, are in [docs/payments.md](docs/payments.md).
+   ```sh
+   stripe tax_rates create --stripe-account <acct_…> -d display_name=IVA -d tax_type=vat -d percentage=21 -d inclusive=true -d country=ES
+   ```
+
+The details, how the test club was created and why each permission is needed, are in "Stripe Connect" and "Stripe setup" in [docs/payments.md](docs/payments.md).
 
 ### 3. Create the `.env` file
 
@@ -77,8 +83,8 @@ Copy `.env.example` to `.env` and fill it in:
 | Variable | Value |
 | --- | --- |
 | `STRIPE_SECRET_KEY` | The restricted key from step 2 (`rk_test_…`) |
-| `STRIPE_TAX_RATE_ID` | The id of the tax rate from step 2 (`txr_…`) |
-| `STRIPE_CONNECTED_ACCOUNT_ID` | The id of the test club's connected account (`acct_…`) |
+| `STRIPE_TAX_RATE_ID` | The id of the tax rate on the club's account from step 2 (`txr_…`) |
+| `STRIPE_CONNECTED_ACCOUNT_ID` | The id of the test club's connected account from step 2 (`acct_…`) |
 | `STRIPE_WEBHOOK_SECRET` | The output of `stripe listen --print-secret` (`whsec_…`) |
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | Any values you choose. They create the database user the first time the container starts |
 | `POSTGRES_HOST`, `POSTGRES_PORT`, `LOCAL_TIME_ZONE`, `FRONTEND_BASE_URL` | Already filled in; leave them as they are |
@@ -109,8 +115,10 @@ It listens on http://localhost:3000, which answers `Hello world`, and restarts o
 In a second terminal, and keep it running:
 
 ```sh
-stripe listen --forward-to localhost:3000/stripe/webhook
+stripe listen --events checkout.session.completed,refund.created,refund.updated,refund.failed --forward-to localhost:3000/stripe/webhook
 ```
+
+It forwards the events the webhook handles, those of the club's connected account included.
 
 Without it, payments are never confirmed: the reservations stay pending until they expire.
 

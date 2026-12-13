@@ -48,13 +48,12 @@ Hecho el 2026-12-11 y el 2026-12-12, a mano y sin código (fase 1 de la issue "C
 - **Ciclo completo en la cuenta del club.** La clave restringida de la aplicación creó la sesión con `price_data` y el tipo de IVA del club. Tras pagar con una tarjeta de prueba, la sesión quedó `complete` / `paid`, y un reembolso por `payment_intent` quedó `succeeded`. La página de pago dice "Pay Club JC".
 - **Los objetos viven en la cuenta del club.** El pago y el reembolso solo se encuentran con la cabecera `Stripe-Account`. Sin ella, Stripe responde `resource_missing`, como si no existieran.
 - **Eventos de webhook.** `stripe listen --events-from @accounts` recibió los eventos de la cuenta del club, cada uno con `account` igual al `acct_…` del club. Entre ellos llegaron `checkout.session.completed`, `refund.created` y `refund.updated`, con el metadato `bookingId` que envía la aplicación. No siempre llegan en orden: `payment_intent.created` llegó después de `payment_intent.succeeded`.
+- **Ciclo completo a través de la aplicación.** Hecho el 2026-12-13, con la aplicación y `stripe listen` en local. Una reserva creó la sesión en la cuenta del club, con el tipo de IVA del club. Tras pagar con una tarjeta de prueba, el webhook procesó el `checkout.session.completed` del club y la reserva pasó a `ACTIVE`. Al cancelarla como club, el pago se reembolsó en la cuenta del club, y el webhook procesó `refund.created` y `refund.updated`, que dejaron el pago en `REFUND_CONFIRMED`. Los eventos llegaron con `2026-10-28.endive`, la versión por defecto de la cuenta, también al pedirlos a la API, y la aplicación, con `2026-11-18.endive`, los procesó bien.
 
 ### Sin comprobar
 
 - Si el programa de facturación puede leer los pagos de la cuenta conectada de un club, sobre todo cuando el club no tiene el panel completo.
 - Si `/v2/core/accounts` y `/v2/core/account_links` necesitan una versión preview de la API: la guía de Stripe usa `2026-11-18.preview`, y el proyecto usa `2026-11-18.endive`. El club de prueba se creó desde la CLI, y no se sabe qué versión envió la CLI, así que sigue abierto para el código de la aplicación. La Account Session del alta integrada sigue en la v1 (`/v1/account_sessions`).
-- La versión de la API de los eventos de Connect. Los recibidos con `stripe listen` llegaron con `2026-10-28.endive`, la versión por defecto de la cuenta, mientras que la aplicación usa `2026-11-18.endive`.
-- Que la aplicación valide y procese un evento de una cuenta conectada. Los eventos solo se recibieron con `stripe listen`, sin reenviarlos al backend.
 - Las tarifas de Connect en cada configuración.
 - Si un club que ya tiene cuenta de Stripe puede vincularla, o Accounts v2 siempre crea una nueva. La primera pantalla del alta ofrece "Have a Stripe account? You can use the same email address", pero no se probó.
 
@@ -120,6 +119,7 @@ Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una 
 - Conectada al sandbox con `stripe login`. Lo hace el desarrollador, porque es su sesión. La autorización caduca a los 90 días; se renueva repitiendo `stripe login`.
 - Para comprobar a qué cuenta está conectada: `stripe whoami --format json`.
 - `stripe listen` recibe los eventos del sandbox. Con `--forward-to localhost:3000/<ruta del webhook>` los reenvía al backend.
+- Desde la versión 1.55.10, `stripe listen` necesita saber qué eventos recibir: `--events` con una lista, `--all-snapshot` o `--all-thin`. Sin ellos falla con "must specify events to forward". El proyecto indica los cuatro eventos que procesa el webhook.
 - Por defecto `stripe listen` recibe los eventos de la plataforma y de sus cuentas conectadas (`--events-from all`). `--events-from @accounts` recibe solo los de las cuentas conectadas. Los eventos de Connect se reenvían a `--forward-connect-to`, que por defecto es la misma URL que `--forward-to`.
 - Para actuar sobre la cuenta conectada de un club desde la CLI: `--stripe-account=acct_…`.
 - Nunca se usa `--live`.
@@ -128,7 +128,7 @@ Cada entorno (local, staging, CI) tiene su propia clave, para poder revocar una 
 
 - El webhook procesa `checkout.session.completed`, `refund.created`, `refund.updated` y `refund.failed` de la cuenta conectada del club. Cualquier otro evento se acepta y se ignora.
 - Un evento de cualquier otra cuenta se acepta, se ignora y se registra como aviso con sus ids (`eventId`, `eventType`, `account`). Eso incluye los eventos de la propia plataforma, que llegan sin `account`. Un aviso por cada evento es la señal de un `STRIPE_CONNECTED_ACCOUNT_ID` equivocado: no se confirmaría ningún pago.
-- `stripe listen` reenvía todos los eventos, también los de las cuentas conectadas (`--forward-connect-to` toma por defecto la URL de `--forward-to`), así que en local no hay que configurar nada; los eventos de la propia plataforma muestran el aviso. El endpoint del webhook que se cree en el Dashboard para cualquier otro entorno debe escuchar los eventos de las cuentas conectadas y estar suscrito a estos cuatro eventos.
+- `stripe listen --events checkout.session.completed,refund.created,refund.updated,refund.failed` reenvía esos eventos, también los de las cuentas conectadas (`--forward-connect-to` toma por defecto la URL de `--forward-to`), así que en local no hay que configurar nada más; los eventos de esos tipos de la propia plataforma muestran el aviso. El endpoint del webhook que se cree en el Dashboard para cualquier otro entorno debe escuchar los eventos de las cuentas conectadas y estar suscrito a estos cuatro eventos.
 
 ### Resultados de la prueba
 
