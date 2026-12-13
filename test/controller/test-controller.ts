@@ -2,7 +2,7 @@ import { createMock } from '@golevelup/ts-vitest'
 import type { INestApplication, Type } from '@nestjs/common'
 import { Test, type TestingModule } from '@nestjs/testing'
 import type { App } from 'supertest/types.js'
-import { configureApp } from '../../src/app.setup.js'
+import { appOptions, configureApp } from '../../src/app.setup.js'
 
 /**
  * Call at the top of a controller test file. It starts an application with
@@ -26,9 +26,7 @@ export const useTestController = (
       .useMocker(() => createMock())
       .compile()
 
-    // The same option as main.ts: the Stripe webhook signature is verified
-    // over the raw body.
-    app = moduleRef.createNestApplication({ rawBody: true })
+    app = moduleRef.createNestApplication(appOptions)
     configureApp(app)
     await app.init()
   })

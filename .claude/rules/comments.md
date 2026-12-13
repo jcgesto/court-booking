@@ -3,18 +3,88 @@ paths:
   - "src/**/*.ts"
   - "test/**/*.ts"
 ---
+
 # Comments
 
-- Write a comment only if it says something the code cannot say: why something that is not obvious is done, a constraint from outside (from Stripe, from PostgreSQL, from a regulation), or a TODO with what is missing and when. If it repeats what a name, a value or the type already says, do not write it:
+When a task ends, a hook (`.claude/hooks/guard-added-comments.cjs`) lists the comment lines added in `src/`, tests excluded, and asks to go down a ladder for each one: a better name, a function or a named boolean, a test, the fact's natural home, and only then a comment, justified in the reply. These rules show what each step looks like.
 
-  ```ts
-  // No: it repeats the constant's name and its value.
-  const DEADLINE_IN_HOURS_BY_REQUESTER = {
-    // Up to 24 hours before the reservation starts.
-    [CancellationRequester.CUSTOMER]: 24,
-  }
-  ```
+## Say it in the code first
 
-- Before explaining something with a comment, try saying it with a better name.
-- A method's JSDoc first says what it does, then the `@param` lines that need explaining, as in `Reservation` (`reservation.entity.ts`). Never a lone note about a single parameter.
-- Tests have no comments explaining the test: its name explains it.
+A comment next to a condition usually explains what the condition means. A name says it where the value is used, and it cannot drift from the code the way a comment can.
+
+❌ **AVOID** — a comment that explains the condition:
+
+```ts
+// The platform's own events come without an account. Locally, `stripe listen` forwards them too.
+if (event.account !== payments.accountId) {
+  return { action: InboundPaymentEventType.IGNORE }
+}
+```
+
+✅ **PREFER** — a named boolean that says it:
+
+```ts
+const isClubEvent = event.account === payments.accountId
+
+if (!isClubEvent) {
+  return { action: InboundPaymentEventType.IGNORE }
+}
+```
+
+## Put the reason where it belongs
+
+A fact about a declaration goes in its JSDoc, where every reader of the declaration sees it. A fact about how the system works goes in `docs/`. A fact about a failure goes in the error's message.
+
+❌ **AVOID** — the reason next to one of the places that use the value:
+
+```ts
+// Raw body is required for the payments webhook message validation
+const app = await NestFactory.create(AppModule, { rawBody: true })
+```
+
+✅ **PREFER** — the reason in the JSDoc of the declaration that every use shares:
+
+```ts
+/**
+ * Options the Nest application is created with. `rawBody` keeps the request's
+ * bytes: the payments webhook verifies the signature over the exact bytes of
+ * the request, which the parsed body no longer has.
+ */
+export const appOptions: NestApplicationOptions = { rawBody: true }
+```
+
+## Keep a comment only for what the code cannot say
+
+A comment stays when it states a constraint from outside the code (Stripe, PostgreSQL, Nest, a regulation), a reason that is not obvious, or a TODO with what is missing.
+
+✅ **PREFER** — a behaviour of the framework that the call does not show:
+
+```ts
+// Without it, Nest ignores SIGTERM and SIGINT, so the database pool is never closed.
+app.enableShutdownHooks()
+```
+
+❌ **AVOID** — a comment that repeats the code, tells its history, speculates about the future or justifies a choice:
+
+```ts
+// Up to 24 hours before the reservation starts.
+[CancellationRequester.CUSTOMER]: 24,
+
+// Most likely discounts will be managed on the payment gateway, but TBD
+if (this._gatewayPaymentId === null) {
+
+// Provisionally situated in this use case until the need to move it appears
+private getProductName(court: Court, reservation: Reservation) {
+
+// cancel_url: params.cancelUrl, TODO: To decide in the future
+```
+
+## JSDoc says what a declaration is or does
+
+JSDoc documents a declaration for whoever uses it. It is not a place for the reasons behind the implementation, nor for notes about how the code came to be.
+
+A method's JSDoc first says what it does, then the `@param` lines that need explaining, as in `Reservation` (`reservation.entity.ts`). Never a lone note about a single parameter.
+
+## Tests
+
+A test has no comments explaining it: its name explains it.

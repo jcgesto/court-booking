@@ -109,8 +109,6 @@ export class Payment {
       throw new InvalidStatusForRefundRequestError(this._status)
     }
 
-    // Related to the management of discounts and payments of 0.
-    // Most likely discounts and coupons will be managed on the payment gateway so there will always be a gatewayPaymentId, but TBD
     if (this._gatewayPaymentId === null) {
       throw new NothingChargedToRefundError()
     }
@@ -129,11 +127,10 @@ export class Payment {
   }
 
   confirmRefund(): void {
-    // A failed refund is final, so a confirmation that arrives later changes nothing.
-    if (
-      this._status === PaymentStatus.REFUND_CONFIRMED
+    const isRefundSettled = this._status === PaymentStatus.REFUND_CONFIRMED
       || this._status === PaymentStatus.REFUND_FAILED
-    ) {
+
+    if (isRefundSettled) {
       return
     }
 

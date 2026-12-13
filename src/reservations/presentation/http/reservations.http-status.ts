@@ -33,7 +33,6 @@ import { ReservationStatusNotValidForExpirationError } from '../../domain/reserv
 
 /** What the API answers for each error of the reservations context. */
 export const reservationsHttpStatus: HttpStatusByError = [
-  // Invalid data
   [InvalidEmailError, HttpStatus.BAD_REQUEST],
   [InvalidPhoneNumberError, HttpStatus.BAD_REQUEST],
   [InvalidReservationDateError, HttpStatus.BAD_REQUEST],
@@ -44,12 +43,10 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [InvalidUuidError, HttpStatus.BAD_REQUEST],
   [InvalidWebhookSignatureError, HttpStatus.BAD_REQUEST],
 
-  // Not found
   [CourtNotFoundError, HttpStatus.NOT_FOUND],
   [ReservationNotFoundError, HttpStatus.NOT_FOUND],
   [PaymentNotFoundError, HttpStatus.NOT_FOUND],
 
-  // Conflicts with the current state or a business rule
   [CourtNameAlreadyTakenError, HttpStatus.CONFLICT],
   [ReservationOutsideOperatingHoursError, HttpStatus.CONFLICT],
   [ReservationOverlapError, HttpStatus.CONFLICT],
@@ -66,10 +63,8 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [InvalidStatusForRefundFailureError, HttpStatus.CONFLICT],
   [NothingChargedToRefundError, HttpStatus.CONFLICT],
 
-  // Inconsistencies in the stored data
   [ReservationWithoutPaymentError, HttpStatus.INTERNAL_SERVER_ERROR],
 
-  // Invalid values from our own calculations or configuration
   [NegativeAmountError, HttpStatus.INTERNAL_SERVER_ERROR],
   [InvalidDeadlineInHoursError, HttpStatus.INTERNAL_SERVER_ERROR],
 ]

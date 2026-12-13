@@ -68,7 +68,6 @@ export class DrizzleCourtRepository implements CourtRepository {
     const customerRows = entity.activeAndPendingReservations.map((r) =>
       customerMapper.toPersistence(r.customer, r.uuid))
 
-    // Joins the use case's transaction, or opens its own outside one.
     await this.drizzleTransactionManager.run(async () => {
       const tx = this.drizzleTransactionManager.executor
 

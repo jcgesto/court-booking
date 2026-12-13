@@ -102,7 +102,6 @@ export class StripePaymentGateway implements PaymentGateway {
         metadata: { bookingId: params.reservationUuid },
         expires_at: Math.floor(expiresAt / 1000),
         success_url: params.callbackUrl,
-        // cancel_url: params.cancelUrl, TODO: To decide in the future if this should be implemented
       },
       {
         idempotencyKey: `checkout-${params.paymentUuid}`,
@@ -183,7 +182,6 @@ export class StripePaymentGateway implements PaymentGateway {
           status: RefundCreationStatus.PENDING,
         }
       default:
-        // requires_action, failed, canceled or null: not expected on creation.
         throw new Error(
           `Unexpected refund status on creation: ${refund.status}`,
         )
@@ -241,7 +239,6 @@ export class StripePaymentGateway implements PaymentGateway {
 
     let event: Stripe.Event
     try {
-      // Verifies the HMAC over the raw bytes and that the timestamp is less than 5 minutes old (the default).
       event = this.stripe.webhooks.constructEvent(
         rawBody,
         signature,

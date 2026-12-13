@@ -22,6 +22,12 @@
             "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/check-on-stop.cjs\"",
             "timeout": 180,
             "statusMessage": "Comprobando tipos con tsc..."
+          },
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-added-comments.cjs\"",
+            "timeout": 30,
+            "statusMessage": "Revisando los comentarios añadidos..."
           }
         ]
       }

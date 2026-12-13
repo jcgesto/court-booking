@@ -115,7 +115,6 @@ export class ReserveCourtUseCase {
     return createPaymentResult.checkoutUrl
   }
 
-  // Provisionally situated in this use case until the need to move to an inner layer such as domain appears (i.e product name used in other components of the application)
   private getProductName(court: Court, reservation: Reservation) {
     const courtName = court.name
     const reservationDate = reservation.startTime.value.toPlainDate().toString()

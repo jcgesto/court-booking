@@ -80,8 +80,9 @@ export class CancelReservationUseCase {
         throw new ReservationWithoutPaymentError()
       }
 
-      // The refund.created webhook may have applied this refund while the gateway was being called.
-      if (payment.gatewayRefundId) {
+      const isRefundAlreadyRecorded = payment.gatewayRefundId !== null
+
+      if (isRefundAlreadyRecorded) {
         return
       }
 

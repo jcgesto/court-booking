@@ -3,7 +3,7 @@ import { InMemoryMailTransport, MailTransport } from '@nestjs/mail'
 import { Test } from '@nestjs/testing'
 import type { App } from 'supertest/types.js'
 import { AppModule } from '../../src/app.module.js'
-import { configureApp } from '../../src/app.setup.js'
+import { appOptions, configureApp } from '../../src/app.setup.js'
 import type { ProviderOverride } from '../integration/test-module.js'
 
 /**
@@ -38,7 +38,7 @@ export const useTestApp = (
 
     const moduleRef = await builder.compile()
 
-    app = moduleRef.createNestApplication({ rawBody: true })
+    app = moduleRef.createNestApplication(appOptions)
     configureApp(app)
     await app.init()
   })

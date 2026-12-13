@@ -8,8 +8,10 @@ export interface PostgresConnection {
 
 export type ReadRequiredVariable = (name: string) => string
 
-// Builds the connection from the same POSTGRES_* variables that compose.yaml
-// uses, so each credential is defined only once in .env.
+/**
+ * Builds the connection from the same POSTGRES_* variables that compose.yaml
+ * uses, so each credential is defined only once in .env.
+ */
 export function postgresConnection(
   read: ReadRequiredVariable,
 ): PostgresConnection {
@@ -27,7 +29,7 @@ export function postgresConnection(
   }
 }
 
-// For code that runs outside Nest (drizzle-kit), where ConfigService is not available.
+/** For code that runs outside Nest (drizzle-kit), where ConfigService is not available. */
 export const readRequiredProcessVariable: ReadRequiredVariable = (name) => {
   const value = process.env[name]
   if (!value) {
