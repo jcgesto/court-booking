@@ -126,8 +126,9 @@ Each environment (local, staging, CI) has its own key, so that one can be revoke
 
 ### Webhook events
 
-- The webhook processes `checkout.session.completed` and `refund.created`. Any other event is acknowledged and ignored.
-- `stripe listen` forwards every event, so nothing has to be configured locally. The webhook endpoint created in the Dashboard for any other environment must be subscribed to these events, and to `refund.updated` and `refund.failed` once they are processed.
+- The webhook processes `checkout.session.completed`, `refund.created`, `refund.updated` and `refund.failed` of the club's connected account. Any other event is acknowledged and ignored.
+- An event of any other account is acknowledged, ignored and logged as a warning with its ids (`eventId`, `eventType`, `account`). That includes the platform's own events, which come without `account`. A warning for every event is the sign of a wrong `STRIPE_CONNECTED_ACCOUNT_ID`: no payment would be confirmed.
+- `stripe listen` forwards every event, the connected accounts' included (`--forward-connect-to` defaults to the `--forward-to` URL), so nothing has to be configured locally; the platform's own events show the warning. The webhook endpoint created in the Dashboard for any other environment must listen to events on connected accounts and be subscribed to these four events.
 
 ### Test results
 

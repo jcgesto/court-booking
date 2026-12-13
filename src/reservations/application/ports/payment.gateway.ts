@@ -60,5 +60,5 @@ export abstract class PaymentGateway {
   abstract parseIncomingWebhookEvent(
     rawBody: Buffer,
     signature: string,
-  ): InboundPaymentEvent
+  ): Promise<InboundPaymentEvent>
 }

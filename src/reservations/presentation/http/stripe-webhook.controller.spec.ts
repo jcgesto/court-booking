@@ -41,7 +41,7 @@ describe('StripeWebhookController', () => {
       const signature = faker.string.alphanumeric(64)
       const reservationUuid = newUuid<ReservationUuid>()
       const gatewayPaymentId = getGatewayPaymentId()
-      paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
+      paymentGateway.parseIncomingWebhookEvent.mockResolvedValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid,
         gatewayPaymentId,
@@ -58,7 +58,7 @@ describe('StripeWebhookController', () => {
     })
 
     it(`should answer ${HttpStatus.OK} without handling anything for an ignored event`, async () => {
-      paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
+      paymentGateway.parseIncomingWebhookEvent.mockResolvedValue({
         action: InboundPaymentEventType.IGNORE,
       })
 
@@ -75,7 +75,7 @@ describe('StripeWebhookController', () => {
     })
 
     it(`should answer ${HttpStatus.INTERNAL_SERVER_ERROR}, so Stripe sends the event again, when handling the completed payment fails`, async () => {
-      paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
+      paymentGateway.parseIncomingWebhookEvent.mockResolvedValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
         gatewayPaymentId: getGatewayPaymentId(),
@@ -90,7 +90,7 @@ describe('StripeWebhookController', () => {
     })
 
     it(`should answer ${HttpStatus.OK}, so Stripe does not send the event again, when the completed payment can never be applied`, async () => {
-      paymentGateway.parseIncomingWebhookEvent.mockReturnValue({
+      paymentGateway.parseIncomingWebhookEvent.mockResolvedValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
         gatewayPaymentId: getGatewayPaymentId(),

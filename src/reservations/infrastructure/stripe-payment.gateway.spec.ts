@@ -155,16 +155,19 @@ describe('StripePaymentGateway', () => {
     paymentStatus = 'paid',
     metadata = { bookingId: newUuid<ReservationUuid>() },
     paymentIntent = getGatewayPaymentId(),
+    account = clubSettings.payments.accountId,
   }: {
     type?: string
     paymentStatus?: string
     metadata?: Record<string, string>
     paymentIntent?: string | null
+    account?: string | null
   } = {}): string =>
     JSON.stringify({
       id: `evt_${faker.string.alphanumeric(24)}`,
       object: 'event',
       type,
+      account: account ?? undefined,
       data: {
         object: {
           id: `cs_test_${faker.string.alphanumeric(24)}`,
@@ -187,7 +190,7 @@ describe('StripePaymentGateway', () => {
   })
 
   describe('parseIncomingWebhookEvent', () => {
-    it('should return a completed payment with the reservation uuid and the gateway payment id for a paid checkout session', () => {
+    it('should return a completed payment with the reservation uuid and the gateway payment id for a paid checkout session', async () => {
       const reservationUuid = newUuid<ReservationUuid>()
       const gatewayPaymentId = getGatewayPaymentId()
       const payload = buildEventPayload({
@@ -195,7 +198,7 @@ describe('StripePaymentGateway', () => {
         paymentIntent: gatewayPaymentId,
       })
 
-      const event = sut.parseIncomingWebhookEvent(
+      const event = await sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -207,14 +210,14 @@ describe('StripePaymentGateway', () => {
       })
     })
 
-    it('should return a completed payment without a gateway payment id for a paid checkout session without a payment intent', () => {
+    it('should return a completed payment without a gateway payment id for a paid checkout session without a payment intent', async () => {
       const reservationUuid = newUuid<ReservationUuid>()
       const payload = buildEventPayload({
         metadata: { bookingId: reservationUuid },
         paymentIntent: null,
       })
 
-      const event = sut.parseIncomingWebhookEvent(
+      const event = await sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -226,10 +229,10 @@ describe('StripePaymentGateway', () => {
       })
     })
 
-    it('should ignore a completed checkout session that is not paid', () => {
+    it('should ignore a completed checkout session that is not paid', async () => {
       const payload = buildEventPayload({ paymentStatus: 'unpaid' })
 
-      const event = sut.parseIncomingWebhookEvent(
+      const event = await sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -237,10 +240,10 @@ describe('StripePaymentGateway', () => {
       expect(event).toEqual({ action: InboundPaymentEventType.IGNORE })
     })
 
-    it('should ignore an event type other than checkout.session.completed', () => {
+    it('should ignore an event type other than checkout.session.completed', async () => {
       const payload = buildEventPayload({ type: 'payment_intent.succeeded' })
 
-      const event = sut.parseIncomingWebhookEvent(
+      const event = await sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -248,10 +251,10 @@ describe('StripePaymentGateway', () => {
       expect(event).toEqual({ action: InboundPaymentEventType.IGNORE })
     })
 
-    it('should ignore a paid checkout session without bookingId in its metadata', () => {
+    it('should ignore a paid checkout session without bookingId in its metadata', async () => {
       const payload = buildEventPayload({ metadata: {} })
 
-      const event = sut.parseIncomingWebhookEvent(
+      const event = await sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -259,12 +262,12 @@ describe('StripePaymentGateway', () => {
       expect(event).toEqual({ action: InboundPaymentEventType.IGNORE })
     })
 
-    it('should ignore a paid checkout session whose bookingId is not a uuid', () => {
+    it('should ignore a paid checkout session whose bookingId is not a uuid', async () => {
       const payload = buildEventPayload({
         metadata: { bookingId: 'not-a-uuid' },
       })
 
-      const event = sut.parseIncomingWebhookEvent(
+      const event = await sut.parseIncomingWebhookEvent(
         Buffer.from(payload),
         sign(payload),
       )
@@ -272,34 +275,67 @@ describe('StripePaymentGateway', () => {
       expect(event).toEqual({ action: InboundPaymentEventType.IGNORE })
     })
 
-    it('should throw InvalidWebhookSignatureError for an event signed with another secret', () => {
+    it('should ignore an event from an account other than the club\'s and warn about it with its ids', async () => {
+      const warn = vi.spyOn(sut['logger'], 'warn')
+      const account = `acct_${faker.string.alphanumeric(16)}`
+      const payload = buildEventPayload({ account })
+
+      const event = await sut.parseIncomingWebhookEvent(
+        Buffer.from(payload),
+        sign(payload),
+      )
+
+      expect(event).toEqual({ action: InboundPaymentEventType.IGNORE })
+      const { id: eventId } = JSON.parse(payload) as { id: string }
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+        eventId,
+        eventType: 'checkout.session.completed',
+        account,
+      })
+    })
+
+    it('should ignore an event of the platform\'s own account, which has no account', async () => {
+      const payload = buildEventPayload({ account: null })
+
+      const event = await sut.parseIncomingWebhookEvent(
+        Buffer.from(payload),
+        sign(payload),
+      )
+
+      expect(event).toEqual({ action: InboundPaymentEventType.IGNORE })
+    })
+
+    it('should throw InvalidWebhookSignatureError for an event signed with another secret', async () => {
       const payload = buildEventPayload()
       const signature = sign(payload, `whsec_${faker.string.alphanumeric(32)}`)
 
-      expect(() =>
-        sut.parseIncomingWebhookEvent(Buffer.from(payload), signature)).toThrow(InvalidWebhookSignatureError)
+      await expect(
+        sut.parseIncomingWebhookEvent(Buffer.from(payload), signature),
+      ).rejects.toThrow(InvalidWebhookSignatureError)
     })
 
-    it('should throw InvalidWebhookSignatureError for a body changed after it was signed', () => {
+    it('should throw InvalidWebhookSignatureError for a body changed after it was signed', async () => {
       const signedPayload = buildEventPayload()
       const changedPayload = buildEventPayload()
 
-      expect(() =>
+      await expect(
         sut.parseIncomingWebhookEvent(
           Buffer.from(changedPayload),
           sign(signedPayload),
-        )).toThrow(InvalidWebhookSignatureError)
+        ),
+      ).rejects.toThrow(InvalidWebhookSignatureError)
     })
 
-    it('should throw InvalidWebhookSignatureError for a signature older than 5 minutes', () => {
+    it('should throw InvalidWebhookSignatureError for a signature older than 5 minutes', async () => {
       const payload = buildEventPayload()
       const sixMinutesAgo = Math.floor(Date.now() / 1000) - 6 * 60
 
-      expect(() =>
+      await expect(
         sut.parseIncomingWebhookEvent(
           Buffer.from(payload),
           sign(payload, webhookSecret, sixMinutesAgo),
-        )).toThrow(InvalidWebhookSignatureError)
+        ),
+      ).rejects.toThrow(InvalidWebhookSignatureError)
     })
 
     describe('for a refund event', () => {
@@ -316,6 +352,7 @@ describe('StripePaymentGateway', () => {
           id: `evt_${faker.string.alphanumeric(24)}`,
           object: 'event',
           type,
+          account: clubSettings.payments.accountId,
           data: {
             object: {
               id: refundId,
@@ -329,7 +366,7 @@ describe('StripePaymentGateway', () => {
 
       it.each(['refund.created', 'refund.updated', 'refund.failed'])(
         'should return a refund update with the gateway payment id and the refund id for a %s event',
-        (type) => {
+        async (type) => {
           const refundId = getGatewayRefundId()
           const gatewayPaymentId = getGatewayPaymentId()
           const payload = buildRefundEventPayload({
@@ -338,7 +375,7 @@ describe('StripePaymentGateway', () => {
             paymentIntent: gatewayPaymentId,
           })
 
-          const event = sut.parseIncomingWebhookEvent(
+          const event = await sut.parseIncomingWebhookEvent(
             Buffer.from(payload),
             sign(payload),
           )
@@ -351,13 +388,13 @@ describe('StripePaymentGateway', () => {
         },
       )
 
-      it('should ignore a refund event without a payment intent', () => {
+      it('should ignore a refund event without a payment intent', async () => {
         const payload = buildRefundEventPayload({
           type: 'refund.created',
           paymentIntent: null,
         })
 
-        const event = sut.parseIncomingWebhookEvent(
+        const event = await sut.parseIncomingWebhookEvent(
           Buffer.from(payload),
           sign(payload),
         )

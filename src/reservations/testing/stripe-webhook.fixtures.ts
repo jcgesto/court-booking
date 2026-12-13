@@ -14,6 +14,7 @@ export const getPaidCheckoutSessionEventPayload = (
     id: `evt_${faker.string.alphanumeric(24)}`,
     object: 'event',
     type: 'checkout.session.completed',
+    account: testEnvironmentVariables.STRIPE_CONNECTED_ACCOUNT_ID,
     data: {
       object: {
         id: `cs_test_${faker.string.alphanumeric(24)}`,

@@ -233,10 +233,10 @@ export class StripePaymentGateway implements PaymentGateway {
     }
   }
 
-  parseIncomingWebhookEvent(
+  async parseIncomingWebhookEvent(
     rawBody: Buffer,
     signature: string,
-  ): InboundPaymentEvent {
+  ): Promise<InboundPaymentEvent> {
     const webhookSecret = this.configService.getOrThrow('STRIPE_WEBHOOK_SECRET')
 
     let event: Stripe.Event
@@ -252,6 +252,18 @@ export class StripePaymentGateway implements PaymentGateway {
         throw new InvalidWebhookSignatureError()
       }
       throw error
+    }
+
+    const { payments } = await this.getClubSettingsQuery.execute()
+    const isClubEvent = event.account === payments.accountId
+
+    if (!isClubEvent) {
+      this.logger.warn('Stripe event from an account other than the club\'s', {
+        eventId: event.id,
+        eventType: event.type,
+        account: event.account,
+      })
+      return { action: InboundPaymentEventType.IGNORE }
     }
 
     switch (event.type) {

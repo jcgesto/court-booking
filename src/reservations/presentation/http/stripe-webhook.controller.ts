@@ -40,7 +40,7 @@ export class StripeWebhookController {
       throw new Error('Raw body not available: is rawBody enabled?')
     }
 
-    const event = this.paymentGateway.parseIncomingWebhookEvent(
+    const event = await this.paymentGateway.parseIncomingWebhookEvent(
       req.rawBody,
       signature,
     )
