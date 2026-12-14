@@ -55,7 +55,8 @@ Las decisiones del proyecto están en `docs/`. Antes de escribir o cambiar códi
 - Flujo de reserva y pago (retención de la pista, autorización y captura, estados): `docs/reservation-flow.md`.
 - Reembolsos (cómo funcionan en Stripe, estados y eventos, decisiones pendientes): `docs/refund-flow.md`.
 - Token de acceso del cliente a su reserva (cómo se genera, guarda y comprueba): `docs/reservation-access-token.md`.
-- Cómo trabajan los agentes (tareas, skills, revisión, avisos, orquestador): `docs/agent-workflow.md`.
+- Abrir una pull request (comprobaciones, título, descripción): `docs/pull-requests.md`.
+- Revisar una pull request (qué comprobar, qué cambios son delicados): `docs/review.md`.
 
 Lee la versión en inglés, que es la fuente de verdad, y solo la sección que necesites.
 

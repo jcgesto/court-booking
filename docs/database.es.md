@@ -21,6 +21,12 @@ Definido en `compose.yaml`:
 | Consola SQL | `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>` |
 | **Borrar todos los datos** | `docker compose down -v`: irreversible, borra el volumen |
 
+### Desde un worktree
+
+Todos los worktrees usan el contenedor de la copia principal. No ejecutes nunca `docker compose up` desde un worktree: Compose nombra el proyecto según la carpeta, así que levantaría un segundo PostgreSQL en el mismo puerto. Si el contenedor no está levantado, levántalo con el fichero de la copia principal: `docker compose -f <copia principal>/compose.yaml up -d --wait`, donde la copia principal es la carpeta que contiene `git rev-parse --git-common-dir`.
+
+Instala las dependencias de un worktree con `pnpm install --package-import-method copy`. Por defecto pnpm enlaza (*hard links*) los ficheros de su almacén, así que el worktree los compartiría con la copia principal; en Windows, un fichero que tenga cargado cualquier proceso, como el oxlint del editor, no se puede borrar por ninguno de sus nombres, y el worktree no se podría eliminar.
+
 ## Volumen y datos
 
 - El contenedor es desechable; los datos viven en el volumen. Se puede destruir y recrear el contenedor (cambiar la configuración, actualizar a una versión menor) sin perder datos. Comprobado: una fila sobrevive a `docker compose down` + `up`.

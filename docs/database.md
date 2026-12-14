@@ -21,6 +21,12 @@ Defined in `compose.yaml`:
 | SQL console | `docker compose exec postgres psql -U <POSTGRES_USER> -d <POSTGRES_DB>` |
 | **Delete all data** | `docker compose down -v`: irreversible, deletes the volume |
 
+### From a worktree
+
+Every worktree uses the main checkout's container. Never run `docker compose up` from a worktree: Compose names the project after the folder, so it would start a second PostgreSQL on the same port. If the container is not running, start it with the main checkout's file: `docker compose -f <main checkout>/compose.yaml up -d --wait`, where the main checkout is the folder that contains `git rev-parse --git-common-dir`.
+
+Install the dependencies in a worktree with `pnpm install --package-import-method copy`. By default pnpm hard-links files from its store, so the worktree would share them with the main checkout; on Windows a file that any process has loaded, such as the editor's oxlint, cannot be deleted under any of its names, and the worktree could not be removed.
+
 ## Volume and data
 
 - The container is disposable; the data lives in the volume. The container can be destroyed and recreated (changing the configuration, upgrading to a minor version) without losing data. Verified: a row survives `docker compose down` + `up`.
