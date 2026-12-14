@@ -8,6 +8,8 @@
     "typeAware": true
   },
   "rules": {
+    "max-classes-per-file": ["error", 1],
+    "curly": ["error", "all"],
     "architecture/value-object-extends-base": "error",
     "architecture/http-status-by-name": "error",
     "architecture/unit-test-through-nest": "error",
@@ -44,7 +46,7 @@
       "error",
       "1tbs",
       {
-        "allowSingleLine": true
+        "allowSingleLine": false
       }
     ],
     "@stylistic/comma-dangle": [
@@ -482,6 +484,7 @@
         "test/**"
       ],
       "rules": {
+        "max-classes-per-file": "off",
         "typescript/unbound-method": "off"
       }
     }

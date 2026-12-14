@@ -14,7 +14,9 @@ const variables: Record<string, string> = {
 const readFrom = (values: Record<string, string>) =>
   (name: string): string => {
     const value = values[name]
-    if (value === undefined) throw new Error(`missing ${name}`)
+    if (value === undefined) {
+      throw new Error(`missing ${name}`)
+    }
     return value
   }
 

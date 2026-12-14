@@ -12,7 +12,9 @@ const valueObjectExtendsBase = {
     },
   },
   create(context) {
-    if (!VALUE_OBJECT_FILE.test(context.filename)) return {}
+    if (!VALUE_OBJECT_FILE.test(context.filename)) {
+      return {}
+    }
 
     const check = (node) => {
       const extendsBase = node.superClass?.type === 'Identifier'
@@ -145,20 +147,28 @@ const unitTestThroughNest = {
     },
   },
   create(context) {
-    if (!isUnitTest(context.filename)) return {}
+    if (!isUnitTest(context.filename)) {
+      return {}
+    }
 
     const injectables = new Set()
 
     return {
       ImportDeclaration(node) {
-        if (node.importKind === 'type') return
+        if (node.importKind === 'type') {
+          return
+        }
 
         const source = node.source.value
         const nestNames = NEST_INJECTABLES.get(source)
 
         for (const specifier of node.specifiers) {
-          if (specifier.type !== 'ImportSpecifier') continue
-          if (specifier.importKind === 'type') continue
+          if (specifier.type !== 'ImportSpecifier') {
+            continue
+          }
+          if (specifier.importKind === 'type') {
+            continue
+          }
 
           const imported = specifier.imported.name
           if (INJECTABLE_FILE.test(source) || nestNames?.includes(imported)) {
@@ -194,8 +204,12 @@ const assignedName = (node) => {
   const { parent } = node
   const target = parent?.type === 'AwaitExpression' ? parent.parent : parent
 
-  if (target?.type === 'AssignmentExpression') return target.left
-  if (target?.type === 'VariableDeclarator') return target.id
+  if (target?.type === 'AssignmentExpression') {
+    return target.left
+  }
+  if (target?.type === 'VariableDeclarator') {
+    return target.id
+  }
   return undefined
 }
 
@@ -208,14 +222,18 @@ const sutName = {
     },
   },
   create(context) {
-    if (!isUnitTest(context.filename)) return {}
+    if (!isUnitTest(context.filename)) {
+      return {}
+    }
 
     const source = testedSource(context.filename)
     const testedClasses = new Set()
 
     return {
       ImportDeclaration(node) {
-        if (node.source.value !== source) return
+        if (node.source.value !== source) {
+          return
+        }
 
         for (const specifier of node.specifiers) {
           testedClasses.add(specifier.local.name)
@@ -269,7 +287,9 @@ const noModuleCloseInUnitTest = {
     },
   },
   create(context) {
-    if (!isUnitTest(context.filename)) return {}
+    if (!isUnitTest(context.filename)) {
+      return {}
+    }
 
     const testingModules = new Set()
 
@@ -314,10 +334,14 @@ const fileSuffix = {
     const name = baseName(context.filename)
     // A test is named after the file it tests: court.controller.spec.ts tests court.controller.ts.
     const testedName = name.replace(TEST_FILE, '.ts')
-    if (FILES_WITHOUT_SUFFIX.includes(testedName)) return {}
+    if (FILES_WITHOUT_SUFFIX.includes(testedName)) {
+      return {}
+    }
 
     const suffix = /^[^.]+\.(.+)\.ts$/.exec(testedName)?.[1]
-    if (suffix !== undefined && ALLOWED_SUFFIXES.has(suffix)) return {}
+    if (suffix !== undefined && ALLOWED_SUFFIXES.has(suffix)) {
+      return {}
+    }
 
     return {
       Program(node) {
@@ -354,11 +378,15 @@ const injectableFileSuffix = {
   },
   create(context) {
     const { filename } = context
-    if (TEST_FILE.test(filename) || INJECTABLE_FILE.test(filename)) return {}
+    if (TEST_FILE.test(filename) || INJECTABLE_FILE.test(filename)) {
+      return {}
+    }
 
     return {
       ClassDeclaration(node) {
-        if (!node.decorators?.some(isInjectableDecorator)) return
+        if (!node.decorators?.some(isInjectableDecorator)) {
+          return
+        }
 
         context.report({
           node: node.id ?? node,
@@ -378,11 +406,17 @@ const injectableFileSuffix = {
 // The name of a parameter's type, without its type arguments: `Repository<Court>` gives `Repository`.
 const typeName = (parameter) => {
   const type = parameter.typeAnnotation?.typeAnnotation
-  if (type?.type !== 'TSTypeReference') return undefined
+  if (type?.type !== 'TSTypeReference') {
+    return undefined
+  }
 
   const { typeName: name } = type
-  if (name.type === 'Identifier') return name.name
-  if (name.type === 'TSQualifiedName') return name.right.name
+  if (name.type === 'Identifier') {
+    return name.name
+  }
+  if (name.type === 'TSQualifiedName') {
+    return name.right.name
+  }
   return undefined
 }
 
@@ -397,7 +431,9 @@ const injectedMemberName = {
   create(context) {
     return {
       ClassDeclaration(node) {
-        if (!node.decorators?.some(isInjectableDecorator)) return
+        if (!node.decorators?.some(isInjectableDecorator)) {
+          return
+        }
 
         const constructor = node.body.body.find(
           (member) =>
@@ -406,10 +442,14 @@ const injectedMemberName = {
 
         for (const param of constructor?.value.params ?? []) {
           const parameter = param.type === 'TSParameterProperty' ? param.parameter : param
-          if (parameter.type !== 'Identifier') continue
+          if (parameter.type !== 'Identifier') {
+            continue
+          }
 
           const type = typeName(parameter)
-          if (type === undefined) continue
+          if (type === undefined) {
+            continue
+          }
 
           const expected = `${type[0].toLowerCase()}${type.slice(1)}`
           if (parameter.name !== expected) {
@@ -466,7 +506,9 @@ const noInlineAwait = {
             return
           }
 
-          if (isBoundary(parent)) return
+          if (isBoundary(parent)) {
+            return
+          }
 
           child = parent
         }
@@ -493,7 +535,9 @@ const nounValueName = {
   },
   create(context) {
     const check = (identifier, isValue) => {
-      if (identifier?.type !== 'Identifier') return
+      if (identifier?.type !== 'Identifier') {
+        return
+      }
 
       if (isValue && PREPOSITION_PREFIX.test(identifier.name)) {
         context.report({
