@@ -12,6 +12,7 @@ const MAX_PASSES = 10
 const DEFAULT_PATHS = [
   'src/',
   'test/',
+  'tools/',
   'drizzle.config.ts',
   'vitest.config.ts',
   'vitest.config.int.ts',

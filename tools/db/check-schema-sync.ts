@@ -33,8 +33,8 @@ switch (response.status) {
   case 'ok':
   case 'missing_hints':
     fail(
-      'The schema has changes that no migration captures. Run `pnpm db:generate` and commit the migration.\n' +
-        'To see the missing statements: pnpm exec drizzle-kit generate --explain',
+      'The schema has changes that no migration captures. Run `pnpm db:generate` and commit the migration.\n'
+      + 'To see the missing statements: pnpm exec drizzle-kit generate --explain',
     )
   default:
     fail(`drizzle-kit failed:\n${output}`)
