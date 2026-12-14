@@ -15,16 +15,21 @@ const valueObjectExtendsBase = {
     if (!VALUE_OBJECT_FILE.test(context.filename)) return {}
 
     const check = (node) => {
-      const extendsBase =
-        node.superClass?.type === 'Identifier' &&
-        node.superClass.name === 'ValueObject'
+      const extendsBase = node.superClass?.type === 'Identifier'
+        && node.superClass.name === 'ValueObject'
 
       if (!extendsBase) {
-        context.report({ node: node.id ?? node, messageId: 'mustExtend' })
+        context.report({
+          node: node.id ?? node,
+          messageId: 'mustExtend',
+        })
       }
     }
 
-    return { ClassDeclaration: check, ClassExpression: check }
+    return {
+      ClassDeclaration: check,
+      ClassExpression: check,
+    }
   },
 }
 
@@ -35,10 +40,9 @@ const isNumberLiteral = (node) =>
 const statusArgument = (node) => {
   const { callee } = node
   const isHttpCode = callee.type === 'Identifier' && callee.name === 'HttpCode'
-  const isExpect =
-    callee.type === 'MemberExpression' &&
-    callee.property.type === 'Identifier' &&
-    callee.property.name === 'expect'
+  const isExpect = callee.type === 'MemberExpression'
+    && callee.property.type === 'Identifier'
+    && callee.property.name === 'expect'
 
   return isHttpCode || isExpect ? node.arguments[0] : undefined
 }
@@ -57,7 +61,10 @@ const httpStatusByName = {
         const status = statusArgument(node)
 
         if (isNumberLiteral(status)) {
-          context.report({ node: status, messageId: 'useHttpStatus' })
+          context.report({
+            node: status,
+            messageId: 'useHttpStatus',
+          })
         }
       },
     }
@@ -161,8 +168,8 @@ const unitTestThroughNest = {
       },
       NewExpression(node) {
         if (
-          node.callee.type === 'Identifier' &&
-          injectables.has(node.callee.name)
+          node.callee.type === 'Identifier'
+          && injectables.has(node.callee.name)
         ) {
           context.report({
             node,
@@ -217,22 +224,24 @@ const sutName = {
       CallExpression(node) {
         const { callee } = node
         const [argument] = node.arguments
-        const isGet =
-          callee.type === 'MemberExpression' &&
-          callee.property.type === 'Identifier' &&
-          callee.property.name === 'get'
+        const isGet = callee.type === 'MemberExpression'
+          && callee.property.type === 'Identifier'
+          && callee.property.name === 'get'
 
         if (
-          !isGet ||
-          argument?.type !== 'Identifier' ||
-          !testedClasses.has(argument.name)
+          !isGet
+          || argument?.type !== 'Identifier'
+          || !testedClasses.has(argument.name)
         ) {
           return
         }
 
         const target = assignedName(node)
         if (target?.type === 'Identifier' && target.name !== 'sut') {
-          context.report({ node: target, messageId: 'useSut' })
+          context.report({
+            node: target,
+            messageId: 'useSut',
+          })
         }
       },
     }
@@ -244,10 +253,10 @@ const isCompileCall = (node) => {
   const call = node?.type === 'AwaitExpression' ? node.argument : node
 
   return (
-    call?.type === 'CallExpression' &&
-    call.callee.type === 'MemberExpression' &&
-    call.callee.property.type === 'Identifier' &&
-    call.callee.property.name === 'compile'
+    call?.type === 'CallExpression'
+    && call.callee.type === 'MemberExpression'
+    && call.callee.property.type === 'Identifier'
+    && call.callee.property.name === 'compile'
   )
 }
 
@@ -277,14 +286,16 @@ const noModuleCloseInUnitTest = {
       },
       CallExpression(node) {
         const { callee } = node
-        const isClose =
-          callee.type === 'MemberExpression' &&
-          callee.object.type === 'Identifier' &&
-          callee.property.type === 'Identifier' &&
-          callee.property.name === 'close'
+        const isClose = callee.type === 'MemberExpression'
+          && callee.object.type === 'Identifier'
+          && callee.property.type === 'Identifier'
+          && callee.property.name === 'close'
 
         if (isClose && testingModules.has(callee.object.name)) {
-          context.report({ node, messageId: 'noModuleClose' })
+          context.report({
+            node,
+            messageId: 'noModuleClose',
+          })
         }
       },
     }
@@ -310,7 +321,11 @@ const fileSuffix = {
 
     return {
       Program(node) {
-        context.report({ node, messageId: 'unknownSuffix', data: { name } })
+        context.report({
+          node,
+          messageId: 'unknownSuffix',
+          data: { name },
+        })
       },
     }
   },
@@ -323,9 +338,9 @@ const isInjectableDecorator = (decorator) => {
   const { expression } = decorator
 
   return (
-    expression.type === 'CallExpression' &&
-    expression.callee.type === 'Identifier' &&
-    INJECTABLE_DECORATORS.has(expression.callee.name)
+    expression.type === 'CallExpression'
+    && expression.callee.type === 'Identifier'
+    && INJECTABLE_DECORATORS.has(expression.callee.name)
   )
 }
 
@@ -390,8 +405,7 @@ const injectedMemberName = {
         )
 
         for (const param of constructor?.value.params ?? []) {
-          const parameter =
-            param.type === 'TSParameterProperty' ? param.parameter : param
+          const parameter = param.type === 'TSParameterProperty' ? param.parameter : param
           if (parameter.type !== 'Identifier') continue
 
           const type = typeName(parameter)
@@ -402,7 +416,10 @@ const injectedMemberName = {
             context.report({
               node: parameter,
               messageId: 'useTypeName',
-              data: { expected, type },
+              data: {
+                expected,
+                type,
+              },
             })
           }
         }
@@ -413,7 +430,7 @@ const injectedMemberName = {
 
 // Where an await hides a call inside something else: a property of an object, an argument
 // of a call, or the condition of an if.
-const hidesTheAwait = (child, parent) =>
+const hidesAwait = (child, parent) =>
   (parent.type === 'Property' && parent.value === child)
   || ((parent.type === 'CallExpression' || parent.type === 'NewExpression')
     && parent.arguments.includes(child))
@@ -440,7 +457,7 @@ const noInlineAwait = {
         let child = node
 
         for (let parent = node.parent; parent; parent = parent.parent) {
-          if (hidesTheAwait(child, parent)) {
+          if (hidesAwait(child, parent)) {
             context.report({
               node,
               messageId: 'storeFirst',
