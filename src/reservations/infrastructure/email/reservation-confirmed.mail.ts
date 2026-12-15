@@ -1,4 +1,5 @@
 import { html, type MailContent, type Mailable } from '@nestjs/mail'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 
 export interface ReservationConfirmedMailData {
   customerName: string
@@ -6,6 +7,7 @@ export interface ReservationConfirmedMailData {
   start: Temporal.PlainDateTime
   end: Temporal.PlainDateTime
   amountInCents: number
+  paymentChannel: PaymentChannel
   cancellationDeadlineInHours: number
   managementUrl: string
   currency: string
@@ -16,6 +18,7 @@ export interface ReservationConfirmedMailData {
 export class ReservationConfirmedMail implements Mailable<ReservationConfirmedMailData> {
   render(data: ReservationConfirmedMailData): MailContent {
     const day = this.formatDay(data.start, data.locale)
+    const isDesk = data.paymentChannel === PaymentChannel.DESK
     const hours = `${this.formatTime(data.start, data.locale)} – ${this.formatTime(data.end, data.locale)}`
 
     return {
@@ -27,15 +30,23 @@ export class ReservationConfirmedMail implements Mailable<ReservationConfirmedMa
           <li>Court: ${data.courtName}</li>
           <li>Day: ${day}</li>
           <li>Time: ${hours}</li>
-          <li>Amount paid: ${this.formatAmount(data.amountInCents, data.currency, data.locale)}</li>
+          <li>${isDesk ? 'Amount paid at the club' : 'Amount paid'}: ${this.formatAmount(data.amountInCents, data.currency, data.locale)}</li>
         </ul>
-        <p>
-          You can cancel it, with a full refund, up to
-          ${data.cancellationDeadlineInHours} hours before it starts.
-        </p>
+        <p>${this.getCancellationText(data, isDesk)}</p>
         <p><a href="${data.managementUrl}">Manage your reservation</a></p>
       `,
     }
+  }
+
+  private getCancellationText(
+    data: ReservationConfirmedMailData,
+    isDesk: boolean,
+  ): string {
+    if (isDesk) {
+      return `You can cancel it up to ${data.cancellationDeadlineInHours} hours before it starts. Refunds are handled at the club.`
+    }
+
+    return `You can cancel it, with a full refund, up to ${data.cancellationDeadlineInHours} hours before it starts.`
   }
 
   private formatDay(dateTime: Temporal.PlainDateTime, locale: string): string {

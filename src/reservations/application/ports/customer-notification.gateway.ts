@@ -1,4 +1,5 @@
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
+import type { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 
 export interface ReservationConfirmedMessage {
@@ -10,6 +11,7 @@ export interface ReservationConfirmedMessage {
   start: Temporal.PlainDateTime
   end: Temporal.PlainDateTime
   amountInCents: number
+  paymentChannel: PaymentChannel
   cancellationDeadlineInHours: number
   accessToken: string
 }

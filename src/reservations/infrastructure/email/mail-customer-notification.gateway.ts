@@ -38,6 +38,7 @@ export class MailCustomerNotificationGateway implements CustomerNotificationGate
         start: message.start,
         end: message.end,
         amountInCents: message.amountInCents,
+        paymentChannel: message.paymentChannel,
         cancellationDeadlineInHours: message.cancellationDeadlineInHours,
         managementUrl,
         currency,

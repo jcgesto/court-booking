@@ -1,3 +1,4 @@
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import {
   ReservationConfirmedMail,
   type ReservationConfirmedMailData,
@@ -17,6 +18,7 @@ describe('ReservationConfirmedMail', () => {
     start: Temporal.PlainDateTime.from('2026-11-16T10:00'),
     end: Temporal.PlainDateTime.from('2026-11-16T11:30'),
     amountInCents: 1500,
+    paymentChannel: PaymentChannel.ONLINE,
     cancellationDeadlineInHours: 24,
     managementUrl:
       'https://frontend.example/court/c/reservation/r#token=made-up-token',
@@ -58,6 +60,36 @@ describe('ReservationConfirmedMail', () => {
     const html = renderHtml(buildData({ cancellationDeadlineInHours: 48 }))
 
     expect(html).toContain('up to 48 hours before it starts')
+  })
+
+  it('should offer a full refund to an online payment', () => {
+    const html = renderHtml(buildData())
+
+    expect(html).toContain('You can cancel it, with a full refund, up to 24 hours')
+    expect(html).not.toContain('Refunds are handled at the club')
+  })
+
+  describe('when the reservation is paid at the desk', () => {
+    it('should show the amount paid at the club, 0 included', () => {
+      expect(renderHtml(buildData({ paymentChannel: PaymentChannel.DESK }))).toContain(
+        'Amount paid at the club: €15.00',
+      )
+      expect(
+        renderHtml(buildData({
+          paymentChannel: PaymentChannel.DESK,
+          amountInCents: 0,
+        })),
+      ).toContain('Amount paid at the club: €0.00')
+    })
+
+    it('should say that refunds are handled at the club', () => {
+      const html = renderHtml(buildData({ paymentChannel: PaymentChannel.DESK }))
+
+      expect(html).toContain(
+        'You can cancel it up to 24 hours before it starts. Refunds are handled at the club.',
+      )
+      expect(html).not.toContain('with a full refund')
+    })
   })
 
   it('should link to the management page', () => {

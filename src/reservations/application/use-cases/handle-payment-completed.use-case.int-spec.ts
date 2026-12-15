@@ -1,3 +1,4 @@
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import { createMock } from '@golevelup/ts-vitest'
 import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { CustomerNotificationGateway } from '../ports/customer-notification.gateway.js'
@@ -141,6 +142,7 @@ describe('HandlePaymentCompletedUseCase', () => {
         courtName: court.name,
         reservationUuid: reservation.uuid,
         amountInCents: payment.amount,
+        paymentChannel: PaymentChannel.ONLINE,
         cancellationDeadlineInHours: 24,
       })
       expect(message.start.toString()).toBe(
