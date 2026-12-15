@@ -655,6 +655,96 @@ const noInlineRegex = {
   },
 }
 
+/** The path of an entity's file, which ends in `.entity.ts`, such as `court.entity.ts`. */
+const ENTITY_FILE = /\.entity\.ts$/
+
+const FACTORY_NAMES = new Set(['create', 'restore'])
+
+const isFactory = (node) =>
+  node.key.type === 'Identifier'
+  && !node.computed
+  && FACTORY_NAMES.has(node.key.name)
+
+// The classes declared at the top of the file, exported or not.
+const declaredClassNames = (program) => {
+  const names = new Set()
+
+  for (const statement of program.body) {
+    const isExport = statement.type === 'ExportNamedDeclaration'
+      || statement.type === 'ExportDefaultDeclaration'
+    const declaration = isExport ? statement.declaration : statement
+
+    if (declaration?.type === 'ClassDeclaration' && declaration.id) {
+      names.add(declaration.id.name)
+    }
+  }
+
+  return names
+}
+
+const entityBuiltByCreateOrRestore = {
+  meta: {
+    type: 'problem',
+    messages: {
+      newOutsideFactory:
+        'An entity is built only inside its create and restore methods: a new way of creating it is a parameter of create, not another factory (docs/architecture.md, "Entities and value objects").',
+      factoryWrapper:
+        'Do not wrap create or restore in another method of the entity: a new way of creating it is a parameter of create (docs/architecture.md, "Entities and value objects").',
+    },
+  },
+  create(context) {
+    if (!ENTITY_FILE.test(context.filename)) {
+      return {}
+    }
+
+    let classNames = new Set()
+    let factoryDepth = 0
+
+    const isEntity = (node) =>
+      node.type === 'ThisExpression'
+      || (node.type === 'Identifier' && classNames.has(node.name))
+
+    return {
+      Program(node) {
+        classNames = declaredClassNames(node)
+      },
+      MethodDefinition(node) {
+        if (isFactory(node)) {
+          factoryDepth++
+        }
+      },
+      'MethodDefinition:exit'(node) {
+        if (isFactory(node)) {
+          factoryDepth--
+        }
+      },
+      NewExpression(node) {
+        if (factoryDepth === 0 && isEntity(node.callee)) {
+          context.report({
+            node,
+            messageId: 'newOutsideFactory',
+          })
+        }
+      },
+      CallExpression(node) {
+        const { callee } = node
+        const isFactoryCall = callee.type === 'MemberExpression'
+          && !callee.computed
+          && callee.property.type === 'Identifier'
+          && FACTORY_NAMES.has(callee.property.name)
+          && isEntity(callee.object)
+
+        if (factoryDepth === 0 && isFactoryCall) {
+          context.report({
+            node,
+            messageId: 'factoryWrapper',
+          })
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
   rules: {
@@ -669,5 +759,6 @@ export default {
     'injected-member-name': injectedMemberName,
     'no-inline-await': noInlineAwait,
     'noun-value-name': nounValueName,
+    'entity-built-by-create-or-restore': entityBuiltByCreateOrRestore,
   },
 }

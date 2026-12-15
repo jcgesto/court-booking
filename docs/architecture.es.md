@@ -86,8 +86,9 @@ Patrón acordado para todo el dominio:
 
 - **Una entidad nunca existe en un estado inválido.** Nada de constructores vacíos con getters y setters (modelo anémico).
 - **Constructor privado.** Desde fuera solo se crea por dos métodos estáticos:
-  - **Crear** (por ejemplo `start`, `create`, o el nombre del hecho de negocio): una instancia nueva. Genera el identificador, aplica las reglas de creación y registra los eventos que correspondan.
+  - **`create`**: una instancia nueva. Genera el identificador, aplica las reglas de creación y registra los eventos que correspondan.
   - **`restore`**: reconstruye una instancia que ya existía, a partir de la persistencia. No aplica reglas de creación ni registra eventos. **Solo lo usan los mappers de `infrastructure/`.**
+- **Una entidad tiene exactamente esas dos fábricas.** Una nueva forma de crearla (por ejemplo, una reserva pagada en el mostrador) es un parámetro de `create`, no otro método de fábrica con el nombre del caso. Con una sola puerta, las reglas de creación viven en un único sitio y las fábricas no se multiplican para acomodar a cada llamador. Se permiten otros métodos estáticos, pero no construyen la entidad. La regla de lint `architecture/entity-built-by-create-or-restore` lo comprueba en los ficheros `*.entity.ts`: `new <Entidad>(…)` solo puede aparecer dentro de `create` y `restore`, y ningún otro código llama al `create` o `restore` de la propia entidad (`static createActive() { return Reservation.create(…) }`). Sus límites: depende del sufijo `.entity.ts` y del nombre de la clase, así que no ve una subclase ni un alias de la clase.
 - **Las invariantes se comprueban en el constructor.** Son las reglas que deben cumplirse siempre, así que se aplican por los dos caminos. `restore` no puede producir un estado imposible, y unos datos corruptos en la base de datos fallan al cargarse en lugar de propagarse.
 - **Sin setters públicos.** El estado cambia solo mediante métodos con nombre de negocio, que comprueban sus reglas. Leer sí está permitido (`readonly` o getters).
 - **Validación repartida:**
