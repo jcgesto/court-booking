@@ -43,6 +43,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [NonPositiveCostPerSlotError, HttpStatus.BAD_REQUEST],
   [InvalidUuidError, HttpStatus.BAD_REQUEST],
   [InvalidWebhookSignatureError, HttpStatus.BAD_REQUEST],
+  [NegativeAmountError, HttpStatus.BAD_REQUEST],
 
   [CourtNotFoundError, HttpStatus.NOT_FOUND],
   [ReservationNotFoundError, HttpStatus.NOT_FOUND],
@@ -66,7 +67,6 @@ export const reservationsHttpStatus: HttpStatusByError = [
 
   [ReservationWithoutPaymentError, HttpStatus.INTERNAL_SERVER_ERROR],
 
-  [NegativeAmountError, HttpStatus.INTERNAL_SERVER_ERROR],
   [InvalidDeadlineInHoursError, HttpStatus.INTERNAL_SERVER_ERROR],
   [PendingReservationWithoutExpirationError, HttpStatus.INTERNAL_SERVER_ERROR],
 ]

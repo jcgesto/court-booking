@@ -1,3 +1,4 @@
+import { ReserveCourtAtDeskUseCase } from './application/use-cases/reserve-court-at-desk.use-case.js'
 import { ReservationConfirmationService } from './application/reservation-confirmation.service.js'
 import { Module } from '@nestjs/common'
 import { CreateEmptyCourtUseCase } from './application/use-cases/create-empty-court.use-case.js'
@@ -79,6 +80,7 @@ import { EnvironmentGetClubSettingsQuery } from './infrastructure/environment-ge
     ReservationConfirmationService,
     CreateEmptyCourtUseCase,
     ReserveCourtUseCase,
+    ReserveCourtAtDeskUseCase,
     ReservationExpirationUseCase,
     ReservationExpirationJob,
     HandlePaymentCompletedUseCase,

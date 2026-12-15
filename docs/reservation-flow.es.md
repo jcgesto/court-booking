@@ -81,6 +81,15 @@ La llamada a Stripe se hace sin el bloqueo de la pista, para que una petición H
 - El estado se consulta con el token secreto de la reserva, nunca solo con su id (ver `docs/privacy.md`).
 - Las páginas concretas y sus URLs se definirán con el frontend.
 
+## Reserva en el club
+
+El club puede reservar una pista para un cliente que paga en el club, sin pasar por Stripe: `POST /admin/court/:courtUuid/reservation` (`ReserveCourtAtDeskUseCase`). Recibe el cliente (nombre, email, teléfono), el rango y, opcionalmente, `amountInCents`, lo que el cliente pagó en el club. Si se omite, se usa el precio de la pista (franjas × coste por franja); 0 es válido y significa gratis; un importe negativo se rechaza con 400 (`NegativeAmountError`), igual que `null`, un string o un decimal. Responde `201` con `{ "reservationUuid": "…" }`, para que el club pueda cancelarla después.
+
+- **Las mismas reglas que cualquier reserva:** el horario de apertura y los solapes los comprueba `Court.reserveCourt`, bajo el lock de la pista, y la reserva bloquea la franja como cualquier otra.
+- **Sin retención y sin Stripe.** La reserva se crea `ACTIVE` sin `expiresAt` (`PaymentChannel.DESK`), y su pago `COMPLETED` con el importe y sin id de checkout, de pago ni de reembolso. Nunca se llama a la pasarela de pago. La reserva no guarda el canal; el pago sí (`payment.channel`).
+- **La misma confirmación que una reserva online:** el token de acceso y el email (ver "6. El cliente vuelve"), enviado después del lock. El email muestra el importe pagado en el club y dice que los reembolsos se gestionan en el club. Si falla el envío, se registra en el log y la reserva no falla.
+- **Cancelación:** las mismas reglas (las 24 horas del cliente, ninguna para el club), pero solo cancela la reserva; ver "Cancelar una reserva" en `docs/refund-flow.es.md`.
+
 ## Estados
 
 Modelo objetivo. El código todavía no tiene todos estos estados.
@@ -95,7 +104,7 @@ Modelo objetivo. El código todavía no tiene todos estos estados.
 | `CANCELED` | Cancelada por el cliente o por el club |
 | `COMPLETED` | La franja reservada ya se ha jugado |
 
-Transiciones: `PENDING` → `ACTIVE`, `EXPIRED` o `CANCELED`; `ACTIVE` → `COMPLETED` o `CANCELED`.
+Una reserva hecha en el club empieza `ACTIVE`, sin pasar por `PENDING`. Transiciones: `PENDING` → `ACTIVE`, `EXPIRED` o `CANCELED`; `ACTIVE` → `COMPLETED` o `CANCELED`.
 
 ### Pago
 
@@ -108,7 +117,7 @@ Transiciones: `PENDING` → `ACTIVE`, `EXPIRED` o `CANCELED`; `ACTIVE` → `COMP
 | `REFUND_CONFIRMED` | Stripe ha enviado el reembolso (`succeeded`); aún puede fallar después |
 | `REFUND_FAILED` | El reembolso ha fallado; hay que devolver el dinero al cliente a mano |
 
-Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED` o `REFUND_FAILED` (cuando Stripe responde `succeeded` de inmediato, el pago pasa por `REFUND_REQUESTED` y `REFUND_CONFIRMED` en el mismo guardado); `REFUND_CONFIRMED` → `REFUND_FAILED`. Cuando una reserva caduca, su pago caduca con ella. Cómo llega una cancelación a estos estados está en "Cancelar una reserva" en `docs/refund-flow.md`.
+Un pago hecho en el club empieza `COMPLETED`. Transiciones: `REGISTERED` → `COMPLETED` o `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED` o `REFUND_FAILED` (cuando Stripe responde `succeeded` de inmediato, el pago pasa por `REFUND_REQUESTED` y `REFUND_CONFIRMED` en el mismo guardado); `REFUND_CONFIRMED` → `REFUND_FAILED`. Cuando una reserva caduca, su pago caduca con ella. Cómo llega una cancelación a estos estados está en "Cancelar una reserva" en `docs/refund-flow.md`.
 
 ### Diferencias con el código actual
 
