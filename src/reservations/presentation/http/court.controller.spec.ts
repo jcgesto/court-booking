@@ -1,3 +1,4 @@
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import { faker } from '@faker-js/faker'
 import type { DeepMocked } from '@golevelup/ts-vitest'
 import { HttpStatus } from '@nestjs/common'
@@ -136,6 +137,7 @@ describe('CourtController', () => {
         status: ReservationStatus.ACTIVE,
         payment: {
           amount: 2400,
+          channel: PaymentChannel.ONLINE,
           status: PaymentStatus.COMPLETED,
         },
         customer: {

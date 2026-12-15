@@ -116,6 +116,7 @@ describe('CourtController (e2e)', () => {
         status: ReservationStatus.ACTIVE,
         payment: {
           amount: payment.amount,
+          channel: payment.channel,
           status: PaymentStatus.COMPLETED,
         },
         customer: {
