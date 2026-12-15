@@ -86,8 +86,9 @@ Pattern agreed for the whole domain:
 
 - **An entity never exists in an invalid state.** No empty constructors with getters and setters (anemic model).
 - **Private constructor.** From outside it can only be created through two static methods:
-  - **Create** (for example `start`, `create`, or the name of the business event): a new instance. It generates the identifier, applies the creation rules and records the corresponding events.
+  - **`create`**: a new instance. It generates the identifier, applies the creation rules and records the corresponding events.
   - **`restore`**: rebuilds an instance that already existed, from persistence. It does not apply creation rules or record events. **Only the mappers in `infrastructure/` use it.**
+- **An entity has exactly those two factories.** A new way of creating it (a reservation paid at the desk, say) is a parameter of `create`, not another factory method named after the case. With one door, the creation rules live in one place, and factories do not multiply to suit each caller. Other static methods are allowed, but they do not build the entity. The `architecture/entity-built-by-create-or-restore` lint rule checks it in `*.entity.ts` files: `new <Entity>(…)` may appear only inside `create` and `restore`, and no other code calls the entity's own `create` or `restore` (`static createActive() { return Reservation.create(…) }`). Its limits: it relies on the `.entity.ts` suffix and on the class name, so it does not see a subclass or an alias of the class.
 - **Invariants are checked in the constructor.** They are the rules that must always hold, so they apply on both paths. `restore` cannot produce an impossible state, and corrupt data in the database fails on load instead of spreading.
 - **No public setters.** State changes only through methods with business names, which check their rules. Reading is allowed (`readonly` or getters).
 - **Validation is split:**

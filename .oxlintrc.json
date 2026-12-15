@@ -20,6 +20,7 @@
     "architecture/no-inline-await": "error",
     "architecture/no-inline-regex": "error",
     "architecture/noun-value-name": "error",
+    "architecture/entity-built-by-create-or-restore": "error",
     "typescript/no-misused-promises": "error",
     "typescript/no-explicit-any": "off",
     "typescript/no-floating-promises": "error",

@@ -612,3 +612,109 @@ const LINE_BREAK = /\\r?\\n/`,
     ],
   })
 })
+
+describe('entity-built-by-create-or-restore', () => {
+  ruleTester.run(
+    'entity-built-by-create-or-restore',
+    plugin.rules['entity-built-by-create-or-restore'],
+    {
+      valid: [
+        {
+          name: 'new of the entity inside create',
+          filename: 'court.entity.ts',
+          code: `class Court { static create() { return new Court() } }`,
+        },
+        {
+          name: 'new of the entity inside restore',
+          filename: 'court.entity.ts',
+          code: `class Court { static restore() { return new Court() } }`,
+        },
+        {
+          name: 'new of the entity inside an arrow function within create',
+          filename: 'court.entity.ts',
+          code: `class Court { static create() { return [1].map(() => new Court()) } }`,
+        },
+        {
+          name: 'new this inside create',
+          filename: 'court.entity.ts',
+          code: `class Court { static create() { return new this() } }`,
+        },
+        {
+          name: 'another static method that builds nothing',
+          filename: 'court.entity.ts',
+          code: `class Court { private static validateName(name) { return name } }`,
+        },
+        {
+          name: 'an instance method calling the create of another class',
+          filename: 'court.entity.ts',
+          code: `class Court { reserve() { return Reservation.create() } }`,
+        },
+        {
+          name: 'new of an error in any method',
+          filename: 'court.entity.ts',
+          code: `class Court { reserve() { throw new SomeError() } }`,
+        },
+        {
+          name: 'new of the entity in a file that is not an entity',
+          filename: 'court.entity.spec.ts',
+          code: `class Court {} const court = new Court()`,
+        },
+        {
+          name: 'a wrapper in a file that is not an entity',
+          filename: 'court.mapper.ts',
+          code: `class Court { static createActive() { return Court.create() } }`,
+        },
+      ],
+      invalid: [
+        {
+          name: 'new of the entity in another static method',
+          filename: 'court.entity.ts',
+          code: `class Court { static open() { return new Court() } }`,
+          errors: [{ messageId: 'newOutsideFactory' }],
+        },
+        {
+          name: 'new of the entity in an instance method',
+          filename: 'court.entity.ts',
+          code: `class Court { copy() { return new Court() } }`,
+          errors: [{ messageId: 'newOutsideFactory' }],
+        },
+        {
+          name: 'new this in another static method',
+          filename: 'court.entity.ts',
+          code: `class Court { static open() { return new this() } }`,
+          errors: [{ messageId: 'newOutsideFactory' }],
+        },
+        {
+          name: 'new of the entity in a static property initialiser',
+          filename: 'court.entity.ts',
+          code: `class Court { static readonly DEFAULT = new Court() }`,
+          errors: [{ messageId: 'newOutsideFactory' }],
+        },
+        {
+          name: 'new of the entity outside the class',
+          filename: 'court.entity.ts',
+          code: `class Court {} export const court = new Court()`,
+          errors: [{ messageId: 'newOutsideFactory' }],
+        },
+        {
+          name: 'a method that wraps the create of its class',
+          filename: 'reservation.entity.ts',
+          code: `class Reservation { static createActive() { return Reservation.create() } }`,
+          errors: [{ messageId: 'factoryWrapper' }],
+        },
+        {
+          name: 'this.create in another static method',
+          filename: 'court.entity.ts',
+          code: `class Court { static open() { return this.create() } }`,
+          errors: [{ messageId: 'factoryWrapper' }],
+        },
+        {
+          name: 'the restore of its class in an instance method',
+          filename: 'court.entity.ts',
+          code: `class Court { copy() { return Court.restore() } }`,
+          errors: [{ messageId: 'factoryWrapper' }],
+        },
+      ],
+    },
+  )
+})
