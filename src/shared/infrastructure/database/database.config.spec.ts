@@ -21,7 +21,7 @@ const readFrom = (values: Record<string, string>) =>
   }
 
 describe('postgresConnection', () => {
-  it('builds the connection from the POSTGRES_* variables', () => {
+  it('should build the connection from the POSTGRES_* variables', () => {
     expect(postgresConnection(readFrom(variables))).toEqual({
       host: 'localhost',
       port: 5432,
@@ -32,7 +32,7 @@ describe('postgresConnection', () => {
   })
 
   it.each(['abc', '0', '65536', '54.32', ''])(
-    'rejects an invalid port (%s)',
+    'should reject an invalid port (%s)',
     (port) => {
       expect(() =>
         postgresConnection(readFrom({
@@ -42,7 +42,7 @@ describe('postgresConnection', () => {
     },
   )
 
-  it('does not include the invalid port value in the error', () => {
+  it('should not include the invalid port value in the error', () => {
     expect(() =>
       postgresConnection(readFrom({
         ...variables,
@@ -54,7 +54,7 @@ describe('postgresConnection', () => {
     )
   })
 
-  it('propagates a missing variable error', () => {
+  it('should throw the missing variable error when POSTGRES_PASSWORD is missing', () => {
     const {
       POSTGRES_PASSWORD: _omitted,
       ...withoutPassword
@@ -70,14 +70,14 @@ describe('readRequiredProcessVariable', () => {
     vi.unstubAllEnvs()
   })
 
-  it('returns the value of a defined variable', () => {
+  it('should return the value of a defined variable', () => {
     vi.stubEnv('COURT_BOOKING_TEST_VARIABLE', 'value')
     expect(readRequiredProcessVariable('COURT_BOOKING_TEST_VARIABLE')).toBe(
       'value',
     )
   })
 
-  it.each([undefined, ''])('throws when the variable is %j', (value) => {
+  it.each([undefined, ''])('should throw when the variable is %j', (value) => {
     vi.stubEnv('COURT_BOOKING_TEST_VARIABLE', value)
     expect(() =>
       readRequiredProcessVariable('COURT_BOOKING_TEST_VARIABLE')).toThrow(

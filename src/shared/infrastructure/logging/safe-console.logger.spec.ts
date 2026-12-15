@@ -137,7 +137,7 @@ describe('SafeConsoleLogger', () => {
       })
     })
 
-    it('should write the message and the context as they come', () => {
+    it('should write a message and a context without errors as they come', () => {
       const written = writeError('Plain message', 'SomeContext')
 
       expect(written).toEqual(['Plain message', 'SomeContext'])

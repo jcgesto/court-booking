@@ -149,7 +149,7 @@ describe('CancelReservationUseCase', () => {
     })
   })
 
-  it('should read the current time in the local time zone', async () => {
+  it('should read the current time in the club\'s time zone', async () => {
     const {
       courtUuid,
       reservationUuid,
@@ -214,7 +214,7 @@ describe('CancelReservationUseCase', () => {
     })
   })
 
-  it('should end without changing anything when the refund webhook records the refund while the payment gateway is called', async () => {
+  it('should keep the reservation canceled and the refund confirmed when the refund webhook records them while the payment gateway is called', async () => {
     const {
       courtUuid,
       reservationUuid,

@@ -79,7 +79,7 @@ describe('DomainErrorFilter', () => {
     })
   })
 
-  it(`should answer an unmapped error with ${HttpStatus.INTERNAL_SERVER_ERROR}`, async () => {
+  it('should answer an unmapped error with internal server error', async () => {
     const response = await request(app.getHttpServer())
       .get('/unmapped')
       .expect(HttpStatus.INTERNAL_SERVER_ERROR)

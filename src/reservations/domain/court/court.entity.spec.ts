@@ -287,7 +287,7 @@ describe('Court', () => {
         )).toThrow(ReservationOutsideOperatingHoursError)
     })
 
-    it('should use the hours of the reservation weekday', () => {
+    it('should reject a reservation that fits the hours of another weekday but not those of its own', () => {
       const court = getCourt({
         operatingIntervals: [
           getOperatingInterval({
@@ -359,7 +359,7 @@ describe('Court', () => {
       },
     )
 
-    it('should accept the same hours on a different date', () => {
+    it('should accept a reservation with the same hours as an existing one on another date', () => {
       const court = getMondayCourtWithReservation()
 
       court.reserveCourt(
@@ -464,7 +464,7 @@ describe('Court', () => {
         .build()
 
     describe('when checking whether it can be canceled', () => {
-      it('should accept a reservation that can be canceled without changing it', () => {
+      it('should accept an active reservation before its deadline without changing it', () => {
         const court = buildCourtWithActiveReservation()
         const [reservation] = court.activeAndPendingReservations
 
@@ -477,7 +477,7 @@ describe('Court', () => {
         expect(reservation.status).toBe(ReservationStatus.ACTIVE)
       })
 
-      it('should throw the error of a reservation that cannot be canceled', () => {
+      it('should throw CancellationDeadlinePassedError for a reservation past its deadline', () => {
         const court = buildCourtWithActiveReservation()
         const [reservation] = court.activeAndPendingReservations
 
