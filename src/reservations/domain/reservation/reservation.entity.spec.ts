@@ -3,6 +3,8 @@ import { ReservationStatusNotValidForActivationError } from './reservation-statu
 import { ReservationStatusNotValidForCancellationError } from './reservation-status-not-valid-for-cancellation.error.js'
 import { CancellationDeadlinePassedError } from './cancellation-deadline-passed.error.js'
 import { InvalidDeadlineInHoursError } from './invalid-deadline-in-hours.error.js'
+import { PendingReservationWithoutExpirationError } from './pending-reservation-without-expiration.error.js'
+import { PaymentChannel } from '../shared/payment-channel.enum.js'
 import { faker } from '@faker-js/faker'
 import {
   EXPIRATION_TIME_IN_MINUTES,
@@ -35,7 +37,12 @@ describe('Reservation', () => {
         end: '11:30',
       })
 
-      const reservation = Reservation.create(courtUuid, customer, range)
+      const reservation = Reservation.create(
+        courtUuid,
+        customer,
+        range,
+        PaymentChannel.ONLINE,
+      )
 
       expect(reservation.uuid).toBeDefined()
       expect(reservation.courtUuid).toBe(courtUuid)
@@ -43,6 +50,21 @@ describe('Reservation', () => {
       expect(reservation.startTime).toBe(range.start)
       expect(reservation.endTime).toBe(range.end)
       expect(reservation.status).toBe(ReservationStatus.PENDING)
+    })
+
+    it('should create an active reservation that does not expire when it is paid at the desk', () => {
+      const reservation = Reservation.create(
+        newUuid<CourtUuid>(),
+        getCustomer(),
+        getReservationRange({
+          start: '10:00',
+          end: '11:00',
+        }),
+        PaymentChannel.DESK,
+      )
+
+      expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+      expect(reservation.expiresAt).toBeNull()
     })
 
     it(`should expire ${EXPIRATION_TIME_IN_MINUTES} minutes after being created`, () => {
@@ -96,6 +118,23 @@ describe('Reservation', () => {
       expect(reservation.uuid).toBe(uuid)
       expect(reservation.expiresAt).toBe(expiresAt)
       expect(reservation.status).toBe(status)
+    })
+
+    it('should keep a null expiration of a reservation that is not pending', () => {
+      const reservation = buildReservation({
+        status: ReservationStatus.ACTIVE,
+        expiresAt: null,
+      }).build()
+
+      expect(reservation.expiresAt).toBeNull()
+    })
+
+    it('should reject a pending reservation without an expiration', () => {
+      expect(() =>
+        buildReservation({
+          status: ReservationStatus.PENDING,
+          expiresAt: null,
+        }).build()).toThrow(PendingReservationWithoutExpirationError)
     })
 
     it('should reject a reservation that does not start before it ends', () => {

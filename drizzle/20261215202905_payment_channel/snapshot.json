@@ -1,0 +1,102 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "46dcbe15-1e04-471d-9383-396cad73d798",
+  "prevIds": [
+    "ab3fc756-4d90-4d71-837b-6722a27f1e78"
+  ],
+  "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "reservations",
+        "payment_channel"
+      ],
+      "writes": [
+        "s|enum|reservations.payment_channel",
+        "n|enum|reservations.payment_channel",
+        "e|enum|reservations.payment_channel",
+        "n|type|reservations.payment_channel"
+      ],
+      "reads": [
+        "n|sch|reservations"
+      ]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "reservations",
+        "payment",
+        "channel"
+      ],
+      "writes": [
+        "s|col|reservations.payment.channel",
+        "n|col|reservations.payment.channel",
+        "e|col|reservations.payment.channel"
+      ],
+      "reads": [
+        "n|tbl|reservations.payment",
+        "n|sch|reservations",
+        "n|enum|reservations.payment_channel"
+      ]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": [
+        "column",
+        "reservations",
+        "reservation",
+        "expires_at"
+      ],
+      "writes": [
+        "s|colprop|reservations.reservation.expires_at.notNull"
+      ],
+      "reads": [
+        "n|tbl|reservations.reservation",
+        "n|sch|reservations",
+        "n|col|reservations.reservation.expires_at"
+      ],
+      "sqlHash": "0ef24ced8d717db7"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "name": "payment_channel",
+        "values": [
+          "ONLINE",
+          "DESK"
+        ],
+        "entityType": "enums"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "reservations",
+        "table": "payment",
+        "name": "channel",
+        "type": "payment_channel",
+        "typeSchema": "reservations",
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"reservations\",\"reservation\",\"expires_at\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import { useTestDatabase } from '../../../../test/integration/test-database.js'
 import { DrizzleTransactionManager } from '../../../shared/infrastructure/database/drizzle-transaction.manager.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
 import { buildPayment } from '../../testing/builders/payment.builder.js'
@@ -31,6 +32,7 @@ describe('DrizzlePaymentRepository', () => {
       const reservationUuid = await saveReservation()
       const payment = buildPayment({
         reservationUuid,
+        channel: PaymentChannel.DESK,
         status: PaymentStatus.REFUND_REQUESTED,
         checkoutId: getCheckoutId(),
         gatewayPaymentId: getGatewayPaymentId(),
@@ -43,6 +45,7 @@ describe('DrizzlePaymentRepository', () => {
       expect(found?.uuid).toBe(payment.uuid)
       expect(found?.reservationUuid).toBe(reservationUuid)
       expect(found?.amount).toBe(payment.amount)
+      expect(found?.channel).toBe(PaymentChannel.DESK)
       expect(found?.status).toBe(payment.status)
       expect(found?.checkoutId).toBe(payment.checkoutId)
       expect(found?.gatewayPaymentId).toBe(payment.gatewayPaymentId)

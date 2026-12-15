@@ -24,7 +24,7 @@ export const reservation = reservationsSchema.table(
       mode: 'string',
     }).notNull(),
     status: reservationStatusEnum('status').notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
 
     courtUuid: uuid('court_uuid')
       .$type<CourtUuid>()

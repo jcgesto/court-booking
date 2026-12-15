@@ -56,6 +56,22 @@ describe('DrizzleCourtRepository', () => {
       )
     })
 
+    it('should find a saved active reservation without an expiration', async () => {
+      const court = buildCourt()
+        .withReservation({
+          status: ReservationStatus.ACTIVE,
+          expiresAt: null,
+        })
+        .build()
+      await repository.save(court)
+
+      const found = await repository.findByUuid(court.uuid)
+
+      const [foundReservation] = found?.activeAndPendingReservations ?? []
+      expect(foundReservation.status).toBe(ReservationStatus.ACTIVE)
+      expect(foundReservation.expiresAt).toBeNull()
+    })
+
     it('should not load reservations that are no longer active or pending', async () => {
       const court = buildCourt().withReservation().build()
       const [reservation] = court.activeAndPendingReservations
