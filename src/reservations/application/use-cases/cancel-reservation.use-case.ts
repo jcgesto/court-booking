@@ -13,6 +13,7 @@ import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { CancellationRequester } from './cancellation-requester.enum.js'
 import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 
 @Injectable()
 export class CancelReservationUseCase {
@@ -54,6 +55,23 @@ export class CancelReservationUseCase {
 
     if (!payment) {
       throw new ReservationWithoutPaymentError()
+    }
+
+    // The club refunds a desk payment at the desk: the platform only cancels the reservation.
+    if (payment.channel === PaymentChannel.DESK) {
+      await this.lockManager.withLock(courtLockKey(courtUuid), async () => {
+        const court = await this.courtRepository.findByUuid(courtUuid)
+
+        if (!court) {
+          throw new CourtNotFoundError()
+        }
+
+        court.cancelReservation(reservationUuid, requestedAt, deadlineInHours)
+
+        await this.courtRepository.save(court)
+      })
+
+      return
     }
 
     const {

@@ -13,6 +13,7 @@ import { CancellationDeadlinePassedError } from '../../domain/reservation/cancel
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationStatusNotValidForCancellationError } from '../../domain/reservation/reservation-status-not-valid-for-cancellation.error.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { ReservationsModule } from '../../reservations.module.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
@@ -307,6 +308,81 @@ describe('CancelReservationUseCase', () => {
     expect(reservation).toMatchObject({
       status: ReservationStatus.CANCELED,
     })
+  })
+
+  describe.each([
+    CancellationRequester.CUSTOMER,
+    CancellationRequester.CLUB,
+  ])('when a desk reservation is canceled by %s', (requestedBy) => {
+    it('should cancel the reservation without calling the payment gateway and leave the payment as it is', async () => {
+      const {
+        courtUuid,
+        reservationUuid,
+      } = await saveReservationWithPayment(
+        { expiresAt: null },
+        {
+          channel: PaymentChannel.DESK,
+          gatewayPaymentId: null,
+        },
+      )
+
+      await useCase.execute(courtUuid, reservationUuid, requestedBy)
+
+      expect(paymentGateway.createRefund).not.toHaveBeenCalled()
+      const reservation = await findReservation(reservationUuid)
+      expect(reservation).toMatchObject({
+        status: ReservationStatus.CANCELED,
+      })
+      const payment = await findPayment(reservationUuid)
+      expect(payment?.status).toBe(PaymentStatus.COMPLETED)
+      expect(payment?.gatewayRefundId).toBeNull()
+    })
+  })
+
+  it('should throw CancellationDeadlinePassedError for a desk reservation that the customer cancels past the deadline', async () => {
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservationWithPayment(
+      {
+        day: '2027-03-16',
+        start: '09:00',
+        end: '10:00',
+        expiresAt: null,
+      },
+      {
+        channel: PaymentChannel.DESK,
+        gatewayPaymentId: null,
+      },
+    )
+
+    await expect(
+      useCase.execute(
+        courtUuid,
+        reservationUuid,
+        CancellationRequester.CUSTOMER,
+      ),
+    ).rejects.toThrow(CancellationDeadlinePassedError)
+
+    const reservation = await findReservation(reservationUuid)
+    expect(reservation).toMatchObject({
+      status: ReservationStatus.ACTIVE,
+    })
+  })
+
+  it('should throw ReservationWithoutPaymentError for a desk reservation without a payment', async () => {
+    const {
+      courtUuid,
+      reservationUuid,
+    } = await saveReservation({ expiresAt: null })
+
+    await expect(
+      useCase.execute(
+        courtUuid,
+        reservationUuid,
+        CancellationRequester.CLUB,
+      ),
+    ).rejects.toThrow(ReservationWithoutPaymentError)
   })
 
   it('should throw ReservationStatusNotValidForCancellationError without requesting a refund for a pending reservation', async () => {
