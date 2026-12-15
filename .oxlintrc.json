@@ -18,6 +18,7 @@
     "architecture/injectable-file-suffix": "error",
     "architecture/injected-member-name": "error",
     "architecture/no-inline-await": "error",
+    "architecture/no-inline-regex": "error",
     "architecture/noun-value-name": "error",
     "typescript/no-misused-promises": "error",
     "typescript/no-explicit-any": "off",

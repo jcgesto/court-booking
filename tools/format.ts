@@ -8,6 +8,11 @@
 
 import { execSync } from 'node:child_process'
 
+/** A line break, on Windows (`\r\n`) or elsewhere (`\n`). */
+const LINE_BREAK = /\r?\n/
+/** Where a line of oxlint's output reports a problem: the line and column, then `error` or `warning`, as in `src/order.ts:12:5: error style/no-inline-regex: …`. */
+const PROBLEM_LINE = /:\d+:\d+: (error|warning) /
+
 const MAX_PASSES = 10
 const DEFAULT_PATHS = [
   'src/',
@@ -44,8 +49,8 @@ const oxlint = (flags: string): string => {
 
   // One line per problem left: `path:line:column: error rule: message`.
   return output
-    .split(/\r?\n/)
-    .filter((line) => /:\d+:\d+: (error|warning) /.test(line))
+    .split(LINE_BREAK)
+    .filter((line) => PROBLEM_LINE.test(line))
     .join('\n')
 }
 

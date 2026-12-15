@@ -14,6 +14,9 @@ import {
 import { MailCustomerNotificationGateway } from './mail-customer-notification.gateway.js'
 import { ReservationConfirmedMail } from './reservation-confirmed.mail.js'
 
+/** Every run of spaces, tabs and line breaks, such as the indentation between two HTML tags. */
+const WHITESPACE_RUN = /\s+/g
+
 describe('MailCustomerNotificationGateway', () => {
   const transport = new InMemoryMailTransport()
   const getClubSettingsQuery = createMock<GetClubSettingsQuery>()
@@ -105,7 +108,7 @@ describe('MailCustomerNotificationGateway', () => {
 
       await sut.sendReservationConfirmed(message)
 
-      const html = String(transport.assertSent().html).replace(/\s+/g, ' ')
+      const html = String(transport.assertSent().html).replace(WHITESPACE_RUN, ' ')
       expect(html).toContain('Day: Monday, 16 November 2026')
       expect(html).toContain('Amount paid: €15.00')
     })

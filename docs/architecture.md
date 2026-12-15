@@ -260,6 +260,17 @@ The project is **ESM** (`"type": "module"` in `package.json`, `module: nodenext`
   - From `src/shared/infrastructure/database/` you do import the `Database` type (with `import type`), which represents the shared connection.
 - If the `../../../` start to get annoying, the option to use is **Node subpath imports** (`#…`, the `"imports"` field in `package.json`), not `tsconfig` `paths`: TypeScript does not rewrite `paths` when compiling and Node would not know how to resolve them without extra tooling. Before adopting them, check that `nest build`, Vitest and startup resolve them.
 
+## Regular expressions
+
+A regular expression is hard to read: `/^[^.]+\.(.+)\.ts$/` does not say what it is for. So it always lives in a constant, and the code uses its name: `FILE_SUFFIX.exec(fileName)`.
+
+- **The name says what it is for:** `PHONE_NUMBER_SEPARATORS`.
+- **Its JSDoc says what text it matches, with an example,** as the one of `PHONE_NUMBER_SEPARATORS` in `phone-number.value-object.ts` does: the reader learns the format without reading the expression. Every one has it, even one that looks obvious, such as `LINE_BREAK`: what is obvious to whoever writes it is not to whoever reads it.
+- **The constant goes at the top of the file, or inside the function** when it is built from values of the moment, such as `new RegExp` with a variable.
+- **Tests too.** To check an error, prefer `toThrow(new Error('…'))` with the whole message to a regular expression.
+
+The `no-inline-regex` rule of oxlint checks that every regular expression is in a constant with a JSDoc right above; whether the JSDoc says the right thing is for the review. It sees regular expression literals and `RegExp`, not plain strings: `text.split(',')` is not a regular expression.
+
 ## File names
 
 - Each file carries, before `.ts`, a **suffix that says what kind of piece it contains**: `<name>.<type>.ts` (for example, `court.entity.ts`).

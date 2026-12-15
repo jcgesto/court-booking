@@ -541,3 +541,74 @@ describe('noun-value-name', () => {
     ],
   })
 })
+
+describe('no-inline-regex', () => {
+  ruleTester.run('no-inline-regex', plugin.rules['no-inline-regex'], {
+    valid: [
+      {
+        name: 'a regular expression in a constant at the top of the file, with its JSDoc',
+        code: `/** A line break. */
+const LINE_BREAK = /\\r?\\n/
+text.split(LINE_BREAK)`,
+      },
+      {
+        name: 'a regular expression in a constant inside a function, with its JSDoc',
+        code: `function f(stage) { /** The stage's heading. */ const stageHeading = new RegExp(\`# Skill: \${stage}\`); return stageHeading.test(text) }`,
+      },
+      {
+        name: 'a regular expression built with RegExp in a constant, with its JSDoc',
+        code: `/** Only digits. */
+const DIGITS_ONLY = RegExp('^\\\\d+$')`,
+      },
+      {
+        name: 'an exported regular expression, with its JSDoc',
+        code: `/** Only digits. */
+export const DIGITS_ONLY = /^\\d+$/`,
+      },
+    ],
+    invalid: [
+      {
+        name: 'a regular expression as an argument',
+        code: `text.split(/\\r?\\n/)`,
+        errors: [{ messageId: 'nameIt' }],
+      },
+      {
+        name: 'a regular expression that is tested inline',
+        code: `if (/^\\d+$/.test(id)) { use(id) }`,
+        errors: [{ messageId: 'nameIt' }],
+      },
+      {
+        name: 'a regular expression built inline with new RegExp',
+        code: `expect(text).toMatch(new RegExp(\`^# \${stage}\`))`,
+        errors: [{ messageId: 'nameIt' }],
+      },
+      {
+        name: 'a regular expression in a variable that can change',
+        code: `let separator = /,/`,
+        errors: [{ messageId: 'nameIt' }],
+      },
+      {
+        name: 'a regular expression in an object',
+        code: `const patterns = { digits: /^\\d+$/ }`,
+        errors: [{ messageId: 'nameIt' }],
+      },
+      {
+        name: 'a regular expression in a constant without a JSDoc',
+        code: `const LINE_BREAK = /\\r?\\n/`,
+        errors: [{ messageId: 'describeIt' }],
+      },
+      {
+        name: 'a regular expression in a constant with a line comment instead of a JSDoc',
+        code: `// A line break.
+const LINE_BREAK = /\\r?\\n/`,
+        errors: [{ messageId: 'describeIt' }],
+      },
+      {
+        name: 'a regular expression in a constant with a plain block comment instead of a JSDoc',
+        code: `/* A line break. */
+const LINE_BREAK = /\\r?\\n/`,
+        errors: [{ messageId: 'describeIt' }],
+      },
+    ],
+  })
+})

@@ -260,6 +260,17 @@ El proyecto es **ESM** (`"type": "module"` en `package.json`, `module: nodenext`
   - De `src/shared/infrastructure/database/` sí se importa el tipo `Database` (con `import type`), que representa la conexión compartida.
 - Si los `../../../` empiezan a molestar, la opción a usar son los **subpath imports de Node** (`#…`, campo `"imports"` de `package.json`), no `paths` de `tsconfig`: TypeScript no reescribe `paths` al compilar y Node no sabría resolverlos sin herramientas extra. Antes de adoptarlos, comprobar que `nest build`, Vitest y el arranque los resuelven.
 
+## Expresiones regulares
+
+Una expresión regular es difícil de leer: `/^[^.]+\.(.+)\.ts$/` no dice para qué sirve. Por eso vive siempre en una constante, y el código usa su nombre: `FILE_SUFFIX.exec(fileName)`.
+
+- **El nombre dice para qué sirve:** `PHONE_NUMBER_SEPARATORS`.
+- **Su JSDoc dice qué texto encaja, con un ejemplo,** como hace el de `PHONE_NUMBER_SEPARATORS` en `phone-number.value-object.ts`: quien lee sabe el formato sin leer la expresión. Todas lo llevan, también las que parecen evidentes, como `LINE_BREAK`: lo que es evidente para quien la escribe no lo es para quien la lee.
+- **La constante va arriba del fichero, o dentro de la función** cuando se construye con valores del momento, como `new RegExp` con una variable.
+- **También en los tests.** Para comprobar un error, mejor `toThrow(new Error('…'))` con el mensaje entero que una expresión regular.
+
+La regla `no-inline-regex` de oxlint comprueba que cada expresión regular está en una constante con un JSDoc justo encima; que el JSDoc diga lo correcto queda para la revisión. Ve los literales de expresión regular y `RegExp`, no las cadenas normales: `text.split(',')` no es una expresión regular.
+
 ## Nombres de ficheros
 
 - Cada fichero lleva, antes de `.ts`, un **sufijo que dice qué tipo de pieza contiene**: `<nombre>.<tipo>.ts` (por ejemplo, `court.entity.ts`).

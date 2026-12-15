@@ -3,6 +3,9 @@ import {
   type ReservationConfirmedMailData,
 } from './reservation-confirmed.mail.js'
 
+/** Every run of spaces, tabs and line breaks, such as the indentation between two HTML tags. */
+const WHITESPACE_RUN = /\s+/g
+
 describe('ReservationConfirmedMail', () => {
   const mail = new ReservationConfirmedMail()
 
@@ -23,7 +26,7 @@ describe('ReservationConfirmedMail', () => {
   })
 
   const renderHtml = (data: ReservationConfirmedMailData): string =>
-    String(mail.render(data).html).replace(/\s+/g, ' ')
+    String(mail.render(data).html).replace(WHITESPACE_RUN, ' ')
 
   it('should name the court and the day in the subject', () => {
     expect(mail.render(buildData()).subject).toBe(

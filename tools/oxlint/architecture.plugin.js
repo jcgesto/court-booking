@@ -1,6 +1,7 @@
 // Custom oxlint rules for the architecture described in docs/architecture.md.
 // oxlint JS plugins are alpha and not covered by semver: re-check after upgrading oxlint.
 
+/** The path of a value object's file, which ends in `.value-object.ts`, such as `phone-number.value-object.ts`. */
 const VALUE_OBJECT_FILE = /\.value-object\.ts$/
 
 const valueObjectExtendsBase = {
@@ -73,7 +74,7 @@ const httpStatusByName = {
   },
 }
 
-// Unit tests only: integration and e2e tests end in -spec.ts, not .spec.ts.
+/** The path of a unit test, which ends in `.spec.ts`, such as `src/reservations/domain/reservation.spec.ts`. Integration and e2e tests end in `-spec.ts`, so they do not match. */
 const UNIT_TEST_FILE = /(^|[\\/])[^\\/]+\.spec\.ts$/
 
 // The file suffixes of src/ (docs/architecture.md, File names). A new kind of file
@@ -125,13 +126,21 @@ const FILES_WITHOUT_SUFFIX = [
 
 const ALLOWED_SUFFIXES = new Set([...INJECTABLE_SUFFIXES, ...OTHER_SUFFIXES])
 
+/** The path of a Nest injectable's file, which ends in one of `INJECTABLE_SUFFIXES` and `.ts` or `.js`, such as `stripe-payment.gateway.ts`. */
 const INJECTABLE_FILE = new RegExp(
   `\\.(${INJECTABLE_SUFFIXES.join('|')})\\.(js|ts)$`,
 )
 
+/** The path of a test of any kind: it ends in `.spec.ts`, `.int-spec.ts` or `.e2e-spec.ts`. */
 const TEST_FILE = /\.(spec|int-spec|e2e-spec)\.ts$/
+/** The `.spec.ts` at the end of a unit test's name, as in `stripe-payment.gateway.spec.ts`. */
+const UNIT_TEST_FILE_EXTENSION = /\.spec\.ts$/
+/** What separates the folders of a path: a backslash on Windows (`C:\Coding\file.ts`) or a slash elsewhere (`/home/me/file.ts`). */
+const PATH_SEPARATOR = /[\\/]/
+/** A file name with a suffix, `<name>.<suffix>.ts`. It captures the suffix: `gateway` in `stripe-payment.gateway.ts`. */
+const FILE_SUFFIX = /^[^.]+\.(.+)\.ts$/
 
-const baseName = (filename) => filename.split(/[\\/]/).pop()
+const baseName = (filename) => filename.split(PATH_SEPARATOR).pop()
 
 // Injectables of Nest's own packages that tests are tempted to build by hand.
 const NEST_INJECTABLES = new Map([['@nestjs/config', ['ConfigService']]])
@@ -195,9 +204,9 @@ const unitTestThroughNest = {
 // The file a unit test tests: stripe-payment.gateway.spec.ts tests ./stripe-payment.gateway.js.
 const testedSource = (filename) =>
   `./${filename
-    .split(/[\\/]/)
+    .split(PATH_SEPARATOR)
     .pop()
-    .replace(/\.spec\.ts$/, '.js')}`
+    .replace(UNIT_TEST_FILE_EXTENSION, '.js')}`
 
 // The name a value is stored in: `sut = …` or `const sut = …`.
 const assignedName = (node) => {
@@ -338,7 +347,7 @@ const fileSuffix = {
       return {}
     }
 
-    const suffix = /^[^.]+\.(.+)\.ts$/.exec(testedName)?.[1]
+    const suffix = FILE_SUFFIX.exec(testedName)?.[1]
     if (suffix !== undefined && ALLOWED_SUFFIXES.has(suffix)) {
       return {}
     }
@@ -517,7 +526,9 @@ const noInlineAwait = {
   },
 }
 
+/** A name that starts with a preposition followed by a capital letter, such as `toReservationId` or `withSpaces`. */
 const PREPOSITION_PREFIX = /^(on|in|at|for|with|from|to|by|of|into|via|per|without)[A-Z]/
+/** A name with the article "the" as one of its words, such as `theReservation` or `findTheCourt`. */
 const ARTICLE = /(^the[A-Z]|The([A-Z]|$))/
 
 const isFunction = (node) =>
@@ -580,9 +591,74 @@ const nounValueName = {
   },
 }
 
+const isRegularExpression = (node) =>
+  (node.type === 'Literal' && node.regex !== undefined)
+  || ((node.type === 'NewExpression' || node.type === 'CallExpression')
+    && node.callee.type === 'Identifier'
+    && node.callee.name === 'RegExp')
+
+const isConstantValue = (node) =>
+  node.parent?.type === 'VariableDeclarator'
+  && node.parent.init === node
+  && node.parent.parent?.type === 'VariableDeclaration'
+  && node.parent.parent.kind === 'const'
+
+/** The declaration a regular expression's JSDoc goes above: its const statement, or the export that holds it. */
+const documentedStatement = (regularExpression) => {
+  const statement = regularExpression.parent.parent
+
+  return statement.parent?.type === 'ExportNamedDeclaration' ? statement.parent : statement
+}
+
+const isJsDoc = (comment) => comment?.type === 'Block' && comment.value.startsWith('*')
+
+const noInlineRegex = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      nameIt:
+        'Put the regular expression in a constant, at the top of the file or inside the function, instead of writing it inline: a regular expression is hard to read. Name the constant after what it is for, and say in its JSDoc what text it matches, with an example. See docs/architecture.md, "Regular expressions".',
+      describeIt:
+        'Say in a JSDoc right above this constant what text its regular expression matches, with an example, such as /** A line break, on Windows or elsewhere: `\\r\\n` or `\\n`. */: whoever reads it learns the format without reading the expression. See docs/architecture.md, "Regular expressions".',
+    },
+  },
+  create(context) {
+    const check = (node) => {
+      if (!isRegularExpression(node)) {
+        return
+      }
+
+      if (!isConstantValue(node)) {
+        context.report({
+          node,
+          messageId: 'nameIt',
+        })
+
+        return
+      }
+
+      const lastComment = context.sourceCode.getCommentsBefore(documentedStatement(node)).at(-1)
+
+      if (!isJsDoc(lastComment)) {
+        context.report({
+          node,
+          messageId: 'describeIt',
+        })
+      }
+    }
+
+    return {
+      Literal: check,
+      NewExpression: check,
+      CallExpression: check,
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
   rules: {
+    'no-inline-regex': noInlineRegex,
     'value-object-extends-base': valueObjectExtendsBase,
     'http-status-by-name': httpStatusByName,
     'unit-test-through-nest': unitTestThroughNest,

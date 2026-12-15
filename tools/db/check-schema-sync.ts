@@ -7,12 +7,15 @@
 
 import { text } from 'node:stream/consumers'
 
+/** A line break, on Windows (`\r\n`) or elsewhere (`\n`). */
+const LINE_BREAK = /\r?\n/
+
 interface GenerateResponse {
   status?: string
 }
 
 const output = (await text(process.stdin)).trim()
-const lastLine = output.split(/\r?\n/).at(-1) ?? ''
+const lastLine = output.split(LINE_BREAK).at(-1) ?? ''
 
 function fail(message: string): never {
   process.stderr.write(`${message}\n`)
