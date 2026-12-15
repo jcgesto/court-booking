@@ -127,7 +127,7 @@ describe('ReserveCourtUseCase', () => {
     expect(found?.activeAndPendingReservations).toEqual([])
   })
 
-  it('should fail for a court that does not exist', async () => {
+  it('should throw CourtNotFoundError for a court that does not exist', async () => {
     await expect(
       useCase.execute({
         courtUuid: newUuid<CourtUuid>(),

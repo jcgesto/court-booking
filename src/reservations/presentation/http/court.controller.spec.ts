@@ -56,7 +56,7 @@ describe('CourtController', () => {
   })
 
   describe('GET /court', () => {
-    it(`should answer ${HttpStatus.OK} with the courts from the query`, async () => {
+    it('should answer OK with the courts from the query', async () => {
       const courts: ListCourtsQueryResult[] = [
         {
           uuid: newUuid<CourtUuid>(),
@@ -254,7 +254,7 @@ describe('CourtController', () => {
       )
     })
 
-    it(`should answer ${HttpStatus.NOT_FOUND} without canceling when the request has no token`, async () => {
+    it('should answer not found without canceling when the request has no token', async () => {
       await request(testController.app.getHttpServer())
         .post(cancellationUrl)
         .expect(HttpStatus.NOT_FOUND)

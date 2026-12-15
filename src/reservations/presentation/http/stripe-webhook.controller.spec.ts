@@ -57,7 +57,7 @@ describe('StripeWebhookController', () => {
       ).toHaveBeenCalledExactlyOnceWith(reservationUuid, gatewayPaymentId)
     })
 
-    it(`should answer ${HttpStatus.OK} without handling anything for an ignored event`, async () => {
+    it('should answer OK without handling anything for an ignored event', async () => {
       paymentGateway.parseIncomingWebhookEvent.mockResolvedValue({
         action: InboundPaymentEventType.IGNORE,
       })
@@ -67,14 +67,14 @@ describe('StripeWebhookController', () => {
       expect(handlePaymentCompletedUseCase.execute).not.toHaveBeenCalled()
     })
 
-    it(`should answer ${HttpStatus.BAD_REQUEST} without parsing the event when the stripe-signature header is missing`, async () => {
+    it('should answer bad request without parsing the event when the stripe-signature header is missing', async () => {
       await postWebhook().expect(HttpStatus.BAD_REQUEST)
 
       expect(paymentGateway.parseIncomingWebhookEvent).not.toHaveBeenCalled()
       expect(handlePaymentCompletedUseCase.execute).not.toHaveBeenCalled()
     })
 
-    it(`should answer ${HttpStatus.INTERNAL_SERVER_ERROR}, so Stripe sends the event again, when handling the completed payment fails`, async () => {
+    it('should answer internal server error, so Stripe sends the event again, when handling the completed payment fails', async () => {
       paymentGateway.parseIncomingWebhookEvent.mockResolvedValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),
@@ -89,7 +89,7 @@ describe('StripeWebhookController', () => {
       )
     })
 
-    it(`should answer ${HttpStatus.OK}, so Stripe does not send the event again, when the completed payment can never be applied`, async () => {
+    it('should answer OK, so Stripe does not send the event again, when the completed payment can never be applied', async () => {
       paymentGateway.parseIncomingWebhookEvent.mockResolvedValue({
         action: InboundPaymentEventType.PAYMENT_COMPLETE,
         reservationUuid: newUuid<ReservationUuid>(),

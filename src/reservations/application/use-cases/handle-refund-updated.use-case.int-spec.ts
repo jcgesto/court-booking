@@ -112,7 +112,7 @@ describe('HandleRefundUpdatedUseCase', () => {
       [GatewayRefundStatus.SUCCEEDED, PaymentStatus.REFUND_CONFIRMED],
       [GatewayRefundStatus.FAILED, PaymentStatus.REFUND_FAILED],
     ])(
-      'should cancel the reservation and record the refund in the payment gateway with its current status %s',
+      'should cancel the reservation and record in the payment the refund with status %s in the payment gateway',
       async (gatewayStatus, paymentStatus) => {
         const {
           reservationUuid,
@@ -231,7 +231,7 @@ describe('HandleRefundUpdatedUseCase', () => {
       },
     )
 
-    it('should only move the payment forward when the cancellation records the refund while it waits for the lock', async () => {
+    it('should confirm the refund of a payment that the cancellation moved to refund requested while the use case waited for the lock', async () => {
       const refundId = getGatewayRefundId()
       const {
         reservationUuid,
@@ -266,7 +266,7 @@ describe('HandleRefundUpdatedUseCase', () => {
     })
   })
 
-  it('should leave the payment unchanged without asking the payment gateway for a refund other than the one the payment has', async () => {
+  it('should leave the payment unchanged, without asking the payment gateway, for a refund other than the one the payment has', async () => {
     const paymentRefundId = getGatewayRefundId()
     const {
       reservationUuid,

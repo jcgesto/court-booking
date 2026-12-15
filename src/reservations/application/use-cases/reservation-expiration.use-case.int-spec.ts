@@ -129,7 +129,7 @@ describe('ReservationExpirationUseCase', () => {
     })
   })
 
-  it('should go on with the other reservations when one fails', async () => {
+  it('should expire the other reservations and leave pending the one whose checkout the payment gateway fails to expire', async () => {
     const failingCheckoutId = getCheckoutId()
     const failing = await saveExpiredReservation(failingCheckoutId)
     const other = await saveExpiredReservation(getCheckoutId())

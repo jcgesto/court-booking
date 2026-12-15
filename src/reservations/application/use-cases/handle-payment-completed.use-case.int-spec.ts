@@ -104,7 +104,7 @@ describe('HandlePaymentCompletedUseCase', () => {
     expect(issue).toHaveBeenCalledExactlyOnceWith(reservationUuid)
   })
 
-  it('should not issue an access token when the reservation cannot be activated', async () => {
+  it('should throw ReservationNotFoundError without issuing an access token for an expired reservation', async () => {
     const reservationUuid = await saveReservationWithPayment(
       { status: ReservationStatus.EXPIRED },
       { status: PaymentStatus.EXPIRED },
@@ -187,7 +187,7 @@ describe('HandlePaymentCompletedUseCase', () => {
     expect(issue).not.toHaveBeenCalled()
   })
 
-  it('should not send an email when the reservation cannot be activated', async () => {
+  it('should throw ReservationNotFoundError without sending an email for an expired reservation', async () => {
     const reservationUuid = await saveReservationWithPayment(
       { status: ReservationStatus.EXPIRED },
       { status: PaymentStatus.EXPIRED },

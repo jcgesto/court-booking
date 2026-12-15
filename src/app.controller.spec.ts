@@ -13,7 +13,7 @@ describe('AppController', () => {
     sut = app.get<AppController>(AppController)
   })
 
-  describe('root', () => {
+  describe('getHello', () => {
     it('should return "Hello world"', () => {
       expect(sut.getHello()).toBe('Hello world')
     })
