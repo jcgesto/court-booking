@@ -6,7 +6,7 @@ import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
-import type { ReservationConfirmedMessage } from '../../application/ports/customer-notification.gateway.js'
+import type { ReservationConfirmedMessage } from '../../application/ports/reservation-confirmed-message.type.js'
 import { CancellationRequester } from '../../application/use-cases/cancellation-requester.enum.js'
 import {
   GetClubSettingsQuery,
