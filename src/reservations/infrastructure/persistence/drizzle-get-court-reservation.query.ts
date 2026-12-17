@@ -19,6 +19,7 @@ export class DrizzleGetCourtReservationQuery implements GetCourtReservationQuery
     const payment = await this.drizzleTransactionManager.executor.query.payment.findFirst({
       columns: {
         amount: true,
+        channel: true,
         status: true,
       },
       with: {
@@ -59,6 +60,7 @@ export class DrizzleGetCourtReservationQuery implements GetCourtReservationQuery
       status: reservation.status,
       payment: {
         amount: payment.amount,
+        channel: payment.channel,
         status: payment.status,
       },
       customer: reservation.customer,

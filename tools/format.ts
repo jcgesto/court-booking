@@ -24,7 +24,9 @@ const DEFAULT_PATHS = [
   'vitest.config.e2e.ts',
 ]
 
-const paths = process.argv.length > 2 ? process.argv.slice(2) : DEFAULT_PATHS
+const paths = process.argv.length > 2
+  ? process.argv.slice(2)
+  : DEFAULT_PATHS
 const quotedPaths = paths.map((path) => `"${path}"`).join(' ')
 
 const oxlint = (flags: string): string => {

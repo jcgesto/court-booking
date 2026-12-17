@@ -12,19 +12,25 @@ import { PaymentStatus } from './payment-status.enum.js'
 import { PaymentUuid } from './payment-uuid.type.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { RefundablePayment } from '../shared/refundable-payment.type.js'
+import { PaymentChannel } from '../shared/payment-channel.enum.js'
 
 export class Payment {
   private constructor(
     readonly uuid: PaymentUuid,
     readonly reservationUuid: ReservationUuid,
     readonly amount: number,
+    readonly channel: PaymentChannel,
     private _status: PaymentStatus,
     private _checkoutId: string | null,
     private _gatewayPaymentId: string | null,
     private _gatewayRefundId: string | null,
   ) {}
 
-  static create(reservationUuid: ReservationUuid, amount: number) {
+  static create(
+    reservationUuid: ReservationUuid,
+    amount: number,
+    channel: PaymentChannel,
+  ) {
     if (amount < 0) {
       throw new NegativeAmountError()
     }
@@ -33,7 +39,10 @@ export class Payment {
       newUuid<PaymentUuid>(),
       reservationUuid,
       amount,
-      PaymentStatus.REGISTERED,
+      channel,
+      channel === PaymentChannel.ONLINE
+        ? PaymentStatus.REGISTERED
+        : PaymentStatus.COMPLETED,
       null,
       null,
       null,
@@ -44,6 +53,7 @@ export class Payment {
     uuid: PaymentUuid,
     reservationUuid: ReservationUuid,
     amount: number,
+    channel: PaymentChannel,
     status: PaymentStatus,
     checkoutId: string | null,
     gatewayPaymentId: string | null,
@@ -57,6 +67,7 @@ export class Payment {
       uuid,
       reservationUuid,
       amount,
+      channel,
       status,
       checkoutId,
       gatewayPaymentId,
@@ -81,6 +92,11 @@ export class Payment {
   /** The payment gateway's id for the refund of this payment, if it has one. */
   get gatewayRefundId(): string | null {
     return this._gatewayRefundId
+  }
+
+  /** Whether the money of this payment is returned at the club's desk, outside the platform, when its reservation is canceled. */
+  isRefundedAtDesk(): boolean {
+    return this.channel === PaymentChannel.DESK
   }
 
   expire(): void {

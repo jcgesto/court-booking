@@ -4,11 +4,13 @@ import { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 import { PaymentUuid } from '../../domain/payment/payment-uuid.type.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 
 export type PaymentBuilderOptions = Partial<{
   uuid: PaymentUuid
   reservationUuid: ReservationUuid
   amount: number
+  channel: PaymentChannel
   status: PaymentStatus
   checkoutId: string | null
   gatewayPaymentId: string | null
@@ -16,7 +18,7 @@ export type PaymentBuilderOptions = Partial<{
 }>
 
 /**
- * Builds a stored payment, `REGISTERED`, with a random amount and without a checkout id, gateway payment id or gateway refund id if not given.
+ * Builds a stored payment, `REGISTERED` and `ONLINE`, with a random amount and without a checkout id, gateway payment id or gateway refund id if not given.
  * The amount is not derived from the reservation: a stored payment keeps what was charged.
  */
 export class PaymentBuilder {
@@ -30,6 +32,7 @@ export class PaymentBuilder {
         min: 1,
         max: 50000,
       }),
+      channel = PaymentChannel.ONLINE,
       status = PaymentStatus.REGISTERED,
       checkoutId = null,
       gatewayPaymentId = null,
@@ -40,6 +43,7 @@ export class PaymentBuilder {
       uuid,
       reservationUuid,
       amount,
+      channel,
       status,
       checkoutId,
       gatewayPaymentId,

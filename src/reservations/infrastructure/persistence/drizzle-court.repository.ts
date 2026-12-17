@@ -31,7 +31,9 @@ export class DrizzleCourtRepository implements CourtRepository {
       },
     })
 
-    return row ? courtMapper.toDomain(row) : null
+    return row
+      ? courtMapper.toDomain(row)
+      : null
   }
 
   async findByReservationUuid(uuid: ReservationUuid): Promise<Court | null> {
@@ -50,7 +52,9 @@ export class DrizzleCourtRepository implements CourtRepository {
       },
     })
 
-    return row ? courtMapper.toDomain(row) : null
+    return row
+      ? courtMapper.toDomain(row)
+      : null
   }
 
   async existsByName(name: string): Promise<boolean> {

@@ -27,6 +27,7 @@ import { NegativeAmountError } from '../../domain/payment/negative-amount.error.
 import { NothingChargedToRefundError } from '../../domain/payment/nothing-charged-to-refund.error.js'
 import { CancellationDeadlinePassedError } from '../../domain/reservation/cancellation-deadline-passed.error.js'
 import { InvalidDeadlineInHoursError } from '../../domain/reservation/invalid-deadline-in-hours.error.js'
+import { PendingReservationWithoutExpirationError } from '../../domain/reservation/pending-reservation-without-expiration.error.js'
 import { ReservationStatusNotValidForActivationError } from '../../domain/reservation/reservation-status-not-valid-for-activation.error.js'
 import { ReservationStatusNotValidForCancellationError } from '../../domain/reservation/reservation-status-not-valid-for-cancellation.error.js'
 import { ReservationStatusNotValidForExpirationError } from '../../domain/reservation/reservation-status-not-valid-for-expiration.error.js'
@@ -42,6 +43,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [NonPositiveCostPerSlotError, HttpStatus.BAD_REQUEST],
   [InvalidUuidError, HttpStatus.BAD_REQUEST],
   [InvalidWebhookSignatureError, HttpStatus.BAD_REQUEST],
+  [NegativeAmountError, HttpStatus.BAD_REQUEST],
 
   [CourtNotFoundError, HttpStatus.NOT_FOUND],
   [ReservationNotFoundError, HttpStatus.NOT_FOUND],
@@ -65,6 +67,6 @@ export const reservationsHttpStatus: HttpStatusByError = [
 
   [ReservationWithoutPaymentError, HttpStatus.INTERNAL_SERVER_ERROR],
 
-  [NegativeAmountError, HttpStatus.INTERNAL_SERVER_ERROR],
   [InvalidDeadlineInHoursError, HttpStatus.INTERNAL_SERVER_ERROR],
+  [PendingReservationWithoutExpirationError, HttpStatus.INTERNAL_SERVER_ERROR],
 ]

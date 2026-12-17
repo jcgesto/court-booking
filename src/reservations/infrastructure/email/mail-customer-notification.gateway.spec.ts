@@ -4,8 +4,9 @@ import { Test } from '@nestjs/testing'
 import { EmailModule } from '../../../shared/infrastructure/email/email.module.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
-import type { ReservationConfirmedMessage } from '../../application/ports/customer-notification.gateway.js'
+import type { ReservationConfirmedMessage } from '../../application/ports/reservation-confirmed-message.type.js'
 import { CancellationRequester } from '../../application/use-cases/cancellation-requester.enum.js'
 import {
   GetClubSettingsQuery,
@@ -69,6 +70,7 @@ describe('MailCustomerNotificationGateway', () => {
     start: Temporal.PlainDateTime.from('2026-11-16T10:00'),
     end: Temporal.PlainDateTime.from('2026-11-16T11:00'),
     amountInCents: 1500,
+    paymentChannel: PaymentChannel.ONLINE,
     cancellationDeadlineInHours: 24,
     accessToken: 'made-up-token',
   })
@@ -111,6 +113,18 @@ describe('MailCustomerNotificationGateway', () => {
       const html = String(transport.assertSent().html).replace(WHITESPACE_RUN, ' ')
       expect(html).toContain('Day: Monday, 16 November 2026')
       expect(html).toContain('Amount paid: €15.00')
+    })
+
+    it('should pass the payment channel of the message to the email', async () => {
+      const message: ReservationConfirmedMessage = {
+        ...buildMessage(),
+        paymentChannel: PaymentChannel.DESK,
+      }
+
+      await sut.sendReservationConfirmed(message)
+
+      const html = String(transport.assertSent().html).replace(WHITESPACE_RUN, ' ')
+      expect(html).toContain('Amount paid at the club: €15.00')
     })
 
     it('should link to the reservation in the club\'s frontend with the access token in the fragment', async () => {

@@ -110,6 +110,20 @@ describe('DrizzleExpiredReservationsQuery', () => {
       ])
     })
 
+    it('should not return an active reservation without an expiration', async () => {
+      const court = buildCourt()
+        .withReservation({
+          status: ReservationStatus.ACTIVE,
+          expiresAt: null,
+        })
+        .build()
+      await saveCourtWithPayments(court)
+
+      const expired = await adapter.execute()
+
+      expect(expired).toEqual([])
+    })
+
     it('should not return the reservations that are no longer pending', async () => {
       const court = buildCourt()
         .withReservation({

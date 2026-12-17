@@ -17,6 +17,7 @@ import { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 
 export interface ReserveCourtInput {
   courtUuid: CourtUuid
@@ -70,12 +71,17 @@ export class ReserveCourtUseCase {
           throw new CourtNotFoundError()
         }
 
-        const courtReservation = court.reserveCourt(customer, reservationRange)
+        const courtReservation = court.reserveCourt(
+          customer,
+          reservationRange,
+          PaymentChannel.ONLINE,
+        )
         await this.courtRepository.save(court)
 
         const payment = Payment.create(
           courtReservation.reservation.uuid,
           courtReservation.amount,
+          PaymentChannel.ONLINE,
         )
         await this.paymentRepository.save(payment)
 

@@ -18,7 +18,7 @@ export type ReservationBuilderOptions = Partial<{
   start: string
   /** HH:mm */
   end: string
-  expiresAt: Date
+  expiresAt: Date | null
   status: ReservationStatus
 }>
 

@@ -1,5 +1,6 @@
 import { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 
@@ -14,6 +15,7 @@ export interface GetCourtReservationQueryResult {
   status: ReservationStatus
   payment: {
     amount: number
+    channel: PaymentChannel
     status: PaymentStatus
   }
   customer: {

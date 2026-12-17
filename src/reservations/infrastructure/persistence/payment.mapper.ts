@@ -10,6 +10,7 @@ export const paymentMapper = {
       raw.uuid,
       raw.reservationUuid,
       raw.amount,
+      raw.channel,
       raw.status,
       raw.checkoutId,
       raw.gatewayPaymentId,
@@ -21,6 +22,7 @@ export const paymentMapper = {
     return {
       uuid: entity.uuid,
       amount: entity.amount,
+      channel: entity.channel,
       status: entity.status,
       checkoutId: entity.checkoutId,
       gatewayPaymentId: entity.gatewayPaymentId,

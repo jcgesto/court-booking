@@ -11,10 +11,11 @@ import {
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
 import { buildPayment } from '../../testing/builders/payment.builder.js'
-import { getCreateCourtBody } from '../../testing/court-request.fixtures.js'
+import { getCreateCourtBody, getReserveCourtBody } from '../../testing/court-request.fixtures.js'
 import {
   getGatewayPaymentId,
   getGatewayRefundId,
@@ -46,6 +47,41 @@ describe('AdminCourtController (e2e)', () => {
         where: { name: body.name },
       })
       expect(court).toMatchObject(body)
+    })
+  })
+
+  describe('POST /admin/court/:courtUuid/reservation', () => {
+    it('should reserve the court at the desk', async () => {
+      const court = buildCourt().build()
+      await testApp.app.get(CourtRepository).save(court)
+      const body = {
+        ...getReserveCourtBody(),
+        amountInCents: 1500,
+      }
+
+      const response = await request(testApp.app.getHttpServer())
+        .post(`/admin/court/${court.uuid}/reservation`)
+        .send(body)
+        .expect(HttpStatus.CREATED)
+
+      const { reservationUuid } = response.body
+      const storedReservation = await db.query.reservation.findFirst({
+        where: { uuid: reservationUuid },
+      })
+      expect(storedReservation).toMatchObject({
+        status: ReservationStatus.ACTIVE,
+        expiresAt: null,
+      })
+      const storedPayment = await db.query.payment.findFirst({
+        where: { reservationUuid },
+      })
+      expect(storedPayment).toMatchObject({
+        amount: 1500,
+        channel: PaymentChannel.DESK,
+        status: PaymentStatus.COMPLETED,
+        gatewayPaymentId: null,
+      })
+      expect(paymentGateway.createPayment).not.toHaveBeenCalled()
     })
   })
 

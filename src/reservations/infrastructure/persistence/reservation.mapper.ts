@@ -10,8 +10,6 @@ type CustomerRow = InferSelectModel<typeof customer>
 
 /**
  * Formats a PostgreSql date string to the input format expected by the ReservationDate value object 'YYYY-MM-DDTHH:SS'
- * @param value
- * @returns
  */
 const toLocalDateTime = (value: string): string =>
   value.slice(0, 16).replace(' ', 'T')

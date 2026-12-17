@@ -47,7 +47,9 @@ const statusArgument = (node) => {
     && callee.property.type === 'Identifier'
     && callee.property.name === 'expect'
 
-  return isHttpCode || isExpect ? node.arguments[0] : undefined
+  return isHttpCode || isExpect
+    ? node.arguments[0]
+    : undefined
 }
 
 const httpStatusByName = {
@@ -211,7 +213,9 @@ const testedSource = (filename) =>
 // The name a value is stored in: `sut = …` or `const sut = …`.
 const assignedName = (node) => {
   const { parent } = node
-  const target = parent?.type === 'AwaitExpression' ? parent.parent : parent
+  const target = parent?.type === 'AwaitExpression'
+    ? parent.parent
+    : parent
 
   if (target?.type === 'AssignmentExpression') {
     return target.left
@@ -277,7 +281,9 @@ const sutName = {
 
 // Whether an expression ends in `.compile()`, as Test.createTestingModule(...)...compile() does.
 const isCompileCall = (node) => {
-  const call = node?.type === 'AwaitExpression' ? node.argument : node
+  const call = node?.type === 'AwaitExpression'
+    ? node.argument
+    : node
 
   return (
     call?.type === 'CallExpression'
@@ -450,7 +456,9 @@ const injectedMemberName = {
         )
 
         for (const param of constructor?.value.params ?? []) {
-          const parameter = param.type === 'TSParameterProperty' ? param.parameter : param
+          const parameter = param.type === 'TSParameterProperty'
+            ? param.parameter
+            : param
           if (parameter.type !== 'Identifier') {
             continue
           }
@@ -567,7 +575,11 @@ const nounValueName = {
 
     const checkParams = (node) => {
       for (const param of node.params) {
-        check(param.type === 'TSParameterProperty' ? param.parameter : param, true)
+        const parameter = param.type === 'TSParameterProperty'
+          ? param.parameter
+          : param
+
+        check(parameter, true)
       }
     }
 
@@ -607,7 +619,9 @@ const isConstantValue = (node) =>
 const documentedStatement = (regularExpression) => {
   const statement = regularExpression.parent.parent
 
-  return statement.parent?.type === 'ExportNamedDeclaration' ? statement.parent : statement
+  return statement.parent?.type === 'ExportNamedDeclaration'
+    ? statement.parent
+    : statement
 }
 
 const isJsDoc = (comment) => comment?.type === 'Block' && comment.value.startsWith('*')
@@ -672,7 +686,9 @@ const declaredClassNames = (program) => {
   for (const statement of program.body) {
     const isExport = statement.type === 'ExportNamedDeclaration'
       || statement.type === 'ExportDefaultDeclaration'
-    const declaration = isExport ? statement.declaration : statement
+    const declaration = isExport
+      ? statement.declaration
+      : statement
 
     if (declaration?.type === 'ClassDeclaration' && declaration.id) {
       names.add(declaration.id.name)

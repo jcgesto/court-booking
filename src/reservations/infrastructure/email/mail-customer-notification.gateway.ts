@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { Mailer } from '@nestjs/mail'
-import {
-  CustomerNotificationGateway,
-  type ReservationConfirmedMessage,
-} from '../../application/ports/customer-notification.gateway.js'
+import { CustomerNotificationGateway } from '../../application/ports/customer-notification.gateway.js'
+import type { ReservationConfirmedMessage } from '../../application/ports/reservation-confirmed-message.type.js'
 import { GetClubSettingsQuery } from '../../application/ports/get-club-settings.query.js'
 import { ReservationConfirmedMail } from './reservation-confirmed.mail.js'
 
@@ -38,6 +36,7 @@ export class MailCustomerNotificationGateway implements CustomerNotificationGate
         start: message.start,
         end: message.end,
         amountInCents: message.amountInCents,
+        paymentChannel: message.paymentChannel,
         cancellationDeadlineInHours: message.cancellationDeadlineInHours,
         managementUrl,
         currency,

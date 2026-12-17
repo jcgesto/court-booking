@@ -5,6 +5,7 @@ import { DrizzleCourtRepository } from './drizzle-court.repository.js'
 import { DrizzlePaymentRepository } from './drizzle-payment.repository.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
+import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import { PaymentStatus } from '../../domain/payment/payment-status.enum.js'
 import { ReservationStatus } from '../../domain/shared/reservation-status.enum.js'
 import { buildCourt } from '../../testing/builders/court.builder.js'
@@ -48,6 +49,7 @@ describe('DrizzleGetCourtReservationQuery', () => {
         buildPayment({
           reservationUuid: reservation.uuid,
           amount: 2400,
+          channel: PaymentChannel.ONLINE,
           status: PaymentStatus.COMPLETED,
         }).build(),
       )
@@ -65,6 +67,7 @@ describe('DrizzleGetCourtReservationQuery', () => {
         status: ReservationStatus.ACTIVE,
         payment: {
           amount: 2400,
+          channel: PaymentChannel.ONLINE,
           status: PaymentStatus.COMPLETED,
         },
         customer: {
@@ -73,6 +76,27 @@ describe('DrizzleGetCourtReservationQuery', () => {
           phoneNumber: reservation.customer.phoneNumber.value,
         },
       })
+    })
+
+    it('should return the channel of a payment made at the desk', async () => {
+      const {
+        court,
+        reservation,
+      } = await saveCourtWithReservation()
+      await drizzlePaymentRepository.save(
+        buildPayment({
+          reservationUuid: reservation.uuid,
+          channel: PaymentChannel.DESK,
+          status: PaymentStatus.COMPLETED,
+        }).build(),
+      )
+
+      const found = await adapter.execute({
+        courtUuid: court.uuid,
+        reservationUuid: reservation.uuid,
+      })
+
+      expect(found?.payment.channel).toBe(PaymentChannel.DESK)
     })
 
     it('should return null for a reservation of another court', async () => {

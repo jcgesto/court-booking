@@ -10,6 +10,7 @@ import { courtLockKey } from '../reservations.lock-key.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import type { Payment } from '../../domain/payment/payment.entity.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { CancellationRequester } from './cancellation-requester.enum.js'
 import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
@@ -56,6 +57,52 @@ export class CancelReservationUseCase {
       throw new ReservationWithoutPaymentError()
     }
 
+    if (payment.isRefundedAtDesk()) {
+      await this.cancelReservationRefundedAtDesk(
+        courtUuid,
+        reservationUuid,
+        requestedAt,
+        deadlineInHours,
+      )
+    } else {
+      await this.cancelReservationAndRefundThroughGateway(
+        courtUuid,
+        reservationUuid,
+        payment,
+        requestedAt,
+        deadlineInHours,
+      )
+    }
+  }
+
+  /** Cancels the reservation and leaves its payment as it is: the club returns the money at the desk. */
+  private async cancelReservationRefundedAtDesk(
+    courtUuid: CourtUuid,
+    reservationUuid: ReservationUuid,
+    requestedAt: Temporal.PlainDateTime,
+    deadlineInHours: number,
+  ) {
+    await this.lockManager.withLock(courtLockKey(courtUuid), async () => {
+      const court = await this.courtRepository.findByUuid(courtUuid)
+
+      if (!court) {
+        throw new CourtNotFoundError()
+      }
+
+      court.cancelReservation(reservationUuid, requestedAt, deadlineInHours)
+
+      await this.courtRepository.save(court)
+    })
+  }
+
+  /** Requests the refund from the payment gateway, outside the lock, and then cancels the reservation and records the refund. */
+  private async cancelReservationAndRefundThroughGateway(
+    courtUuid: CourtUuid,
+    reservationUuid: ReservationUuid,
+    payment: Payment,
+    requestedAt: Temporal.PlainDateTime,
+    deadlineInHours: number,
+  ) {
     const {
       paymentUuid,
       gatewayPaymentId,

@@ -7,6 +7,8 @@ import { CreateEmptyCourtUseCase } from '../../application/use-cases/create-empt
 import { getCreateCourtBody } from '../../testing/court-request.fixtures.js'
 import { CancelReservationUseCase } from '../../application/use-cases/cancel-reservation.use-case.js'
 import { CancellationRequester } from '../../application/use-cases/cancellation-requester.enum.js'
+import { ReserveCourtAtDeskUseCase } from '../../application/use-cases/reserve-court-at-desk.use-case.js'
+import { getReserveCourtBody } from '../../testing/court-request.fixtures.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import type { CourtUuid } from '../../domain/court/court-uuid.type.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
@@ -15,6 +17,7 @@ describe('AdminCourtController', () => {
   const testController = useTestController(AdminCourtController)
   let createEmptyCourtUseCase: DeepMocked<CreateEmptyCourtUseCase>
   let cancelReservationUseCase: DeepMocked<CancelReservationUseCase>
+  let reserveCourtAtDeskUseCase: DeepMocked<ReserveCourtAtDeskUseCase>
 
   beforeAll(() => {
     createEmptyCourtUseCase = testController.moduleRef.get(
@@ -22,6 +25,9 @@ describe('AdminCourtController', () => {
     )
     cancelReservationUseCase = testController.moduleRef.get(
       CancelReservationUseCase,
+    )
+    reserveCourtAtDeskUseCase = testController.moduleRef.get(
+      ReserveCourtAtDeskUseCase,
     )
   })
 
@@ -51,6 +57,72 @@ describe('AdminCourtController', () => {
         .expect(HttpStatus.BAD_REQUEST)
 
       expect(createEmptyCourtUseCase.execute).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('POST /admin/court/:courtUuid/reservation', () => {
+    const courtUuid = newUuid<CourtUuid>()
+
+    it('should reserve the court at the desk and answer with the uuid of the reservation', async () => {
+      const body = {
+        ...getReserveCourtBody(),
+        amountInCents: 1500,
+      }
+      const reservationUuid = newUuid<ReservationUuid>()
+      reserveCourtAtDeskUseCase.execute.mockResolvedValue(reservationUuid)
+
+      const response = await request(testController.app.getHttpServer())
+        .post(`/admin/court/${courtUuid}/reservation`)
+        .send(body)
+        .expect(HttpStatus.CREATED)
+
+      expect(reserveCourtAtDeskUseCase.execute).toHaveBeenCalledExactlyOnceWith({
+        courtUuid,
+        ...body,
+      })
+      expect(response.body).toEqual({ reservationUuid })
+    })
+
+    it('should accept a body without an amount', async () => {
+      const body = getReserveCourtBody()
+      reserveCourtAtDeskUseCase.execute.mockResolvedValue(
+        newUuid<ReservationUuid>(),
+      )
+
+      await request(testController.app.getHttpServer())
+        .post(`/admin/court/${courtUuid}/reservation`)
+        .send(body)
+        .expect(HttpStatus.CREATED)
+
+      expect(reserveCourtAtDeskUseCase.execute).toHaveBeenCalledExactlyOnceWith({
+        courtUuid,
+        ...body,
+      })
+    })
+
+    it.each([
+      ['null', null],
+      ['a string', '15'],
+      ['a decimal', 1.5],
+    ])('should reject an amount that is %s', async (_, amountInCents) => {
+      await request(testController.app.getHttpServer())
+        .post(`/admin/court/${courtUuid}/reservation`)
+        .send({
+          ...getReserveCourtBody(),
+          amountInCents,
+        })
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(reserveCourtAtDeskUseCase.execute).not.toHaveBeenCalled()
+    })
+
+    it('should reject a court uuid that is not valid', async () => {
+      await request(testController.app.getHttpServer())
+        .post('/admin/court/not-a-uuid/reservation')
+        .send(getReserveCourtBody())
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(reserveCourtAtDeskUseCase.execute).not.toHaveBeenCalled()
     })
   })
 

@@ -7,14 +7,13 @@ import { courtLockKey } from '../reservations.lock-key.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { ReservationAccessTokenStore } from '../ports/reservation-access-token.store.js'
+import { CustomerNotificationGateway } from '../ports/customer-notification.gateway.js'
 import {
-  CustomerNotificationGateway,
+  createReservationConfirmedMessage,
   type ReservationConfirmedMessage,
-} from '../ports/customer-notification.gateway.js'
+} from '../ports/reservation-confirmed-message.type.js'
 import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
 import { CancellationRequester } from './cancellation-requester.enum.js'
-import { Reservation } from '../../domain/reservation/reservation.entity.js'
-import { Court } from '../../domain/court/court.entity.js'
 
 @Injectable()
 export class HandlePaymentCompletedUseCase {
@@ -68,13 +67,12 @@ export class HandlePaymentCompletedUseCase {
         }
 
         const accessToken = await this.reservationAccessTokenStore.issue(reservationUuid)
-        const reservation = court.findReservation(reservationUuid)
 
-        return this.getConfirmationMessagePayload(
+        return createReservationConfirmedMessage(
           court,
-          reservation,
+          reservationUuid,
+          payment,
           accessToken,
-          payment.amount,
           cancellationDeadlineInHours[CancellationRequester.CUSTOMER],
         )
       },
@@ -85,6 +83,7 @@ export class HandlePaymentCompletedUseCase {
     }
   }
 
+  /** Sends the confirmation to the customer. A failure is logged and does not throw: the reservation stays active. */
   private async sendConfirmation(
     confirmation: ReservationConfirmedMessage,
   ): Promise<void> {
@@ -95,29 +94,10 @@ export class HandlePaymentCompletedUseCase {
     } catch (error) {
       this.logger.error('The reservation confirmation could not be sent', {
         reservationUuid: confirmation.reservationUuid,
-        error: error instanceof Error ? error.name : typeof error,
+        error: error instanceof Error
+          ? error.name
+          : typeof error,
       })
-    }
-  }
-
-  private getConfirmationMessagePayload(
-    court: Court,
-    reservation: Reservation,
-    accessToken: string,
-    paymentAmount: number,
-    cancellationDeadlineInHours: number,
-  ): ReservationConfirmedMessage {
-    return {
-      customerName: reservation.customer.fullName,
-      customerEmail: reservation.customer.email.value,
-      courtUuid: court.uuid,
-      courtName: court.name,
-      reservationUuid: reservation.uuid,
-      start: reservation.startTime.value,
-      end: reservation.endTime.value,
-      amountInCents: paymentAmount,
-      cancellationDeadlineInHours,
-      accessToken,
     }
   }
 }

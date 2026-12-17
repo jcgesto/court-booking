@@ -81,6 +81,15 @@ The call to Stripe is made without holding the court's lock, so an HTTP request 
 - The status is queried with the reservation's secret token, never with its id alone (see `docs/privacy.md`).
 - The exact pages and their URLs will be defined with the frontend.
 
+## Reservation at the desk
+
+The club can reserve a court for a customer who pays at the desk, without going through Stripe: `POST /admin/court/:courtUuid/reservation` (`ReserveCourtAtDeskUseCase`). It takes the customer (name, email, phone), the range and, optionally, `amountInCents`, what the customer paid at the desk. When it is left out, the court's price is used (slots × cost per slot); 0 is valid and means free; a negative amount is rejected with 400 (`NegativeAmountError`), and so is `null`, a string or a decimal. It answers `201` with `{ "reservationUuid": "…" }`, so that the club can cancel it later.
+
+- **The same rules as any reservation:** opening hours and overlaps are checked by `Court.reserveCourt`, under the court's lock, and the reservation blocks the slot like any other.
+- **No hold and no Stripe.** The reservation is created `ACTIVE` with no `expiresAt` (`PaymentChannel.DESK`), and its payment `COMPLETED` with the amount and no checkout, gateway payment or refund id. The payment gateway is never called. The reservation does not store the channel; the payment does (`payment.channel`).
+- **The same confirmation as an online reservation:** the access token and the email (see "6. The customer comes back"), sent after the lock. The email shows the amount paid at the club and says that refunds are handled at the club. A failure sending it is logged and does not fail the reservation.
+- **Cancellation:** the same rules (the customer's 24 hours, none for the club), but it only cancels the reservation; see "Canceling a reservation" in `docs/refund-flow.md`.
+
 ## States
 
 Target model. The code does not have all these states yet.
@@ -95,7 +104,7 @@ Target model. The code does not have all these states yet.
 | `CANCELED` | Canceled by the customer or the club |
 | `COMPLETED` | The reserved slot has already been played |
 
-Transitions: `PENDING` → `ACTIVE`, `EXPIRED` or `CANCELED`; `ACTIVE` → `COMPLETED` or `CANCELED`.
+A reservation made at the desk starts `ACTIVE`, without going through `PENDING`. Transitions: `PENDING` → `ACTIVE`, `EXPIRED` or `CANCELED`; `ACTIVE` → `COMPLETED` or `CANCELED`.
 
 ### Payment
 
@@ -108,7 +117,7 @@ Transitions: `PENDING` → `ACTIVE`, `EXPIRED` or `CANCELED`; `ACTIVE` → `COMP
 | `REFUND_CONFIRMED` | Stripe has sent the refund (`succeeded`); it can still fail later |
 | `REFUND_FAILED` | The refund failed; the customer has to be refunded by hand |
 
-Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED` or `REFUND_FAILED` (when Stripe answers `succeeded` at once, the payment goes through `REFUND_REQUESTED` and `REFUND_CONFIRMED` in the same save); `REFUND_CONFIRMED` → `REFUND_FAILED`. When a reservation expires, its payment expires with it. How a cancellation reaches these states is in "Canceling a reservation" in `docs/refund-flow.md`.
+A payment made at the desk starts `COMPLETED`. Transitions: `REGISTERED` → `COMPLETED` or `EXPIRED`; `COMPLETED` → `REFUND_REQUESTED` → `REFUND_CONFIRMED` or `REFUND_FAILED` (when Stripe answers `succeeded` at once, the payment goes through `REFUND_REQUESTED` and `REFUND_CONFIRMED` in the same save); `REFUND_CONFIRMED` → `REFUND_FAILED`. When a reservation expires, its payment expires with it. How a cancellation reaches these states is in "Canceling a reservation" in `docs/refund-flow.md`.
 
 ### Differences from the current code
 

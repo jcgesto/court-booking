@@ -14,6 +14,7 @@ import { buildReservation } from '../../testing/builders/reservation.builder.js'
 import { getReservationRange } from '../../testing/reservation-range.fixtures.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
+import { PaymentChannel } from '../shared/payment-channel.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
 import { CancellationDeadlinePassedError } from '../reservation/cancellation-deadline-passed.error.js'
 
@@ -215,7 +216,7 @@ describe('Court', () => {
         end: '11:30',
       })
 
-      const { reservation } = court.reserveCourt(customer, range)
+      const { reservation } = court.reserveCourt(customer, range, PaymentChannel.ONLINE)
 
       expect(court.activeAndPendingReservations).toEqual([reservation])
       expect(reservation.courtUuid).toBe(court.uuid)
@@ -234,9 +235,36 @@ describe('Court', () => {
           start: '10:00',
           end: '11:30',
         }),
+        PaymentChannel.ONLINE,
       )
 
       expect(amount).toBe(3 * court.costPerSlot)
+    })
+
+    it('should add an active reservation that blocks an overlapping one when it is paid at the desk', () => {
+      const court = getMondayCourt()
+
+      const { reservation } = court.reserveCourt(
+        getCustomer(),
+        getReservationRange({
+          day: MONDAY,
+          start: '10:00',
+          end: '11:00',
+        }),
+        PaymentChannel.DESK,
+      )
+
+      expect(reservation.status).toBe(ReservationStatus.ACTIVE)
+      expect(() =>
+        court.reserveCourt(
+          getCustomer(),
+          getReservationRange({
+            day: MONDAY,
+            start: '10:30',
+            end: '11:30',
+          }),
+          PaymentChannel.ONLINE,
+        )).toThrow(ReservationOverlapError)
     })
 
     it('should accept a reservation that matches the interval exactly', () => {
@@ -249,6 +277,7 @@ describe('Court', () => {
           start: '09:00',
           end: '21:00',
         }),
+        PaymentChannel.ONLINE,
       )
 
       expect(court.activeAndPendingReservations).toHaveLength(1)
@@ -269,6 +298,7 @@ describe('Court', () => {
             start,
             end,
           }),
+          PaymentChannel.ONLINE,
         )).toThrow(ReservationOutsideOperatingHoursError)
       expect(court.activeAndPendingReservations).toEqual([])
     })
@@ -284,6 +314,7 @@ describe('Court', () => {
             start: '10:00',
             end: '11:00',
           }),
+          PaymentChannel.ONLINE,
         )).toThrow(ReservationOutsideOperatingHoursError)
     })
 
@@ -311,6 +342,7 @@ describe('Court', () => {
             start: '10:00',
             end: '11:00',
           }),
+          PaymentChannel.ONLINE,
         )).toThrow(ReservationOutsideOperatingHoursError)
     })
 
@@ -333,6 +365,7 @@ describe('Court', () => {
               start,
               end,
             }),
+            PaymentChannel.ONLINE,
           )).toThrow(ReservationOverlapError)
         expect(court.activeAndPendingReservations).toEqual([existing])
       },
@@ -353,6 +386,7 @@ describe('Court', () => {
             start,
             end,
           }),
+          PaymentChannel.ONLINE,
         )
 
         expect(court.activeAndPendingReservations).toHaveLength(2)
@@ -369,6 +403,7 @@ describe('Court', () => {
           start: '10:00',
           end: '11:00',
         }),
+        PaymentChannel.ONLINE,
       )
 
       expect(court.activeAndPendingReservations).toHaveLength(2)

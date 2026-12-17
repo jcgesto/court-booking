@@ -10,6 +10,8 @@ import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { ReservationUuid } from './reservation-uuid.type.js'
 import { ReservationRange } from '../shared/reservation-range.value-object.js'
 import { InvalidDeadlineInHoursError } from './invalid-deadline-in-hours.error.js'
+import { PendingReservationWithoutExpirationError } from './pending-reservation-without-expiration.error.js'
+import { PaymentChannel } from '../shared/payment-channel.enum.js'
 
 export const EXPIRATION_TIME_IN_MINUTES = 10
 
@@ -20,23 +22,34 @@ export class Reservation {
     readonly customer: Customer,
     readonly startTime: ReservationDate,
     readonly endTime: ReservationDate,
-    readonly expiresAt: Date,
+    readonly expiresAt: Date | null,
     private _status: ReservationStatus,
-  ) {}
+  ) {
+    if (_status === ReservationStatus.PENDING && expiresAt === null) {
+      throw new PendingReservationWithoutExpirationError()
+    }
+  }
 
   static create(
     courtUuid: CourtUuid,
     customer: Customer,
     reservationRange: ReservationRange,
+    channel: PaymentChannel,
   ): Reservation {
+    const isOnline = channel === PaymentChannel.ONLINE
+
     return new Reservation(
       newUuid<ReservationUuid>(),
       courtUuid,
       customer,
       reservationRange.start,
       reservationRange.end,
-      this.getExpirationDate(),
-      ReservationStatus.PENDING,
+      isOnline
+        ? this.getExpirationDate()
+        : null,
+      isOnline
+        ? ReservationStatus.PENDING
+        : ReservationStatus.ACTIVE,
     )
   }
 
@@ -46,7 +59,7 @@ export class Reservation {
     customer: Customer,
     startTime: ReservationDate,
     endTime: ReservationDate,
-    expiresAt: Date,
+    expiresAt: Date | null,
     status: ReservationStatus,
   ): Reservation {
     const reservationRange = ReservationRange.create(startTime, endTime)

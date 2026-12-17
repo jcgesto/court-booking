@@ -20,7 +20,9 @@ export class DrizzlePaymentRepository implements PaymentRepository {
       where: { uuid },
     })
 
-    return row ? paymentMapper.toDomain(row) : null
+    return row
+      ? paymentMapper.toDomain(row)
+      : null
   }
 
   async findByReservationUuid(uuid: ReservationUuid): Promise<Payment | null> {
@@ -28,7 +30,9 @@ export class DrizzlePaymentRepository implements PaymentRepository {
       where: { reservationUuid: uuid },
     })
 
-    return row ? paymentMapper.toDomain(row) : null
+    return row
+      ? paymentMapper.toDomain(row)
+      : null
   }
 
   async findByGatewayPaymentId(
@@ -38,7 +42,9 @@ export class DrizzlePaymentRepository implements PaymentRepository {
       where: { gatewayPaymentId },
     })
 
-    return row ? paymentMapper.toDomain(row) : null
+    return row
+      ? paymentMapper.toDomain(row)
+      : null
   }
 
   async save(entity: Payment): Promise<void> {
