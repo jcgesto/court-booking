@@ -217,7 +217,7 @@
     ],
     "@stylistic/multiline-ternary": [
       "error",
-      "always-multiline"
+      "always"
     ],
     "@stylistic/new-parens": "error",
     "@stylistic/no-extra-parens": [

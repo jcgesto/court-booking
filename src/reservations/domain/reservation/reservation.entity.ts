@@ -44,8 +44,12 @@ export class Reservation {
       customer,
       reservationRange.start,
       reservationRange.end,
-      isOnline ? this.getExpirationDate() : null,
-      isOnline ? ReservationStatus.PENDING : ReservationStatus.ACTIVE,
+      isOnline
+        ? this.getExpirationDate()
+        : null,
+      isOnline
+        ? ReservationStatus.PENDING
+        : ReservationStatus.ACTIVE,
     )
   }
 

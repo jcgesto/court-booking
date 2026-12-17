@@ -119,7 +119,9 @@ export class ReserveCourtAtDeskUseCase {
     } catch (error) {
       this.logger.error('The reservation confirmation could not be sent', {
         reservationUuid: confirmation.reservationUuid,
-        error: error instanceof Error ? error.name : typeof error,
+        error: error instanceof Error
+          ? error.name
+          : typeof error,
       })
     }
   }

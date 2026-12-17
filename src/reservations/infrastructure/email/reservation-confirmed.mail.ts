@@ -19,6 +19,9 @@ export class ReservationConfirmedMail implements Mailable<ReservationConfirmedMa
   render(data: ReservationConfirmedMailData): MailContent {
     const day = this.formatDay(data.start, data.locale)
     const isDesk = data.paymentChannel === PaymentChannel.DESK
+    const amountLabel = isDesk
+      ? 'Amount paid at the club'
+      : 'Amount paid'
     const hours = `${this.formatTime(data.start, data.locale)} – ${this.formatTime(data.end, data.locale)}`
 
     return {
@@ -30,7 +33,7 @@ export class ReservationConfirmedMail implements Mailable<ReservationConfirmedMa
           <li>Court: ${data.courtName}</li>
           <li>Day: ${day}</li>
           <li>Time: ${hours}</li>
-          <li>${isDesk ? 'Amount paid at the club' : 'Amount paid'}: ${this.formatAmount(data.amountInCents, data.currency, data.locale)}</li>
+          <li>${amountLabel}: ${this.formatAmount(data.amountInCents, data.currency, data.locale)}</li>
         </ul>
         <p>${this.getCancellationText(data, isDesk)}</p>
         <p><a href="${data.managementUrl}">Manage your reservation</a></p>
