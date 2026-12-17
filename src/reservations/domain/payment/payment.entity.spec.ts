@@ -268,6 +268,27 @@ describe('Payment', () => {
     )
   })
 
+  describe('when checking whether it is refunded at the desk', () => {
+    it('should be refunded at the desk for a payment made at the desk', () => {
+      const payment = buildPayment({
+        channel: PaymentChannel.DESK,
+        status: PaymentStatus.COMPLETED,
+      }).build()
+
+      expect(payment.isRefundedAtDesk()).toBe(true)
+    })
+
+    it('should not be refunded at the desk for a payment made online', () => {
+      const payment = buildPayment({
+        channel: PaymentChannel.ONLINE,
+        status: PaymentStatus.COMPLETED,
+        gatewayPaymentId: getGatewayPaymentId(),
+      }).build()
+
+      expect(payment.isRefundedAtDesk()).toBe(false)
+    })
+  })
+
   describe('when checking whether a refund can be requested', () => {
     it('should accept a completed payment with a gateway payment id without changing it', () => {
       const payment = buildPayment({

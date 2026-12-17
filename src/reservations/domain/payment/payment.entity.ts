@@ -94,6 +94,11 @@ export class Payment {
     return this._gatewayRefundId
   }
 
+  /** Whether the money of this payment is returned at the club's desk, outside the platform, when its reservation is canceled. */
+  isRefundedAtDesk(): boolean {
+    return this.channel === PaymentChannel.DESK
+  }
+
   expire(): void {
     if (this.status !== PaymentStatus.REGISTERED) {
       throw new InvalidStatusForExpirationError(this.status)

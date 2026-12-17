@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, Logger } from '@nestjs/common'
 import { CourtRepository } from '../../domain/court/court.repository.js'
 import { Customer } from '../../domain/customer/customer.entity.js'
 import { Email } from '../../domain/customer/email.value-object.js'
@@ -11,7 +11,14 @@ import { ReservationRange } from '../../domain/shared/reservation-range.value-ob
 import { LockManager } from '../../../shared/application/lock.manager.js'
 import { CourtNotFoundError } from '../errors/court-not-found.error.js'
 import { courtLockKey } from '../reservations.lock-key.js'
-import { ReservationConfirmationService } from '../reservation-confirmation.service.js'
+import { ReservationAccessTokenStore } from '../ports/reservation-access-token.store.js'
+import { CustomerNotificationGateway } from '../ports/customer-notification.gateway.js'
+import {
+  createReservationConfirmedMessage,
+  type ReservationConfirmedMessage,
+} from '../ports/reservation-confirmed-message.type.js'
+import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
+import { CancellationRequester } from './cancellation-requester.enum.js'
 import type { ReserveCourtInput } from './reserve-court.use-case.js'
 
 export interface ReserveCourtAtDeskInput extends ReserveCourtInput {
@@ -22,11 +29,15 @@ export interface ReserveCourtAtDeskInput extends ReserveCourtInput {
 /** Reserves a court for a customer who pays at the club's desk: no hold and no payment gateway. */
 @Injectable()
 export class ReserveCourtAtDeskUseCase {
+  private readonly logger = new Logger(ReserveCourtAtDeskUseCase.name)
+
   constructor(
     private readonly courtRepository: CourtRepository,
     private readonly paymentRepository: PaymentRepository,
     private readonly lockManager: LockManager,
-    private readonly reservationConfirmationService: ReservationConfirmationService,
+    private readonly reservationAccessTokenStore: ReservationAccessTokenStore,
+    private readonly customerNotificationGateway: CustomerNotificationGateway,
+    private readonly getClubSettingsQuery: GetClubSettingsQuery,
   ) {}
 
   /** @returns the uuid of the reservation. */
@@ -43,6 +54,8 @@ export class ReserveCourtAtDeskUseCase {
       ReservationDate.create(input.startTime),
       ReservationDate.create(input.endTime),
     )
+
+    const { cancellationDeadlineInHours } = await this.getClubSettingsQuery.execute()
 
     const {
       reservationUuid,
@@ -70,10 +83,16 @@ export class ReserveCourtAtDeskUseCase {
         )
         await this.paymentRepository.save(payment)
 
-        const confirmation = await this.reservationConfirmationService.prepare(
+        const accessToken = await this.reservationAccessTokenStore.issue(
+          courtReservation.reservation.uuid,
+        )
+
+        const confirmation = createReservationConfirmedMessage(
           court,
           courtReservation.reservation.uuid,
           payment,
+          accessToken,
+          cancellationDeadlineInHours[CancellationRequester.CUSTOMER],
         )
 
         return {
@@ -84,8 +103,24 @@ export class ReserveCourtAtDeskUseCase {
     )
 
     // Outside of the lock, so that a slow email does not block the court.
-    await this.reservationConfirmationService.send(confirmation)
+    await this.sendConfirmation(confirmation)
 
     return reservationUuid
+  }
+
+  /** Sends the confirmation to the customer. A failure is logged and does not throw: the reservation stays made. */
+  private async sendConfirmation(
+    confirmation: ReservationConfirmedMessage,
+  ): Promise<void> {
+    try {
+      await this.customerNotificationGateway.sendReservationConfirmed(
+        confirmation,
+      )
+    } catch (error) {
+      this.logger.error('The reservation confirmation could not be sent', {
+        reservationUuid: confirmation.reservationUuid,
+        error: error instanceof Error ? error.name : typeof error,
+      })
+    }
   }
 }
