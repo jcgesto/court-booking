@@ -85,6 +85,25 @@ JSDoc documents a declaration for whoever uses it. It is not a place for the rea
 
 A method's JSDoc first says what it does, then the `@param` lines that need explaining, as in `Reservation` (`reservation.entity.ts`). Never a lone note about a single parameter.
 
+A JSDoc never starts with a tag: a block made only of `@param` or `@returns` lines says nothing about what the declaration does. `@returns` goes only where it says what the return type does not, such as what a `boolean` means (`Reservation.activate`).
+
+❌ **AVOID** — a `@returns` that repeats the return type:
+
+```ts
+/** @returns the uuid of the reservation. */
+async execute(input: ReserveCourtAtDeskInput): Promise<ReservationUuid> {
+```
+
+✅ **PREFER** — a `@returns` that explains what the type cannot:
+
+```ts
+/**
+ * Activates a pending reservation once it is paid. An active or completed reservation is left as it is.
+ * @returns whether this call activated it: false when it already was.
+ */
+activate(): boolean {
+```
+
 ## Tests
 
 A test has no comments explaining it: its name explains it.

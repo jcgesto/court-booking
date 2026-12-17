@@ -43,7 +43,7 @@ export class AdminCourtController {
   async reserveCourtAtDesk(
     @Param('courtUuid', { schema: z.uuid() }) courtUuid: CourtUuid,
     @Body({ schema: reserveCourtAtDeskSchema }) body: ReserveCourtAtDeskBody,
-  ): Promise<{ reservationUuid: string }> {
+  ): Promise<{ reservationUuid: ReservationUuid }> {
     const reservationUuid = await this.reserveCourtAtDeskUseCase.execute({
       courtUuid,
       ...body,

@@ -5,6 +5,7 @@ import { Email } from '../../domain/customer/email.value-object.js'
 import { PhoneNumber } from '../../domain/customer/phone-number.value-object.js'
 import { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
+import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 import { ReservationDate } from '../../domain/shared/reservation-date.value-object.js'
 import { ReservationRange } from '../../domain/shared/reservation-range.value-object.js'
@@ -40,8 +41,7 @@ export class ReserveCourtAtDeskUseCase {
     private readonly getClubSettingsQuery: GetClubSettingsQuery,
   ) {}
 
-  /** @returns the uuid of the reservation. */
-  async execute(input: ReserveCourtAtDeskInput): Promise<string> {
+  async execute(input: ReserveCourtAtDeskInput): Promise<ReservationUuid> {
     const { customer: inputCustomer } = input
 
     const customer = Customer.create(
