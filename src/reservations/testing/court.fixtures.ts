@@ -30,7 +30,9 @@ type CourtOptions = {
   slotDuration: SlotDuration
 }>
 
-/** A new court with the given operating intervals; the rest is random if not given, except the slot duration, which is the club's current one. */
+const DEFAULT_SLOT_DURATION = SlotDuration.create(30)
+
+/** A new court with the given operating intervals; the rest is random if not given, except the slot duration, which is {@link DEFAULT_SLOT_DURATION}. */
 export const getCourt = ({
   operatingIntervals,
   name = faker.company.name(),
@@ -39,6 +41,6 @@ export const getCourt = ({
     min: 1,
     max: 5000,
   }),
-  slotDuration = SlotDuration.create(30),
+  slotDuration = DEFAULT_SLOT_DURATION,
 }: CourtOptions): Court =>
   Court.create(name, sport, costPerSlot, operatingIntervals, slotDuration)
