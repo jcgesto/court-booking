@@ -9,11 +9,11 @@ import {
 export class ClubController {
   constructor(private readonly getClubDetailsQuery: GetClubDetailsQuery) {}
 
-  @Get(':club')
+  @Get(':clubSlug')
   async getClubDetails(
-    @Param('club') club: string,
+    @Param('clubSlug') clubSlug: string,
   ): Promise<GetClubDetailsQueryResult> {
-    const clubDetails = await this.getClubDetailsQuery.execute(club)
+    const clubDetails = await this.getClubDetailsQuery.execute(clubSlug)
 
     if (!clubDetails) {
       throw new ClubNotFoundError()

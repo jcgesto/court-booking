@@ -8,7 +8,7 @@ describe('ClubController (e2e)', () => {
   useTestDatabase()
   const testApp = useTestApp()
 
-  describe('GET /club/:club', () => {
+  describe('GET /club/:clubSlug', () => {
     it('should answer the public details of the club', async () => {
       const response = await request(testApp.app.getHttpServer())
         .get('/club/court-booking')

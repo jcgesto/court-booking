@@ -16,7 +16,7 @@ describe('ClubController', () => {
     getClubDetailsQuery = testController.moduleRef.get(GetClubDetailsQuery)
   })
 
-  describe('GET /club/:club', () => {
+  describe('GET /club/:clubSlug', () => {
     it('should answer OK with the details from the query', async () => {
       const clubDetails: GetClubDetailsQueryResult = {
         name: 'Court Booking',
