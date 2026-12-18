@@ -718,3 +718,76 @@ describe('entity-built-by-create-or-restore', () => {
     },
   )
 })
+
+describe('no-number-in-error-message', () => {
+  ruleTester.run(
+    'no-number-in-error-message',
+    plugin.rules['no-number-in-error-message'],
+    {
+      valid: [
+        {
+          name: 'an error\'s message that interpolates the number',
+          filename: 'src/reservations/domain/shared/invalid-slot-duration.error.ts',
+          code: 'class InvalidSlotDurationError extends DomainError { constructor(minutes) { super(`Invalid slot duration: ${minutes} minutes.`) } }',
+        },
+        {
+          name: 'an error\'s message with no number',
+          filename: 'src/reservations/application/errors/court-not-found.error.ts',
+          code: `class CourtNotFoundError extends DomainError { constructor() { super('Court not found.') } }`,
+        },
+        {
+          name: 'a message with no number passed to new of an error',
+          filename: 'src/reservations/domain/shared/reservation-date.value-object.ts',
+          code: `throw new InvalidReservationDateError('Reservation date does not exist.')`,
+        },
+        {
+          name: 'a number in super of a class that is not an error',
+          filename: 'src/reservations/domain/court/court.entity.ts',
+          code: `class Court extends Base { constructor() { super('Court 1') } }`,
+        },
+        {
+          name: 'a number passed to a call that is not new of an error',
+          filename: 'src/reservations/domain/court/court.entity.ts',
+          code: `const minutes = Number('30')`,
+        },
+        {
+          name: 'a number in an error\'s message outside the domain and the application',
+          filename: 'src/shared/infrastructure/database/database.config.ts',
+          code: `throw new Error('POSTGRES_PORT must be a port number between 1 and 65535')`,
+        },
+      ],
+      invalid: [
+        {
+          name: 'a number in the template of an error\'s message',
+          filename: 'src/reservations/domain/shared/invalid-slot-duration.error.ts',
+          code: 'class InvalidSlotDurationError extends DomainError { constructor(minutes) { super(`The slot duration must be 15, 30 or 60 minutes (got ${minutes}).`) } }',
+          errors: [{ messageId: 'interpolateIt' }],
+        },
+        {
+          name: 'a number in the string of an error\'s message',
+          filename: 'src/reservations/application/errors/court-not-found.error.ts',
+          code: `class CourtNotFoundError extends DomainError { constructor() { super('Court 1 not found.') } }`,
+          errors: [{ messageId: 'interpolateIt' }],
+        },
+        {
+          name: 'a number in a concatenated error\'s message',
+          filename: 'src/reservations/domain/court/invalid-operating-interval.error.ts',
+          code: `class InvalidOperatingIntervalError extends DomainError { constructor() { super('Operating hours ' + 'start at 0 minutes.') } }`,
+          errors: [{ messageId: 'interpolateIt' }],
+        },
+        {
+          name: 'a number in a message passed to new of an error',
+          filename: 'src/reservations/domain/shared/reservation-date.value-object.ts',
+          code: `throw new InvalidReservationDateError('Reservation times must be at minute 0 or 30.')`,
+          errors: [{ messageId: 'interpolateIt' }],
+        },
+        {
+          name: 'a number in super of an error declared as a class expression',
+          filename: 'src/reservations/domain/shared/errors.ts',
+          code: `const E = class SomeError extends DomainError { constructor() { super('Must be 15.') } }`,
+          errors: [{ messageId: 'interpolateIt' }],
+        },
+      ],
+    },
+  )
+})
