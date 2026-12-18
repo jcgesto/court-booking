@@ -4,6 +4,7 @@ import { CreateEmptyCourtUseCase } from './application/use-cases/create-empty-co
 import { CourtRepository } from './domain/court/court.repository.js'
 import { ReserveCourtUseCase } from './application/use-cases/reserve-court.use-case.js'
 import { AdminCourtController } from './presentation/http/admin-court.controller.js'
+import { ClubController } from './presentation/http/club.controller.js'
 import { CourtController } from './presentation/http/court.controller.js'
 import { DrizzleCourtRepository } from './infrastructure/persistence/drizzle-court.repository.js'
 import { PaymentGateway } from './application/ports/payment.gateway.js'
@@ -31,10 +32,17 @@ import { DrizzleGetCourtReservationQuery } from './infrastructure/persistence/dr
 import { ListCourtReservationsUseCase } from './application/use-cases/list-court-reservations.use-case.js'
 import { GetClubSettingsQuery } from './application/ports/get-club-settings.query.js'
 import { EnvironmentGetClubSettingsQuery } from './infrastructure/environment-get-club-settings.query.js'
+import { GetClubDetailsQuery } from './application/ports/get-club-details.query.js'
+import { EnvironmentGetClubDetailsQuery } from './infrastructure/environment-get-club-details.query.js'
 
 @Module({
   imports: [],
-  controllers: [AdminCourtController, CourtController, StripeWebhookController],
+  controllers: [
+    AdminCourtController,
+    ClubController,
+    CourtController,
+    StripeWebhookController,
+  ],
   providers: [
     {
       provide: CourtRepository,
@@ -75,6 +83,10 @@ import { EnvironmentGetClubSettingsQuery } from './infrastructure/environment-ge
     {
       provide: GetClubSettingsQuery,
       useClass: EnvironmentGetClubSettingsQuery,
+    },
+    {
+      provide: GetClubDetailsQuery,
+      useClass: EnvironmentGetClubDetailsQuery,
     },
     CreateEmptyCourtUseCase,
     ReserveCourtUseCase,
