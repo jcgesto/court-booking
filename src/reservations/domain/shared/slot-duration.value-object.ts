@@ -25,7 +25,7 @@ export class SlotDuration extends ValueObject {
   }
 
   /** Whether the time's minute is a multiple of the slot duration, counted from each hour. */
-  isConsistentWith(time: Temporal.PlainTime): boolean {
+  allows(time: Temporal.PlainTime): boolean {
     return time.minute % this.minutes === 0
   }
 

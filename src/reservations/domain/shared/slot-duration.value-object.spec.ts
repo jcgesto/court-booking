@@ -17,25 +17,25 @@ describe('SlotDuration', () => {
     )
   })
 
-  describe('when checking whether a time is consistent with the slot duration', () => {
+  describe('when checking whether the slot duration allows a time', () => {
     it.each([
-      ['10:00', 15, true],
-      ['10:00', 30, true],
-      ['10:00', 60, true],
-      ['10:15', 15, true],
-      ['10:15', 30, false],
-      ['10:15', 60, false],
-      ['10:30', 15, true],
-      ['10:30', 30, true],
-      ['10:30', 60, false],
-      ['10:45', 15, true],
-      ['10:45', 30, false],
-      ['10:45', 60, false],
+      [15, '10:00', true],
+      [30, '10:00', true],
+      [60, '10:00', true],
+      [15, '10:15', true],
+      [30, '10:15', false],
+      [60, '10:15', false],
+      [15, '10:30', true],
+      [30, '10:30', true],
+      [60, '10:30', false],
+      [15, '10:45', true],
+      [30, '10:45', false],
+      [60, '10:45', false],
     ])(
-      'should tell whether %s is consistent with %i minutes: %s',
-      (time, minutes, expected) => {
+      'should tell whether %i minutes allow %s: %s',
+      (minutes, time, expected) => {
         expect(
-          SlotDuration.create(minutes).isConsistentWith(
+          SlotDuration.create(minutes).allows(
             Temporal.PlainTime.from(time),
           ),
         ).toBe(expected)
