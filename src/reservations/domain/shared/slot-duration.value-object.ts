@@ -3,7 +3,7 @@ import { InvalidSlotDurationError } from './invalid-slot-duration.error.js'
 
 const ALLOWED_SLOT_DURATIONS_IN_MINUTES = [15, 30, 60] as const
 
-/** A slot duration the domain allows, in minutes: 15, 30 or 60. */
+/** A slot duration the domain allows, in minutes. */
 export type SlotDurationInMinutes = (typeof ALLOWED_SLOT_DURATIONS_IN_MINUTES)[number]
 
 export class SlotDuration extends ValueObject {
@@ -11,7 +11,7 @@ export class SlotDuration extends ValueObject {
     super()
   }
 
-  /** Creates a slot duration from a number of minutes, and throws InvalidSlotDurationError unless it is 15, 30 or 60. */
+  /** Creates a slot duration from a number of minutes, and throws InvalidSlotDurationError unless it is one of the allowed durations. */
   static create(minutes: number): SlotDuration {
     if (!this.isSlotDurationInMinutes(minutes)) {
       throw new InvalidSlotDurationError(minutes)
