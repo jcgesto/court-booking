@@ -85,6 +85,24 @@ JSDoc documents a declaration for whoever uses it. It is not a place for the rea
 
 A method's JSDoc first says what it does, then the `@param` lines that need explaining, as in `Reservation` (`reservation.entity.ts`). Never a lone note about a single parameter.
 
+A JSDoc never repeats what the name and the type already say, such as the unit or the allowed values, nor says who uses the declaration: the type stays true when it changes, the prose does not.
+
+❌ **AVOID** — a JSDoc that repeats the name and the type, and says who uses the value:
+
+```ts
+/** The duration of the club's slots in minutes: 15, 30 or 60. Use cases pass it to the domain as a SlotDuration. */
+slotDurationInMinutes: SlotDurationInMinutes
+```
+
+✅ **PREFER** — no JSDoc when the name and the type say it all, and one only for what they cannot say:
+
+```ts
+slotDurationInMinutes: SlotDurationInMinutes
+
+/** The club's account with the payment provider, which every payment and refund goes through. */
+accountId: string
+```
+
 A JSDoc never starts with a tag: a block made only of `@param` or `@returns` lines says nothing about what the declaration does. `@returns` goes only where it says what the return type does not, such as what a `boolean` means (`Reservation.activate`).
 
 ❌ **AVOID** — a `@returns` that repeats the return type:

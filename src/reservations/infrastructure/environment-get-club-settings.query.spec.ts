@@ -25,6 +25,7 @@ describe('EnvironmentGetClubSettingsQuery', () => {
         [CancellationRequester.CUSTOMER]: 24,
         [CancellationRequester.CLUB]: 0,
       },
+      slotDurationInMinutes: 30,
       emailSender: 'Court Booking <reservations@court-booking.example>',
       frontendBaseUrl: testEnvironmentVariables.FRONTEND_BASE_URL,
       payments: {

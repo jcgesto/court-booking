@@ -1,10 +1,12 @@
 import { CancellationRequester } from '../use-cases/cancellation-requester.enum.js'
+import type { SlotDurationInMinutes } from '../../domain/shared/slot-duration.value-object.js'
 
 export interface GetClubSettingsQueryResult {
   timeZone: string
   currency: string
   locale: string
   cancellationDeadlineInHours: Record<CancellationRequester, number>
+  slotDurationInMinutes: SlotDurationInMinutes
   emailSender: string
   frontendBaseUrl: string
   /** The payment provider's ids for the club, only read by the payment adapter. */

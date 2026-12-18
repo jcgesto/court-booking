@@ -12,6 +12,7 @@ const CANCELLATION_DEADLINE_IN_HOURS: Record<CancellationRequester, number> = {
   [CancellationRequester.CUSTOMER]: 24,
   [CancellationRequester.CLUB]: 0,
 }
+const SLOT_DURATION_IN_MINUTES = 30
 const EMAIL_SENDER = 'Court Booking <reservations@court-booking.example>'
 
 /**
@@ -28,6 +29,7 @@ export class EnvironmentGetClubSettingsQuery implements GetClubSettingsQuery {
       currency: CURRENCY,
       locale: LOCALE,
       cancellationDeadlineInHours: CANCELLATION_DEADLINE_IN_HOURS,
+      slotDurationInMinutes: SLOT_DURATION_IN_MINUTES,
       emailSender: EMAIL_SENDER,
       frontendBaseUrl: this.configService.getOrThrow<string>('FRONTEND_BASE_URL'),
       payments: {

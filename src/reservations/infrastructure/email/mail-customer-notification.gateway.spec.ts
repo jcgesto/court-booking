@@ -29,6 +29,7 @@ describe('MailCustomerNotificationGateway', () => {
       [CancellationRequester.CUSTOMER]: 24,
       [CancellationRequester.CLUB]: 0,
     },
+    slotDurationInMinutes: 30,
     emailSender: 'Club Example <club@club.example>',
     frontendBaseUrl: 'https://club.example',
     payments: {

@@ -112,6 +112,7 @@ The domain and the application throw errors that say **what happened**, never ho
   - **Invalid data** (a value object, or the consistency between an entity's data): one class per value object or entity, whose message says what failed (`InvalidReservationDateError`). The client only needs to know which data is wrong.
   - **Business rules and state conflicts:** one class per rule (`ReservationOverlapError`), so each rule has its own `code`.
 - **The message reaches the client.** It is written in English and never includes personal data (see `.claude/rules/personal-data.md`); an identifier is fine.
+- **The message says what failed and with which value, never a value or a rule defined elsewhere**: copied, it goes stale when the original changes. `Invalid slot duration: ${minutes} minutes.`, not `The slot duration must be 15, 30 or 60 minutes`, which would still say so after a 45 was allowed. The values received are interpolated. The `architecture/no-number-in-error-message` rule of oxlint rejects a digit in the fixed text of an error's message in `domain/` and `application/`: in `super(…)` inside a class whose name ends in `Error`, and in the first argument of `new …Error(…)`. It does not see a rule written in words (`on the hour or half-hour`): that is left to review.
 - **The data of what happened goes in `readonly` properties** (`CancellationDeadlinePassedError` carries `requestedAt` and `deadline`), so whoever needs it, such as a test or a log, reads it from them and not from the message. Only data someone uses is added, and, like the message, it never includes personal data.
 - **Unexpected failures are not `DomainError`s**: configuration errors, bugs, a database that is down. They stay as `Error` and the API answers 500.
 - **Every expected error is mapped, 5xx included.** An inconsistency in the stored data that the domain or a use case detects (`ReservationWithoutPaymentError`) is a `DomainError` mapped to 500 in the context's `.http-status.ts`, not left unmapped. `DomainErrorFilter` logs the mapped errors with a 5xx status (their code and message), since Nest's filter does not log an `HttpException`; 4xx errors are not logged.
@@ -307,7 +308,7 @@ The `no-inline-regex` rule of oxlint checks that every regular expression is in 
 | `.manager.ts` | Transactions and locks: the ports in `shared/application`, the adapters in `src/shared/infrastructure/database/` (see "Concurrency") |
 | `.lock-key.ts` | A context's lock keys, in `application/` (see "Concurrency") |
 | `.setup.ts` | Configuration applied to the Nest application at startup (`app.setup.ts`, with `configureApp`), shared by `main.ts` and the tests that start the application |
-| `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
+| `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test:unit` |
 | `.int-spec.ts` | Integration test against the test database, next to the file it tests (see `docs/database.md`). `pnpm test:int` |
 | `.e2e-spec.ts` | Test of the whole application and the test database, next to the controller whose endpoints it calls. `pnpm test:e2e` |
 | `.fixtures.ts` | Functions that create test data shared by a context's tests, in `<context>/testing/` (excluded from the build) |

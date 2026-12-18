@@ -761,6 +761,88 @@ const entityBuiltByCreateOrRestore = {
   },
 }
 
+/** A digit, such as the `6` in `must be 15, 30 or 60 minutes`. */
+const DIGIT = /\d/
+
+/** The folders whose errors are the domain's and the application's: `src/reservations/domain/…`. */
+const ERROR_MESSAGE_LAYERS = new Set(['domain', 'application'])
+
+const isErrorName = (name) => name?.endsWith('Error') ?? false
+
+// The fixed text of a message: its string literals and the fixed parts of its templates, not what is interpolated.
+const fixedTexts = (node) => {
+  if (node?.type === 'Literal' && typeof node.value === 'string') {
+    return [node.value]
+  }
+
+  if (node?.type === 'TemplateLiteral') {
+    return node.quasis.map((quasi) => quasi.value.cooked ?? quasi.value.raw)
+  }
+
+  if (node?.type === 'BinaryExpression' && node.operator === '+') {
+    return [...fixedTexts(node.left), ...fixedTexts(node.right)]
+  }
+
+  return []
+}
+
+const noNumberInErrorMessage = {
+  meta: {
+    type: 'suggestion',
+    messages: {
+      interpolateIt:
+        'Do not write a number in an error\'s message: a value or a rule defined elsewhere goes stale when it changes. Say what failed and interpolate the value received, such as `Invalid slot duration: ${minutes} minutes.` See docs/architecture.md, "Errors".',
+    },
+  },
+  create(context) {
+    const isErrorLayer = context.filename
+      .split(PATH_SEPARATOR)
+      .some((folder) => ERROR_MESSAGE_LAYERS.has(folder))
+
+    if (!isErrorLayer) {
+      return {}
+    }
+
+    const classNames = []
+
+    const checkMessage = (message) => {
+      const hasNumber = fixedTexts(message).some((text) => DIGIT.test(text))
+
+      if (hasNumber) {
+        context.report({
+          node: message,
+          messageId: 'interpolateIt',
+        })
+      }
+    }
+
+    const enterClass = (node) => {
+      classNames.push(node.id?.name)
+    }
+
+    const exitClass = () => {
+      classNames.pop()
+    }
+
+    return {
+      ClassDeclaration: enterClass,
+      'ClassDeclaration:exit': exitClass,
+      ClassExpression: enterClass,
+      'ClassExpression:exit': exitClass,
+      NewExpression(node) {
+        if (node.callee.type === 'Identifier' && isErrorName(node.callee.name)) {
+          checkMessage(node.arguments[0])
+        }
+      },
+      CallExpression(node) {
+        if (node.callee.type === 'Super' && isErrorName(classNames.at(-1))) {
+          checkMessage(node.arguments[0])
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
   rules: {
@@ -776,5 +858,6 @@ export default {
     'no-inline-await': noInlineAwait,
     'noun-value-name': nounValueName,
     'entity-built-by-create-or-restore': entityBuiltByCreateOrRestore,
+    'no-number-in-error-message': noNumberInErrorMessage,
   },
 }
