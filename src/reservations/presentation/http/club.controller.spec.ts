@@ -18,14 +18,14 @@ describe('ClubController', () => {
 
   describe('GET /club/:club', () => {
     it('should answer OK with the details from the query', async () => {
-      const details: GetClubDetailsQueryResult = {
+      const clubDetails: GetClubDetailsQueryResult = {
         name: 'Court Booking',
         primaryColor: '#1f6feb',
         timeZone: 'Europe/Madrid',
         currency: 'EUR',
         slotDurationInMinutes: 30,
       }
-      getClubDetailsQuery.execute.mockResolvedValue(details)
+      getClubDetailsQuery.execute.mockResolvedValue(clubDetails)
 
       const response = await request(testController.app.getHttpServer())
         .get('/club/court-booking')
@@ -34,7 +34,7 @@ describe('ClubController', () => {
       expect(getClubDetailsQuery.execute).toHaveBeenCalledExactlyOnceWith(
         'court-booking',
       )
-      expect(response.body).toEqual(details)
+      expect(response.body).toEqual(clubDetails)
     })
 
     it('should answer not found when the query finds no club', async () => {

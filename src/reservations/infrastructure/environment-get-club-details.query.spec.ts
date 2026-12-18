@@ -25,14 +25,14 @@ describe('EnvironmentGetClubDetailsQuery', () => {
   })
 
   it('should return exactly the public details of the club with its slug', async () => {
-    const settings = await getClubSettingsQuery.execute()
+    const clubSettings = await getClubSettingsQuery.execute()
 
     await expect(sut.execute('court-booking')).resolves.toEqual({
       name: 'Court Booking',
       primaryColor: '#1f6feb',
-      timeZone: settings.timeZone,
-      currency: settings.currency,
-      slotDurationInMinutes: settings.slotDurationInMinutes,
+      timeZone: clubSettings.timeZone,
+      currency: clubSettings.currency,
+      slotDurationInMinutes: clubSettings.slotDurationInMinutes,
     })
   })
 

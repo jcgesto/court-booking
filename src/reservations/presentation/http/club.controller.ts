@@ -13,12 +13,12 @@ export class ClubController {
   async getClubDetails(
     @Param('club') club: string,
   ): Promise<GetClubDetailsQueryResult> {
-    const details = await this.getClubDetailsQuery.execute(club)
+    const clubDetails = await this.getClubDetailsQuery.execute(club)
 
-    if (!details) {
+    if (!clubDetails) {
       throw new ClubNotFoundError()
     }
 
-    return details
+    return clubDetails
   }
 }

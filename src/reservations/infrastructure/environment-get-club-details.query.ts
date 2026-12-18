@@ -22,14 +22,14 @@ export class EnvironmentGetClubDetailsQuery implements GetClubDetailsQuery {
       return null
     }
 
-    const settings = await this.getClubSettingsQuery.execute()
+    const clubSettings = await this.getClubSettingsQuery.execute()
 
     return {
       name: NAME,
       primaryColor: PRIMARY_COLOR,
-      timeZone: settings.timeZone,
-      currency: settings.currency,
-      slotDurationInMinutes: settings.slotDurationInMinutes,
+      timeZone: clubSettings.timeZone,
+      currency: clubSettings.currency,
+      slotDurationInMinutes: clubSettings.slotDurationInMinutes,
     }
   }
 }
