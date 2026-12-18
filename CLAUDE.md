@@ -23,6 +23,7 @@ El código es lo que más pesa en cómo escribe un agente: copia lo que ve. El p
 - Todos los tests viven junto al fichero que prueban; el sufijo indica qué necesitan (ver "File names" en `docs/architecture.md`)
 - Un fichero de test concreto: `pnpm exec vitest run <ruta>`
 - Base de datos local (PostgreSQL en Docker): `docker compose up -d --wait`. Migraciones (Drizzle): `pnpm db:generate`, `pnpm db:migrate`, `pnpm db:check`. Ver `docs/database.md`
+- Imagen Docker del backend: `docker build --build-arg NODE_VERSION="$(cat .node-version)" -t court-booking .`. Ver `docs/docker.md`
 
 Los hooks del proyecto formatean y lintean cada `.ts` editado y ejecutan `pnpm check` antes de dar una tarea por terminada.
 Tras un cambio, ejecuta solo los tests relacionados; pregunta antes de lanzar la suite completa.
@@ -50,6 +51,7 @@ Las decisiones del proyecto están en `docs/`. Antes de escribir o cambiar códi
 - Fechas y horas: `docs/architecture.md`, sección "Dates and times".
 - Concurrencia y bloqueos: `docs/architecture.md`, sección "Concurrency".
 - Base de datos, migraciones y tests de integración: `docs/database.md`.
+- Imagen Docker, versiones de Node, Alpine y pnpm: `docs/docker.md`.
 - Datos personales: `docs/privacy.md`.
 - Stripe y pagos: `docs/payments.md`.
 - Flujo de reserva y pago (retención de la pista, autorización y captura, estados): `docs/reservation-flow.md`.
