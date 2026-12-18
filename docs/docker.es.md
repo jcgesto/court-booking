@@ -7,7 +7,7 @@ El backend se empaqueta como una imagen Docker que funciona igual en cualquier s
 Dos etapas, en el `Dockerfile`:
 
 - **Etapa de build**: instala con `pnpm install --frozen-lockfile --ignore-scripts`, ejecuta `pnpm build` y después `pnpm install --prod --frozen-lockfile --ignore-scripts` para quitar de `node_modules` las dependencias de desarrollo.
-- **Etapa final**: solo `dist/`, el `node_modules` de producción, `package.json` y `drizzle/` (las migraciones). Sin compilador, sin código fuente, sin dependencias de desarrollo, sin pnpm. Se ejecuta como el usuario sin privilegios `node`, y los ficheros de la aplicación son de root, así que la aplicación solo puede leerlos.
+- **Etapa final**: solo `dist/`, el `node_modules` de producción y `package.json`. Sin compilador, sin código fuente, sin dependencias de desarrollo, sin pnpm. Se ejecuta como el usuario sin privilegios `node`, y los ficheros de la aplicación son de root, así que la aplicación solo puede leerlos.
 
 Arranca con `CMD ["node", "dist/main.js"]` (forma exec): Node es el PID 1 y recibe `SIGTERM`, de modo que `enableShutdownHooks` en `main.ts` cierra el pool de la base de datos. Nunca lo arranques con `pnpm start` ni con un shell.
 
@@ -52,6 +52,7 @@ docker run --rm --env-file .env -e POSTGRES_HOST=host.docker.internal -p 3000:30
 - **Sin certificados CA adicionales.**
 - **Sin etapa `dev`**: el desarrollo y los tests se ejecutan sin Docker; `compose.yaml` solo levanta PostgreSQL.
 - **Sin `ENV PORT`.**
+- **Sin migraciones y sin `drizzle/`**: la imagen nunca aplica migraciones. Se aplican con `drizzle-kit`, una dependencia de desarrollo, desde un checkout del mismo commit (ver `docs/database.md`).
 
 ## CI
 

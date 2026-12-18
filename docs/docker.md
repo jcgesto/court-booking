@@ -7,7 +7,7 @@ The backend is packaged as a Docker image that runs the same anywhere, so deploy
 Two stages, in the `Dockerfile`:
 
 - **Build stage**: installs with `pnpm install --frozen-lockfile --ignore-scripts`, runs `pnpm build`, then `pnpm install --prod --frozen-lockfile --ignore-scripts` to remove the dev dependencies from `node_modules`.
-- **Final stage**: only `dist/`, the production `node_modules`, `package.json` and `drizzle/` (the migrations). No compiler, no source, no dev dependencies, no pnpm. It runs as the unprivileged `node` user, and the application files belong to root, so they are read-only for the app.
+- **Final stage**: only `dist/`, the production `node_modules` and `package.json`. No compiler, no source, no dev dependencies, no pnpm. It runs as the unprivileged `node` user, and the application files belong to root, so they are read-only for the app.
 
 It starts with `CMD ["node", "dist/main.js"]` (exec form): Node is PID 1 and receives `SIGTERM`, so `enableShutdownHooks` in `main.ts` closes the database pool. Never start it through `pnpm start` or a shell.
 
@@ -52,6 +52,7 @@ docker run --rm --env-file .env -e POSTGRES_HOST=host.docker.internal -p 3000:30
 - **No extra CA certificates.**
 - **No `dev` stage**: development and tests run without Docker; `compose.yaml` only runs PostgreSQL.
 - **No `ENV PORT`.**
+- **No migrations, and no `drizzle/`**: the image never applies migrations. They run with `drizzle-kit`, a dev dependency, from a checkout of the same commit (see `docs/database.md`).
 
 ## CI
 

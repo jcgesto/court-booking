@@ -32,7 +32,6 @@ ENV NODE_ENV=production
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/dist ./dist
-COPY drizzle ./drizzle
 
 # FileMailTransport writes the emails to var/mail (see email.module.ts).
 RUN mkdir -p var/mail && chown node:node var/mail
