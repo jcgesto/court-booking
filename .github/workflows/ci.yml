@@ -35,9 +35,35 @@ jobs:
       - run: pnpm test:unit
       - run: pnpm build
 
-  # Checks that run against a real PostgreSQL (see docs/database.md).
-  database:
-    name: Migrations, integration and e2e tests
+  # Checks that the migrations are consistent and capture the whole schema
+  # (see docs/database.md). Neither command connects to the database, but
+  # drizzle.config.ts requires the connection variables.
+  migrations:
+    name: Migrations
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_USER: ci
+      POSTGRES_PASSWORD: ci-throwaway-password
+      POSTGRES_DB: court_booking
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.18.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:check
+      - run: pnpm db:check:schema
+
+  # Tests that run against a real PostgreSQL (see docs/database.md).
+  integration:
+    name: Integration and e2e tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     services:
@@ -74,8 +100,6 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm db:check
-      - run: pnpm db:check:schema
       - run: pnpm test:int
       - run: pnpm test:e2e
 
