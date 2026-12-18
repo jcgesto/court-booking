@@ -182,6 +182,8 @@ There are two kinds of values, and each has its own type:
 
 Operating hours are also local wall-clock time (`HH:MM:SS`), because "opens at 09:00" is a rule that repeats every day.
 
+A court's operating hours are checked against the club's slot duration (their minute is a multiple of it, counted from each hour) only when the court is created, in `Court.create`, never when it is loaded. A change of the duration applies only from then on, and it must not stop a stored court from loading: the part of an interval that no longer holds a whole slot simply cannot be reserved.
+
 Why reservations are local time and not instants:
 
 - **A reservation is "18:00 at the club"**, not an absolute moment. Time zone rules are set by governments and change, sometimes at short notice (Mexico dropped daylight saving time in 2022). A UTC value saved months before would then point to the wrong local hour; the local time stays correct, and the instant is computed with the rules in force.

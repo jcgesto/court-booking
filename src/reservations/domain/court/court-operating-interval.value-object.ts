@@ -19,7 +19,7 @@ export class CourtOperatingInterval extends ValueObject {
   ): CourtOperatingInterval {
     if (!VALID_TIME_REGEX.test(start) || !VALID_TIME_REGEX.test(end)) {
       throw new InvalidOperatingIntervalError(
-        'Operating hours must be on the hour or half-hour.',
+        `Invalid operating hours format: ${start}-${end}.`,
       )
     }
 

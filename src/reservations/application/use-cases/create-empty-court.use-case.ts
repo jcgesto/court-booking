@@ -5,6 +5,8 @@ import { Court } from '../../domain/court/court.entity.js'
 import { Sport } from '../../domain/court/sport.enum.js'
 import { CourtOperatingInterval } from '../../domain/court/court-operating-interval.value-object.js'
 import { Weekday } from '../../domain/court/week-day.enum.js'
+import { SlotDuration } from '../../domain/shared/slot-duration.value-object.js'
+import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
 
 export interface CreateEmptyCourtInput {
   name: string
@@ -19,7 +21,10 @@ export interface CreateEmptyCourtInput {
 
 @Injectable()
 export class CreateEmptyCourtUseCase {
-  public constructor(private readonly courtRepository: CourtRepository) {}
+  public constructor(
+    private readonly courtRepository: CourtRepository,
+    private readonly getClubSettingsQuery: GetClubSettingsQuery,
+  ) {}
 
   public async execute(input: CreateEmptyCourtInput): Promise<void> {
     const nameIsAlreadyTaken = await this.courtRepository.existsByName(
@@ -37,11 +42,15 @@ export class CreateEmptyCourtUseCase {
         interval.end,
       ))
 
+    const { slotDurationInMinutes } = await this.getClubSettingsQuery.execute()
+    const slotDuration = SlotDuration.create(slotDurationInMinutes)
+
     const court = Court.create(
       input.name,
       input.sport,
       input.costPerSlot,
       courtOperatingIntervals,
+      slotDuration,
     )
 
     await this.courtRepository.save(court)

@@ -11,6 +11,17 @@ const randomWeekday = (): Weekday => faker.helpers.enumValue(Weekday)
 
 describe('CourtOperatingInterval', () => {
   describe('when creating a court operating interval value object', () => {
+    it('should create an interval with any minute', () => {
+      const weekDay = randomWeekday()
+      const start = '09:15:00'
+      const end = '21:45:00'
+
+      const interval = CourtOperatingInterval.create(weekDay, start, end)
+
+      expect(interval.start).toBe(start)
+      expect(interval.end).toBe(end)
+    })
+
     it('should create an interval on the hour or half-hour', () => {
       const weekDay = randomWeekday()
       const startHour = faker.number.int({
@@ -48,7 +59,7 @@ describe('CourtOperatingInterval', () => {
     })
 
     it.each([
-      ['minutes that are not 00 or 30', '09:15:00'],
+      ['minutes above 59', '09:60:00'],
       ['seconds that are not 00', '09:00:30'],
       ['an hour above 23', '24:00:00'],
       ['a single-digit hour', '9:00:00'],
@@ -56,16 +67,16 @@ describe('CourtOperatingInterval', () => {
       ['text that is not a time', 'nine'],
     ])('should reject a start time with %s', (_case, start) => {
       expect(() =>
-        CourtOperatingInterval.create(randomWeekday(), start, '23:00:00')).toThrow('Operating hours must be on the hour or half-hour.')
+        CourtOperatingInterval.create(randomWeekday(), start, '23:00:00')).toThrow(`Invalid operating hours format: ${start}-23:00:00.`)
     })
 
     it.each([
-      ['minutes that are not 00 or 30', '21:45:00'],
+      ['minutes above 59', '21:60:00'],
       ['seconds that are not 00', '21:00:15'],
       ['an hour above 23', '24:00:00'],
     ])('should reject an end time with %s', (_case, end) => {
       expect(() =>
-        CourtOperatingInterval.create(randomWeekday(), '08:00:00', end)).toThrow('Operating hours must be on the hour or half-hour.')
+        CourtOperatingInterval.create(randomWeekday(), '08:00:00', end)).toThrow(`Invalid operating hours format: 08:00:00-${end}.`)
     })
 
     it('should reject an interval whose start equals its end', () => {

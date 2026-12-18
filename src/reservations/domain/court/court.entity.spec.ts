@@ -1,6 +1,8 @@
 import { ReservationOverlapError } from './reservation-overlap.error.js'
 import { ReservationOutsideOperatingHoursError } from './reservation-outside-operating-hours.error.js'
 import { OverlappingOperatingIntervalsError } from './overlapping-operating-intervals.error.js'
+import { OperatingHoursInconsistentWithSlotDurationError } from './operating-hours-inconsistent-with-slot-duration.error.js'
+import { SlotDuration } from '../shared/slot-duration.value-object.js'
 import { faker } from '@faker-js/faker'
 import { Court } from './court.entity.js'
 import { CourtUuid } from './court-uuid.type.js'
@@ -16,7 +18,6 @@ import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { PaymentChannel } from '../shared/payment-channel.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
-import { SlotDuration } from '../shared/slot-duration.value-object.js'
 import { ReservationTimesInconsistentWithSlotDurationError } from './reservation-times-inconsistent-with-slot-duration.error.js'
 import { CancellationDeadlinePassedError } from '../reservation/cancellation-deadline-passed.error.js'
 
@@ -42,7 +43,13 @@ describe('Court', () => {
         }),
       ]
 
-      const court = Court.create(name, sport, costPerSlot, operatingIntervals)
+      const court = Court.create(
+        name,
+        sport,
+        costPerSlot,
+        operatingIntervals,
+        SlotDuration.create(30),
+      )
 
       expect(court.uuid).toBeDefined()
       expect(court.name).toBe(name)
@@ -110,6 +117,48 @@ describe('Court', () => {
       expect(court.operatingIntervals).toHaveLength(2)
     })
 
+    it.each([
+      ['starts', 30, '09:15', '21:00'],
+      ['ends', 30, '09:00', '21:45'],
+      ['starts', 60, '09:30', '21:00'],
+    ] as const)(
+      'should throw OperatingHoursInconsistentWithSlotDurationError for an interval that %s off the slot duration of %s minutes',
+      (_case, minutes, start, end) => {
+        const interval = getOperatingInterval({
+          weekDay: Weekday.MONDAY,
+          start,
+          end,
+        })
+
+        expect(() =>
+          getCourt({
+            operatingIntervals: [interval],
+            slotDuration: SlotDuration.create(minutes),
+          })).toThrow(
+          new OperatingHoursInconsistentWithSlotDurationError(
+            interval.start,
+            interval.end,
+            minutes,
+          ),
+        )
+      },
+    )
+
+    it('should accept an interval from 09:15:00 to 21:45:00 with a slot duration of 15 minutes', () => {
+      const court = getCourt({
+        operatingIntervals: [
+          getOperatingInterval({
+            weekDay: Weekday.MONDAY,
+            start: '09:15',
+            end: '21:45',
+          }),
+        ],
+        slotDuration: SlotDuration.create(15),
+      })
+
+      expect(court.operatingIntervals).toHaveLength(1)
+    })
+
     it('should accept the same hours on different weekdays', () => {
       const court = getCourt({
         operatingIntervals: [
@@ -158,6 +207,28 @@ describe('Court', () => {
       expect(court.uuid).toBe(uuid)
       expect(court.costPerSlot).toBe(costPerSlot)
       expect(court.activeAndPendingReservations).toEqual(reservations)
+    })
+
+    it('should accept an interval at 09:15:00', () => {
+      const court = Court.restore(
+        newUuid<CourtUuid>(),
+        faker.location.street(),
+        faker.helpers.enumValue(Sport),
+        faker.number.int({
+          min: 1,
+          max: 5000,
+        }),
+        [
+          getOperatingInterval({
+            weekDay: Weekday.MONDAY,
+            start: '09:15',
+            end: '21:00',
+          }),
+        ],
+        [],
+      )
+
+      expect(court.operatingIntervals).toHaveLength(1)
     })
 
     it('should reject overlapping intervals on the same weekday', () => {

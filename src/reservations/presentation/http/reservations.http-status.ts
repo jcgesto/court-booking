@@ -8,6 +8,7 @@ import { ReservationWithoutPaymentError } from '../../application/errors/reserva
 import { InvalidWebhookSignatureError } from '../../application/errors/invalid-webhook-signature.error.js'
 import { InvalidOperatingIntervalError } from '../../domain/court/invalid-operating-interval.error.js'
 import { NonPositiveCostPerSlotError } from '../../domain/court/non-positive-cost-per-slot.error.js'
+import { OperatingHoursInconsistentWithSlotDurationError } from '../../domain/court/operating-hours-inconsistent-with-slot-duration.error.js'
 import { OverlappingOperatingIntervalsError } from '../../domain/court/overlapping-operating-intervals.error.js'
 import { ReservationOutsideOperatingHoursError } from '../../domain/court/reservation-outside-operating-hours.error.js'
 import { ReservationTimesInconsistentWithSlotDurationError } from '../../domain/court/reservation-times-inconsistent-with-slot-duration.error.js'
@@ -52,6 +53,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [PaymentNotFoundError, HttpStatus.NOT_FOUND],
 
   [CourtNameAlreadyTakenError, HttpStatus.CONFLICT],
+  [OperatingHoursInconsistentWithSlotDurationError, HttpStatus.CONFLICT],
   [ReservationOutsideOperatingHoursError, HttpStatus.CONFLICT],
   [ReservationTimesInconsistentWithSlotDurationError, HttpStatus.CONFLICT],
   [ReservationOverlapError, HttpStatus.CONFLICT],

@@ -182,6 +182,8 @@ Hay dos clases de valores, y cada una tiene su tipo:
 
 Los horarios de apertura también son hora local de reloj (`HH:MM:SS`), porque "abre a las 09:00" es una regla que se repite cada día.
 
+Los horarios de apertura de una pista se comprueban contra la duración del hueco del club (su minuto es múltiplo de ella, contado desde cada hora) solo al crear la pista, en `Court.create`, nunca al cargarla. Un cambio de la duración se aplica solo a partir de entonces y no debe impedir que se cargue una pista guardada: la parte de un tramo que ya no contiene un hueco entero simplemente no se puede reservar.
+
 Por qué las reservas son hora local y no instantes:
 
 - **Una reserva es "las 18:00 en el club"**, no un momento absoluto. Las reglas de zona horaria las fijan los gobiernos y cambian, a veces con poco aviso (México quitó el horario de verano en 2022). Un valor en UTC guardado meses antes apuntaría entonces a la hora local equivocada; la hora local sigue siendo correcta, y el instante se calcula con las reglas vigentes.
