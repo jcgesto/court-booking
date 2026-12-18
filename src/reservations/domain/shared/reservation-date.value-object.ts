@@ -35,12 +35,6 @@ export class ReservationDate extends ValueObject {
       throw error
     }
 
-    if (dateTime.minute !== 0 && dateTime.minute !== 30) {
-      throw new InvalidReservationDateError(
-        'Reservation times must be on the hour or half-hour.',
-      )
-    }
-
     return new ReservationDate(dateTime)
   }
 }

@@ -14,7 +14,7 @@ const localDateTime = (day: string, hours: number, minutes: number): string =>
 
 describe('ReservationDate', () => {
   describe('when creating a reservation date value object', () => {
-    it.each([0, 30])(
+    it.each([0, 15, 30, 45])(
       'should create a reservation date at minute %i',
       (minutes) => {
         const day = getRandomDay()
@@ -52,18 +52,6 @@ describe('ReservationDate', () => {
       expect(() => ReservationDate.create(value)).toThrow(
         'Reservation date does not exist.',
       )
-    })
-
-    it('should reject a time whose minutes are not 00 or 30', () => {
-      const minutes = faker.helpers.arrayElement([
-        ...Array.from({ length: 29 }, (_, i) => i + 1),
-        ...Array.from({ length: 29 }, (_, i) => i + 31),
-      ])
-
-      expect(() =>
-        ReservationDate.create(
-          localDateTime(getRandomDay(), randomHour(), minutes),
-        )).toThrow('Reservation times must be on the hour or half-hour.')
     })
   })
 })

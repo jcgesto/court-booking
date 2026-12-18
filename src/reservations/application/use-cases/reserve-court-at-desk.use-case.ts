@@ -7,6 +7,7 @@ import { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import type { ReservationUuid } from '../../domain/reservation/reservation-uuid.type.js'
 import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
+import { SlotDuration } from '../../domain/shared/slot-duration.value-object.js'
 import { ReservationDate } from '../../domain/shared/reservation-date.value-object.js'
 import { ReservationRange } from '../../domain/shared/reservation-range.value-object.js'
 import { LockManager } from '../../../shared/application/lock.manager.js'
@@ -55,7 +56,11 @@ export class ReserveCourtAtDeskUseCase {
       ReservationDate.create(input.endTime),
     )
 
-    const { cancellationDeadlineInHours } = await this.getClubSettingsQuery.execute()
+    const {
+      cancellationDeadlineInHours,
+      slotDurationInMinutes,
+    } = await this.getClubSettingsQuery.execute()
+    const slotDuration = SlotDuration.create(slotDurationInMinutes)
 
     const {
       reservationUuid,
@@ -73,6 +78,7 @@ export class ReserveCourtAtDeskUseCase {
           customer,
           reservationRange,
           PaymentChannel.DESK,
+          slotDuration,
         )
         await this.courtRepository.save(court)
 

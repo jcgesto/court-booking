@@ -29,7 +29,7 @@ How a reservation is made and paid: how long the court is held, how the payment 
 
 The reserve use case validates the request and, holding the court's lock (see "Concurrency"):
 
-- creates the reservation as `PENDING`, with its payment as `REGISTERED` and the amount computed from the slots;
+- creates the reservation as `PENDING`, with its payment as `REGISTERED` and the amount computed from the slots, counted with the club's slot duration;
 - saves the court and releases the lock.
 
 ### 2. Start the payment
@@ -83,9 +83,9 @@ The call to Stripe is made without holding the court's lock, so an HTTP request 
 
 ## Reservation at the desk
 
-The club can reserve a court for a customer who pays at the desk, without going through Stripe: `POST /admin/court/:courtUuid/reservation` (`ReserveCourtAtDeskUseCase`). It takes the customer (name, email, phone), the range and, optionally, `amountInCents`, what the customer paid at the desk. When it is left out, the court's price is used (slots × cost per slot); 0 is valid and means free; a negative amount is rejected with 400 (`NegativeAmountError`), and so is `null`, a string or a decimal. It answers `201` with `{ "reservationUuid": "…" }`, so that the club can cancel it later.
+The club can reserve a court for a customer who pays at the desk, without going through Stripe: `POST /admin/court/:courtUuid/reservation` (`ReserveCourtAtDeskUseCase`). It takes the customer (name, email, phone), the range and, optionally, `amountInCents`, what the customer paid at the desk. When it is left out, the court's price is used (slots, counted with the club's slot duration, × cost per slot); 0 is valid and means free; a negative amount is rejected with 400 (`NegativeAmountError`), and so is `null`, a string or a decimal. It answers `201` with `{ "reservationUuid": "…" }`, so that the club can cancel it later.
 
-- **The same rules as any reservation:** opening hours and overlaps are checked by `Court.reserveCourt`, under the court's lock, and the reservation blocks the slot like any other.
+- **The same rules as any reservation:** the times being consistent with the club's slot duration (409), opening hours and overlaps are checked by `Court.reserveCourt`, under the court's lock, and the reservation blocks the slot like any other.
 - **No hold and no Stripe.** The reservation is created `ACTIVE` with no `expiresAt` (`PaymentChannel.DESK`), and its payment `COMPLETED` with the amount and no checkout, gateway payment or refund id. The payment gateway is never called. The reservation does not store the channel; the payment does (`payment.channel`).
 - **The same confirmation as an online reservation:** the access token and the email (see "6. The customer comes back"), sent after the lock. The email shows the amount paid at the club and says that refunds are handled at the club. A failure sending it is logged and does not fail the reservation.
 - **Cancellation:** the same rules (the customer's 24 hours, none for the club), but it only cancels the reservation; see "Canceling a reservation" in `docs/refund-flow.md`.

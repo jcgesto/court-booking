@@ -29,7 +29,7 @@ Cómo se hace y se paga una reserva: cuánto tiempo se retiene la pista, cómo s
 
 El caso de uso de reservar valida la petición y, con el bloqueo de la pista (ver "Concurrency"):
 
-- crea la reserva como `PENDING`, con su pago como `REGISTERED` y el importe calculado a partir de los tramos;
+- crea la reserva como `PENDING`, con su pago como `REGISTERED` y el importe calculado a partir de los tramos, contados con la duración de tramo del club;
 - guarda la pista y suelta el bloqueo.
 
 ### 2. Iniciar el pago
@@ -83,9 +83,9 @@ La llamada a Stripe se hace sin el bloqueo de la pista, para que una petición H
 
 ## Reserva en el club
 
-El club puede reservar una pista para un cliente que paga en el club, sin pasar por Stripe: `POST /admin/court/:courtUuid/reservation` (`ReserveCourtAtDeskUseCase`). Recibe el cliente (nombre, email, teléfono), el rango y, opcionalmente, `amountInCents`, lo que el cliente pagó en el club. Si se omite, se usa el precio de la pista (franjas × coste por franja); 0 es válido y significa gratis; un importe negativo se rechaza con 400 (`NegativeAmountError`), igual que `null`, un string o un decimal. Responde `201` con `{ "reservationUuid": "…" }`, para que el club pueda cancelarla después.
+El club puede reservar una pista para un cliente que paga en el club, sin pasar por Stripe: `POST /admin/court/:courtUuid/reservation` (`ReserveCourtAtDeskUseCase`). Recibe el cliente (nombre, email, teléfono), el rango y, opcionalmente, `amountInCents`, lo que el cliente pagó en el club. Si se omite, se usa el precio de la pista (franjas, contadas con la duración de tramo del club, × coste por franja); 0 es válido y significa gratis; un importe negativo se rechaza con 400 (`NegativeAmountError`), igual que `null`, un string o un decimal. Responde `201` con `{ "reservationUuid": "…" }`, para que el club pueda cancelarla después.
 
-- **Las mismas reglas que cualquier reserva:** el horario de apertura y los solapes los comprueba `Court.reserveCourt`, bajo el lock de la pista, y la reserva bloquea la franja como cualquier otra.
+- **Las mismas reglas que cualquier reserva:** que las horas sean coherentes con la duración de tramo del club (409), el horario de apertura y los solapes los comprueba `Court.reserveCourt`, bajo el lock de la pista, y la reserva bloquea la franja como cualquier otra.
 - **Sin retención y sin Stripe.** La reserva se crea `ACTIVE` sin `expiresAt` (`PaymentChannel.DESK`), y su pago `COMPLETED` con el importe y sin id de checkout, de pago ni de reembolso. Nunca se llama a la pasarela de pago. La reserva no guarda el canal; el pago sí (`payment.channel`).
 - **La misma confirmación que una reserva online:** el token de acceso y el email (ver "6. El cliente vuelve"), enviado después del lock. El email muestra el importe pagado en el club y dice que los reembolsos se gestionan en el club. Si falla el envío, se registra en el log y la reserva no falla.
 - **Cancelación:** las mismas reglas (las 24 horas del cliente, ninguna para el club), pero solo cancela la reserva; ver "Cancelar una reserva" en `docs/refund-flow.es.md`.

@@ -1,4 +1,5 @@
 import { ReservationRange } from './reservation-range.value-object.js'
+import { SlotDuration } from './slot-duration.value-object.js'
 import {
   getRandomDay,
   getReservationDate,
@@ -60,18 +61,21 @@ describe('ReservationRange', () => {
 
   describe('when counting its slots', () => {
     it.each([
-      ['half an hour', '10:00', '10:30', 1],
+      ['half an hour with 15 minutes', '10:00', '10:30', 15, 2],
+      ['half an hour with 30 minutes', '10:00', '10:30', 30, 1],
       // Mixes hours and minutes, so it fails if only one of them is counted.
-      ['an hour and a half', '10:00', '11:30', 3],
+      ['an hour and a half with 30 minutes', '10:00', '11:30', 30, 3],
+      ['an hour and a half with 15 minutes', '10:00', '11:30', 15, 6],
+      ['an hour with 60 minutes', '10:00', '11:00', 60, 1],
     ])(
       'should count the slots of a range lasting %s',
-      (_case, start, end, slots) => {
+      (_case, start, end, slotDuration, slots) => {
         const range = getReservationRange({
           start,
           end,
         })
 
-        expect(range.getReservationSlots()).toBe(slots)
+        expect(range.getReservationSlots(SlotDuration.create(slotDuration))).toBe(slots)
       },
     )
   })

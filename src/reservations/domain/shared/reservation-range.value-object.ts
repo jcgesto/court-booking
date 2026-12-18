@@ -1,8 +1,7 @@
 import { ValueObject } from '../../../shared/domain/value-object.js'
 import { InvalidReservationRangeError } from './invalid-reservation-range.error.js'
+import { SlotDuration } from './slot-duration.value-object.js'
 import { ReservationDate } from './reservation-date.value-object.js'
-
-export const SLOT_DURATION_IN_MINUTES = 30
 
 export class ReservationRange extends ValueObject {
   private constructor(
@@ -32,14 +31,13 @@ export class ReservationRange extends ValueObject {
   }
 
   /**
-   * Number of slots between start and end. Always a whole number: ReservationDate only accepts
-   * times on the hour or half-hour, so every range lasts a multiple of the slot duration.
+   * Number of slots between start and end. A whole number only when both times are consistent
+   * with the slot duration, which Court.reserveCourt checks.
    */
-  getReservationSlots(): number {
-    const { minutes } = this.start.value.until(this.end.value, {
-      largestUnit: 'minutes',
-    })
-
-    return minutes / SLOT_DURATION_IN_MINUTES
+  getReservationSlots(slotDuration: SlotDuration): number {
+    return slotDuration.countSlotsBetween(
+      this.start.value.toPlainTime(),
+      this.end.value.toPlainTime(),
+    )
   }
 }
