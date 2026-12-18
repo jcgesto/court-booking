@@ -1,0 +1,23 @@
+# Keeps secrets and everything the image does not need out of the build context.
+node_modules/
+.git/
+.github/
+.claude/
+coverage/
+dist/
+docs/
+test/
+tools/
+var/
+.vscode/
+.env
+.env.*
+*.tsbuildinfo
+*.log
+.gitignore
+.gitattributes
+.editorconfig
+README.md
+compose.yaml
+Dockerfile
+.dockerignore

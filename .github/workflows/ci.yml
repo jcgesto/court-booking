@@ -78,3 +78,31 @@ jobs:
       - run: pnpm db:check:schema
       - run: pnpm test:int
       - run: pnpm test:e2e
+
+  # Builds the image without pushing it, so a broken Dockerfile fails before
+  # the merge (see docs/docker.md).
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the image
+        run: >-
+          docker build
+          --build-arg NODE_VERSION="$(cat .node-version)"
+          --build-arg VERSION=${{ github.sha }}
+          -t court-booking:ci .
+      - name: Check what the image contains
+        run: |
+          docker run --rm --entrypoint sh \
+            -e EXPECTED_NODE_VERSION="$(cat .node-version)" \
+            court-booking:ci -c '
+              set -eu
+              test "$(id -un)" = node
+              test "$(node --version)" = "v$EXPECTED_NODE_VERSION"
+              test ! -e .env
+              test ! -e src
+              test ! -e test
+              test ! -e node_modules/typescript
+            '
