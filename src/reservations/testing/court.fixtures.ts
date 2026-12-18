@@ -3,6 +3,7 @@ import { Court } from '../domain/court/court.entity.js'
 import { CourtOperatingInterval } from '../domain/court/court-operating-interval.value-object.js'
 import { Sport } from '../domain/court/sport.enum.js'
 import { Weekday } from '../domain/court/week-day.enum.js'
+import { SlotDuration } from '../domain/shared/slot-duration.value-object.js'
 
 type OperatingIntervalOptions = {
   weekDay: Weekday
@@ -26,9 +27,10 @@ type CourtOptions = {
   name: string
   sport: Sport
   costPerSlot: number
+  slotDuration: SlotDuration
 }>
 
-/** A new court with the given operating intervals; the rest is random if not given. */
+/** A new court with the given operating intervals; the rest is random if not given, except the slot duration, which is the club's current one. */
 export const getCourt = ({
   operatingIntervals,
   name = faker.company.name(),
@@ -37,5 +39,6 @@ export const getCourt = ({
     min: 1,
     max: 5000,
   }),
+  slotDuration = SlotDuration.create(30),
 }: CourtOptions): Court =>
-  Court.create(name, sport, costPerSlot, operatingIntervals)
+  Court.create(name, sport, costPerSlot, operatingIntervals, slotDuration)

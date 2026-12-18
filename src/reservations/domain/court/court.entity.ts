@@ -15,6 +15,8 @@ import { CourtReservation } from './court-reservation.type.js'
 import { SlotDuration } from '../shared/slot-duration.value-object.js'
 import { ReservationTimesInconsistentWithSlotDurationError } from './reservation-times-inconsistent-with-slot-duration.error.js'
 import { PaymentChannel } from '../shared/payment-channel.enum.js'
+import { SlotDuration } from '../shared/slot-duration.value-object.js'
+import { OperatingHoursInconsistentWithSlotDurationError } from './operating-hours-inconsistent-with-slot-duration.error.js'
 
 /**
  * Aggregate root representing a court, protecting the rules needed for ensuring reservation correctness..
@@ -34,8 +36,13 @@ export class Court {
     sport: Sport,
     costPerSlot: number,
     operatingIntervals: CourtOperatingInterval[],
+    slotDuration: SlotDuration,
   ): Court {
     this.validateOperatingIntervalsDoNotOverlap(operatingIntervals)
+    this.validateOperatingIntervalsAreConsistentWithSlotDuration(
+      operatingIntervals,
+      slotDuration,
+    )
 
     if (costPerSlot <= 0) {
       throw new NonPositiveCostPerSlotError()
@@ -89,6 +96,28 @@ export class Court {
         ) {
           throw new OverlappingOperatingIntervalsError()
         }
+      }
+    }
+  }
+
+  private static validateOperatingIntervalsAreConsistentWithSlotDuration(
+    operatingIntervals: CourtOperatingInterval[],
+    slotDuration: SlotDuration,
+  ): void {
+    for (const interval of operatingIntervals) {
+      const startsOnSlot = slotDuration.allows(
+        Temporal.PlainTime.from(interval.start),
+      )
+      const endsOnSlot = slotDuration.allows(
+        Temporal.PlainTime.from(interval.end),
+      )
+
+      if (!startsOnSlot || !endsOnSlot) {
+        throw new OperatingHoursInconsistentWithSlotDurationError(
+          interval.start,
+          interval.end,
+          slotDuration.value,
+        )
       }
     }
   }
