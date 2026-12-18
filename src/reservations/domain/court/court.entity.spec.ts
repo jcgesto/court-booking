@@ -18,7 +18,6 @@ import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { PaymentChannel } from '../shared/payment-channel.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
-import { SlotDuration } from '../shared/slot-duration.value-object.js'
 import { ReservationTimesInconsistentWithSlotDurationError } from './reservation-times-inconsistent-with-slot-duration.error.js'
 import { CancellationDeadlinePassedError } from '../reservation/cancellation-deadline-passed.error.js'
 

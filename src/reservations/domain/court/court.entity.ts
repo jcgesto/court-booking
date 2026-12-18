@@ -15,7 +15,6 @@ import { CourtReservation } from './court-reservation.type.js'
 import { SlotDuration } from '../shared/slot-duration.value-object.js'
 import { ReservationTimesInconsistentWithSlotDurationError } from './reservation-times-inconsistent-with-slot-duration.error.js'
 import { PaymentChannel } from '../shared/payment-channel.enum.js'
-import { SlotDuration } from '../shared/slot-duration.value-object.js'
 import { OperatingHoursInconsistentWithSlotDurationError } from './operating-hours-inconsistent-with-slot-duration.error.js'
 
 /**
