@@ -308,7 +308,7 @@ The `no-inline-regex` rule of oxlint checks that every regular expression is in 
 | `.manager.ts` | Transactions and locks: the ports in `shared/application`, the adapters in `src/shared/infrastructure/database/` (see "Concurrency") |
 | `.lock-key.ts` | A context's lock keys, in `application/` (see "Concurrency") |
 | `.setup.ts` | Configuration applied to the Nest application at startup (`app.setup.ts`, with `configureApp`), shared by `main.ts` and the tests that start the application |
-| `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test` |
+| `.spec.ts` | Test that needs nothing external (domain, controllers with mocked use cases), next to the file it tests. `pnpm test:unit` |
 | `.int-spec.ts` | Integration test against the test database, next to the file it tests (see `docs/database.md`). `pnpm test:int` |
 | `.e2e-spec.ts` | Test of the whole application and the test database, next to the controller whose endpoints it calls. `pnpm test:e2e` |
 | `.fixtures.ts` | Functions that create test data shared by a context's tests, in `<context>/testing/` (excluded from the build) |

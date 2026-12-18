@@ -32,7 +32,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm check
-      - run: pnpm test
+      - run: pnpm test:unit
       - run: pnpm build
 
   # Checks that run against a real PostgreSQL (see docs/database.md).

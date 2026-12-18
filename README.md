@@ -129,7 +129,7 @@ Emails are not sent: they are written as `.eml` files to `var/mail`, and can be 
 ### 7. Run the tests
 
 ```sh
-pnpm test
+pnpm test:unit
 pnpm test:int
 pnpm test:e2e
 ```
@@ -151,7 +151,8 @@ The unit tests need nothing else. The integration and e2e tests need the Postgre
 | `pnpm lint` | Lints with oxlint, including the layer rules and the format (`@stylistic` rules) |
 | `pnpm format` | Formats the TypeScript with oxlint's fixes; Prettier only formats Markdown, JSON and YAML |
 | **Tests** | |
-| `pnpm test` | Unit tests (`*.spec.ts`) |
+| `pnpm test` | Unit, integration and e2e tests, in that order; needs the PostgreSQL container |
+| `pnpm test:unit` | Unit tests (`*.spec.ts`) |
 | `pnpm test:watch` | Unit tests, rerun on every change |
 | `pnpm test:cov` | Unit tests with a coverage report |
 | `pnpm test:debug` | Unit tests with the Node debugger, one file at a time |
