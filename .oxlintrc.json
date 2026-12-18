@@ -22,6 +22,7 @@
     "architecture/noun-value-name": "error",
     "architecture/entity-built-by-create-or-restore": "error",
     "architecture/no-number-in-error-message": "error",
+    "architecture/no-gateway-call-inside-lock": "error",
     "typescript/no-misused-promises": "error",
     "typescript/no-explicit-any": "off",
     "typescript/no-floating-promises": "error",

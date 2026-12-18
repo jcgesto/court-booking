@@ -108,7 +108,6 @@ export class ReserveCourtAtDeskUseCase {
       },
     )
 
-    // Outside of the lock, so that a slow email does not block the court.
     await this.sendConfirmation(confirmation)
 
     return reservationUuid
