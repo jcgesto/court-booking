@@ -17,6 +17,7 @@ import { Payment } from '../../domain/payment/payment.entity.js'
 import { PaymentRepository } from '../../domain/payment/payment.repository.js'
 import { ReservationWithoutPaymentError } from '../errors/reservation-without-payment.error.js'
 import { GetClubSettingsQuery } from '../ports/get-club-settings.query.js'
+import { SlotDuration } from '../../domain/shared/slot-duration.value-object.js'
 import { PaymentChannel } from '../../domain/shared/payment-channel.enum.js'
 
 export interface ReserveCourtInput {
@@ -58,6 +59,9 @@ export class ReserveCourtUseCase {
       ReservationDate.create(inputEndTime),
     )
 
+    const clubSettings = await this.getClubSettingsQuery.execute()
+    const slotDuration = SlotDuration.create(clubSettings.slotDurationInMinutes)
+
     const {
       court,
       reservation,
@@ -75,6 +79,7 @@ export class ReserveCourtUseCase {
           customer,
           reservationRange,
           PaymentChannel.ONLINE,
+          slotDuration,
         )
         await this.courtRepository.save(court)
 
@@ -93,7 +98,10 @@ export class ReserveCourtUseCase {
       },
     )
 
-    const callbackUrl = await this.getCallbackUrl(reservation.uuid)
+    const callbackUrl = this.getCallbackUrl(
+      clubSettings.frontendBaseUrl,
+      reservation.uuid,
+    )
 
     // Outside of lock and transactional context to avoid a third party blocking execution for too long
     const createPaymentResult = await this.paymentGateway.createPayment({
@@ -130,9 +138,10 @@ export class ReserveCourtUseCase {
     return `Reservation ${courtName} · ${reservationDate}, ${startTime} - ${endTime}`
   }
 
-  private async getCallbackUrl(reservationUuid: ReservationUuid): Promise<string> {
-    const { frontendBaseUrl } = await this.getClubSettingsQuery.execute()
-
+  private getCallbackUrl(
+    frontendBaseUrl: string,
+    reservationUuid: ReservationUuid,
+  ): string {
     return `${frontendBaseUrl}/reservation/${reservationUuid}/success`
   }
 }

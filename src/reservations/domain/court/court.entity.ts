@@ -12,6 +12,8 @@ import { ReservationRange } from '../shared/reservation-range.value-object.js'
 import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
 import { CourtReservation } from './court-reservation.type.js'
+import { SlotDuration } from '../shared/slot-duration.value-object.js'
+import { ReservationTimesInconsistentWithSlotDurationError } from './reservation-times-inconsistent-with-slot-duration.error.js'
 import { PaymentChannel } from '../shared/payment-channel.enum.js'
 
 /**
@@ -93,13 +95,20 @@ export class Court {
 
   /**
    * Reserves the court for a range of time. An online reservation is pending until it is paid; one paid at the desk is active at once.
-   * Returns the reservation and the amount to be paid for it: its number of slots by the court's cost per slot.
+   * Returns the reservation and the amount to be paid for it: its number of slots, counted with the given slot duration, by the court's cost per slot.
+   * The times of the range must be consistent with the slot duration, which is the club's: it is checked only here, never when a reservation is loaded.
    */
   reserveCourt(
     customer: Customer,
     reservationRange: ReservationRange,
     channel: PaymentChannel,
+    slotDuration: SlotDuration,
   ): CourtReservation {
+    this.validateReservationTimesConsistentWithSlotDuration(
+      reservationRange,
+      slotDuration,
+    )
+
     const reservation = Reservation.create(
       this.uuid,
       customer,
@@ -114,12 +123,36 @@ export class Court {
 
     return {
       reservation,
-      amount: this.getReservationAmount(reservation),
+      amount: this.getReservationAmount(reservation, slotDuration),
     }
   }
 
-  private getReservationAmount(reservation: Reservation) {
-    return reservation.getReservationSlots() * this.costPerSlot
+  private getReservationAmount(
+    reservation: Reservation,
+    slotDuration: SlotDuration,
+  ) {
+    return reservation.getReservationSlots(slotDuration) * this.costPerSlot
+  }
+
+  private validateReservationTimesConsistentWithSlotDuration(
+    reservationRange: ReservationRange,
+    slotDuration: SlotDuration,
+  ): void {
+    const {
+      start,
+      end,
+    } = reservationRange
+
+    if (
+      !slotDuration.allows(start.value.toPlainTime())
+      || !slotDuration.allows(end.value.toPlainTime())
+    ) {
+      throw new ReservationTimesInconsistentWithSlotDurationError(
+        start.value,
+        end.value,
+        slotDuration.value,
+      )
+    }
   }
 
   private validateReservationFallsWithinOperatingIntervals(

@@ -12,6 +12,7 @@ import { ReservationRange } from '../shared/reservation-range.value-object.js'
 import { InvalidDeadlineInHoursError } from './invalid-deadline-in-hours.error.js'
 import { PendingReservationWithoutExpirationError } from './pending-reservation-without-expiration.error.js'
 import { PaymentChannel } from '../shared/payment-channel.enum.js'
+import type { SlotDuration } from '../shared/slot-duration.value-object.js'
 
 export const EXPIRATION_TIME_IN_MINUTES = 10
 
@@ -84,11 +85,11 @@ export class Reservation {
   }
 
   /** Number of slots between the start and the end of the reservation. */
-  getReservationSlots(): number {
+  getReservationSlots(slotDuration: SlotDuration): number {
     return ReservationRange.create(
       this.startTime,
       this.endTime,
-    ).getReservationSlots()
+    ).getReservationSlots(slotDuration)
   }
 
   expire(): void {

@@ -16,6 +16,8 @@ import { ReservationUuid } from '../reservation/reservation-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
 import { PaymentChannel } from '../shared/payment-channel.enum.js'
 import { ReservationNotFoundError } from './reservation-not-found.error.js'
+import { SlotDuration } from '../shared/slot-duration.value-object.js'
+import { ReservationTimesInconsistentWithSlotDurationError } from './reservation-times-inconsistent-with-slot-duration.error.js'
 import { CancellationDeadlinePassedError } from '../reservation/cancellation-deadline-passed.error.js'
 
 // Fixed dates so the weekday is known.
@@ -186,6 +188,7 @@ describe('Court', () => {
   })
 
   describe('when reserving a court', () => {
+    const thirtyMinutes = SlotDuration.create(30)
     const buildMondayCourt = () =>
       buildCourt({
         operatingIntervals: [
@@ -216,13 +219,136 @@ describe('Court', () => {
         end: '11:30',
       })
 
-      const { reservation } = court.reserveCourt(customer, range, PaymentChannel.ONLINE)
+      const { reservation } = court.reserveCourt(customer, range, PaymentChannel.ONLINE, thirtyMinutes)
 
       expect(court.activeAndPendingReservations).toEqual([reservation])
       expect(reservation.courtUuid).toBe(court.uuid)
       expect(reservation.customer).toBe(customer)
       expect(reservation.startTime).toBe(range.start)
       expect(reservation.endTime).toBe(range.end)
+    })
+
+    it.each([
+      ['starts', '10:15', '11:00', '2026-11-16T10:15', '2026-11-16T11:00'],
+      ['ends', '10:00', '10:45', '2026-11-16T10:00', '2026-11-16T10:45'],
+    ])(
+      'should reject a reservation that %s at a minute that is not a multiple of a 30-minute slot',
+      (_case, start, end, expectedStart, expectedEnd) => {
+        const court = getMondayCourt()
+
+        expect(() =>
+          court.reserveCourt(
+            getCustomer(),
+            getReservationRange({
+              day: MONDAY,
+              start,
+              end,
+            }),
+            PaymentChannel.ONLINE,
+            thirtyMinutes,
+          )).toThrow(
+          new ReservationTimesInconsistentWithSlotDurationError(
+            Temporal.PlainDateTime.from(expectedStart),
+            Temporal.PlainDateTime.from(expectedEnd),
+            30,
+          ),
+        )
+        expect(court.activeAndPendingReservations).toEqual([])
+      },
+    )
+
+    it('should check the times against the slot duration before the operating hours', () => {
+      const court = getMondayCourt()
+
+      expect(() =>
+        court.reserveCourt(
+          getCustomer(),
+          getReservationRange({
+            day: MONDAY,
+            start: '07:15',
+            end: '08:00',
+          }),
+          PaymentChannel.ONLINE,
+          thirtyMinutes,
+        )).toThrow(ReservationTimesInconsistentWithSlotDurationError)
+    })
+
+    it('should accept a reservation at a quarter of an hour and price it with a 15-minute slot', () => {
+      const court = getMondayCourt()
+
+      const { amount } = court.reserveCourt(
+        getCustomer(),
+        getReservationRange({
+          day: MONDAY,
+          start: '10:15',
+          end: '11:00',
+        }),
+        PaymentChannel.ONLINE,
+        SlotDuration.create(15),
+      )
+
+      expect(amount).toBe(3 * court.costPerSlot)
+    })
+
+    it('should reject a reservation at half past with a 60-minute slot', () => {
+      const court = getMondayCourt()
+
+      expect(() =>
+        court.reserveCourt(
+          getCustomer(),
+          getReservationRange({
+            day: MONDAY,
+            start: '10:30',
+            end: '11:30',
+          }),
+          PaymentChannel.ONLINE,
+          SlotDuration.create(60),
+        )).toThrow(ReservationTimesInconsistentWithSlotDurationError)
+    })
+
+    describe('when the court has a stored reservation made with another slot duration', () => {
+      const sixtyMinutes = SlotDuration.create(60)
+      const getCourtWithReservationAtHalfPast = (): Court =>
+        buildMondayCourt()
+          .withReservation({
+            day: MONDAY,
+            start: '10:30',
+            end: '11:30',
+          })
+          .build()
+
+      it('should accept a new reservation that does not overlap it', () => {
+        const court = getCourtWithReservationAtHalfPast()
+
+        court.reserveCourt(
+          getCustomer(),
+          getReservationRange({
+            day: MONDAY,
+            start: '12:00',
+            end: '13:00',
+          }),
+          PaymentChannel.ONLINE,
+          sixtyMinutes,
+        )
+
+        expect(court.activeAndPendingReservations).toHaveLength(2)
+      })
+
+      it('should reject a new reservation that overlaps it', () => {
+        const court = getCourtWithReservationAtHalfPast()
+
+        expect(() =>
+          court.reserveCourt(
+            getCustomer(),
+            getReservationRange({
+              day: MONDAY,
+              start: '11:00',
+              end: '12:00',
+            }),
+            PaymentChannel.ONLINE,
+            sixtyMinutes,
+          )).toThrow(ReservationOverlapError)
+      })
     })
 
     it('should return the amount of the reservation: its slots by the cost per slot of the court', () => {
@@ -236,6 +362,7 @@ describe('Court', () => {
           end: '11:30',
         }),
         PaymentChannel.ONLINE,
+        thirtyMinutes,
       )
 
       expect(amount).toBe(3 * court.costPerSlot)
@@ -252,6 +379,7 @@ describe('Court', () => {
           end: '11:00',
         }),
         PaymentChannel.DESK,
+        thirtyMinutes,
       )
 
       expect(reservation.status).toBe(ReservationStatus.ACTIVE)
@@ -264,6 +392,7 @@ describe('Court', () => {
             end: '11:30',
           }),
           PaymentChannel.ONLINE,
+          thirtyMinutes,
         )).toThrow(ReservationOverlapError)
     })
 
@@ -278,6 +407,7 @@ describe('Court', () => {
           end: '21:00',
         }),
         PaymentChannel.ONLINE,
+        thirtyMinutes,
       )
 
       expect(court.activeAndPendingReservations).toHaveLength(1)
@@ -299,6 +429,7 @@ describe('Court', () => {
             end,
           }),
           PaymentChannel.ONLINE,
+          thirtyMinutes,
         )).toThrow(ReservationOutsideOperatingHoursError)
       expect(court.activeAndPendingReservations).toEqual([])
     })
@@ -315,6 +446,7 @@ describe('Court', () => {
             end: '11:00',
           }),
           PaymentChannel.ONLINE,
+          thirtyMinutes,
         )).toThrow(ReservationOutsideOperatingHoursError)
     })
 
@@ -343,6 +475,7 @@ describe('Court', () => {
             end: '11:00',
           }),
           PaymentChannel.ONLINE,
+          thirtyMinutes,
         )).toThrow(ReservationOutsideOperatingHoursError)
     })
 
@@ -366,6 +499,7 @@ describe('Court', () => {
               end,
             }),
             PaymentChannel.ONLINE,
+            thirtyMinutes,
           )).toThrow(ReservationOverlapError)
         expect(court.activeAndPendingReservations).toEqual([existing])
       },
@@ -387,6 +521,7 @@ describe('Court', () => {
             end,
           }),
           PaymentChannel.ONLINE,
+          thirtyMinutes,
         )
 
         expect(court.activeAndPendingReservations).toHaveLength(2)
@@ -404,6 +539,7 @@ describe('Court', () => {
           end: '11:00',
         }),
         PaymentChannel.ONLINE,
+        thirtyMinutes,
       )
 
       expect(court.activeAndPendingReservations).toHaveLength(2)

@@ -14,6 +14,7 @@ import { ReservationUuid } from './reservation-uuid.type.js'
 import { newUuid } from '../../../shared/domain/uuid.type.js'
 import { CourtUuid } from '../court/court-uuid.type.js'
 import { ReservationStatus } from '../shared/reservation-status.enum.js'
+import { SlotDuration } from '../shared/slot-duration.value-object.js'
 import { getCustomer } from '../../testing/customer.fixtures.js'
 import {
   getReservationDate,
@@ -185,7 +186,7 @@ describe('Reservation', () => {
         end: '11:30',
       }).build()
 
-      expect(reservation.getReservationSlots()).toBe(3)
+      expect(reservation.getReservationSlots(SlotDuration.create(30))).toBe(3)
     })
   })
 
