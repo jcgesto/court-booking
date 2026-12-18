@@ -52,7 +52,7 @@ docker run --rm --env-file .env -e POSTGRES_HOST=host.docker.internal -p 3000:30
 - **No extra CA certificates.**
 - **No `dev` stage**: development and tests run without Docker; `compose.yaml` only runs PostgreSQL.
 - **No `ENV PORT`.**
-- **No migrations, and no `drizzle/`**: the image never applies migrations. They run with `drizzle-kit`, a dev dependency, from a checkout of the same commit (see `docs/database.md`).
+- **No migrations, and no `drizzle/`**: the image never applies migrations. The deploy job will apply them with `drizzle-kit`, a dev dependency, from CI's checkout (#28).
 
 ## CI
 

@@ -52,7 +52,7 @@ docker run --rm --env-file .env -e POSTGRES_HOST=host.docker.internal -p 3000:30
 - **Sin certificados CA adicionales.**
 - **Sin etapa `dev`**: el desarrollo y los tests se ejecutan sin Docker; `compose.yaml` solo levanta PostgreSQL.
 - **Sin `ENV PORT`.**
-- **Sin migraciones y sin `drizzle/`**: la imagen nunca aplica migraciones. Se aplican con `drizzle-kit`, una dependencia de desarrollo, desde un checkout del mismo commit (ver `docs/database.md`).
+- **Sin migraciones y sin `drizzle/`**: la imagen nunca aplica migraciones. Las aplicará el job de despliegue con `drizzle-kit`, una dependencia de desarrollo, desde el checkout de CI (#28).
 
 ## CI
 
