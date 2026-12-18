@@ -103,7 +103,6 @@ export class ReserveCourtUseCase {
       reservation.uuid,
     )
 
-    // Outside of lock and transactional context to avoid a third party blocking execution for too long
     const createPaymentResult = await this.paymentGateway.createPayment({
       amountInCents: storedPayment.amount,
       reservationUuid: reservation.uuid,

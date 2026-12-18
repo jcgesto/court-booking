@@ -843,6 +843,163 @@ const noNumberInErrorMessage = {
   },
 }
 
+const memberName = (node) => {
+  if (node.type === 'Identifier') {
+    return node.name
+  }
+
+  return node.type === 'MemberExpression' && node.property.type === 'Identifier'
+    ? node.property.name
+    : undefined
+}
+
+const isGatewayCall = (node) =>
+  node.callee.type === 'MemberExpression'
+  && (memberName(node.callee.object)?.endsWith('Gateway') ?? false)
+
+const isWithLockCallback = (node) =>
+  (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression')
+  && node.parent?.type === 'CallExpression'
+  && node.parent.arguments.includes(node)
+  && memberName(node.parent.callee) === 'withLock'
+
+const isInsideWithLock = (node) => {
+  for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+    if (isWithLockCallback(ancestor)) {
+      return true
+    }
+  }
+
+  return false
+}
+
+// The name of a call to a method of the same class, such as `sendConfirmation` in `this.sendConfirmation()`.
+const ownMethodCalled = (node) =>
+  node.callee.type === 'MemberExpression'
+  && node.callee.object.type === 'ThisExpression'
+  && node.callee.property.type === 'Identifier'
+    ? node.callee.property.name
+    : undefined
+
+// The class member (a method or a property) a node is written in, with the class body it belongs to.
+const enclosingMember = (node) => {
+  for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
+    const isMember = (ancestor.type === 'MethodDefinition' || ancestor.type === 'PropertyDefinition')
+      && ancestor.key.type === 'Identifier'
+
+    if (isMember) {
+      return {
+        classBody: ancestor.parent,
+        name: ancestor.key.name,
+      }
+    }
+  }
+
+  return undefined
+}
+
+const membersThatCallAGateway = ({
+  direct,
+  calls,
+}) => {
+  const callers = new Set(direct)
+  let grew = true
+
+  while (grew) {
+    grew = false
+
+    for (const [caller, callees] of calls) {
+      if (!callers.has(caller) && [...callees].some((callee) => callers.has(callee))) {
+        callers.add(caller)
+        grew = true
+      }
+    }
+  }
+
+  return callers
+}
+
+const noGatewayCallInsideLock = {
+  meta: {
+    type: 'problem',
+    messages: {
+      callAfterLock:
+        'Call the gateway after withLock, never inside it: the lock would wait for an external service while it is held. See "Concurrency" in docs/architecture.md.',
+      callMethodAfterLock:
+        'this.{{method}} calls a gateway: call it after withLock, never inside it, since the lock would wait for an external service while it is held. See "Concurrency" in docs/architecture.md.',
+    },
+  },
+  create(context) {
+    const classes = new Map()
+    const classOf = (classBody) => {
+      if (!classes.has(classBody)) {
+        classes.set(classBody, {
+          direct: new Set(),
+          calls: new Map(),
+          callsInsideLock: [],
+        })
+      }
+
+      return classes.get(classBody)
+    }
+
+    return {
+      CallExpression(node) {
+        const member = enclosingMember(node)
+        const method = ownMethodCalled(node)
+
+        if (isGatewayCall(node)) {
+          if (isInsideWithLock(node)) {
+            context.report({
+              node,
+              messageId: 'callAfterLock',
+            })
+          }
+
+          if (member) {
+            classOf(member.classBody).direct.add(member.name)
+          }
+
+          return
+        }
+
+        if (!member || !method) {
+          return
+        }
+
+        const ownClass = classOf(member.classBody)
+        const callees = ownClass.calls.get(member.name) ?? new Set()
+        ownClass.calls.set(member.name, callees.add(method))
+
+        if (isInsideWithLock(node)) {
+          ownClass.callsInsideLock.push({
+            node,
+            method,
+          })
+        }
+      },
+      'Program:exit'() {
+        for (const ownClass of classes.values()) {
+          const callers = membersThatCallAGateway(ownClass)
+
+          for (const {
+            node,
+            method,
+          } of ownClass.callsInsideLock) {
+            if (callers.has(method)) {
+              context.report({
+                node,
+                messageId: 'callMethodAfterLock',
+                data: { method },
+              })
+            }
+          }
+        }
+      },
+    }
+  },
+}
+
 export default {
   meta: { name: 'architecture' },
   rules: {
@@ -859,5 +1016,6 @@ export default {
     'noun-value-name': nounValueName,
     'entity-built-by-create-or-restore': entityBuiltByCreateOrRestore,
     'no-number-in-error-message': noNumberInErrorMessage,
+    'no-gateway-call-inside-lock': noGatewayCallInsideLock,
   },
 }

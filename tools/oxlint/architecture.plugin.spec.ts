@@ -719,6 +719,80 @@ describe('entity-built-by-create-or-restore', () => {
   )
 })
 
+describe('no-gateway-call-inside-lock', () => {
+  ruleTester.run(
+    'no-gateway-call-inside-lock',
+    plugin.rules['no-gateway-call-inside-lock'],
+    {
+      valid: [
+        {
+          name: 'a gateway call after withLock',
+          filename: 'src/reservations/application/use-cases/reserve-court.use-case.ts',
+          code: `async function f() { await this.lockManager.withLock(key, async () => { await this.courtRepository.save(court) }); await this.paymentGateway.createPayment(input) }`,
+        },
+        {
+          name: 'a repository call inside withLock',
+          filename: 'src/reservations/application/use-cases/reserve-court.use-case.ts',
+          code: `this.lockManager.withLock(key, async () => { await this.courtRepository.save(court) })`,
+        },
+        {
+          name: 'a gateway call inside a callback passed to another method',
+          filename: 'src/reservations/application/use-cases/reserve-court.use-case.ts',
+          code: `this.transactionManager.run(async () => { await this.paymentGateway.createPayment(input) })`,
+        },
+        {
+          name: 'a call inside withLock to a method of the class that calls no gateway',
+          filename: 'src/reservations/application/use-cases/reserve-court.use-case.ts',
+          code: `class C { execute() { this.lockManager.withLock(key, async () => { this.getProductName() }) } getProductName() { return this.name } }`,
+        },
+        {
+          name: 'a call after withLock to a method of the class that calls a gateway',
+          filename: 'src/reservations/application/use-cases/reserve-court-at-desk.use-case.ts',
+          code: `class C { async execute() { await this.lockManager.withLock(key, async () => {}); await this.sendConfirmation() } async sendConfirmation() { await this.customerNotificationGateway.sendReservationConfirmed() } }`,
+        },
+      ],
+      invalid: [
+        {
+          name: 'a gateway call inside withLock',
+          filename: 'src/reservations/application/use-cases/reserve-court.use-case.ts',
+          code: `this.lockManager.withLock(key, async () => { await this.paymentGateway.createPayment(input) })`,
+          errors: [{ messageId: 'callAfterLock' }],
+        },
+        {
+          name: 'a gateway call nested in a block inside withLock',
+          filename: 'src/reservations/application/use-cases/reserve-court-at-desk.use-case.ts',
+          code: `this.lockManager.withLock(key, async () => { if (paid) { await this.customerNotificationGateway.sendReservationConfirmed(message) } })`,
+          errors: [{ messageId: 'callAfterLock' }],
+        },
+        {
+          name: 'a call to a gateway held in a local constant inside withLock',
+          filename: 'src/reservations/application/use-cases/reserve-court.use-case.ts',
+          code: `lockManager.withLock(key, async function () { await paymentGateway.createPayment(input) })`,
+          errors: [{ messageId: 'callAfterLock' }],
+        },
+        {
+          name: 'a call inside withLock to a method of the class that calls a gateway',
+          filename: 'src/reservations/application/use-cases/reserve-court-at-desk.use-case.ts',
+          code: `class C { async execute() { await this.lockManager.withLock(key, async () => { await this.sendConfirmation() }) } async sendConfirmation() { await this.customerNotificationGateway.sendReservationConfirmed() } }`,
+          errors: [{ messageId: 'callMethodAfterLock' }],
+        },
+        {
+          name: 'a call inside withLock to a method of the class that calls a gateway through another method',
+          filename: 'src/reservations/application/use-cases/reserve-court-at-desk.use-case.ts',
+          code: `class C { async execute() { await this.lockManager.withLock(key, async () => { await this.notify() }) } async notify() { await this.sendConfirmation() } async sendConfirmation() { await this.customerNotificationGateway.sendReservationConfirmed() } }`,
+          errors: [{ messageId: 'callMethodAfterLock' }],
+        },
+        {
+          name: 'a call inside withLock to an arrow function property of the class that calls a gateway',
+          filename: 'src/reservations/application/use-cases/reserve-court-at-desk.use-case.ts',
+          code: `class C { async execute() { await this.lockManager.withLock(key, async () => { await this.sendConfirmation() }) } sendConfirmation = async () => { await this.customerNotificationGateway.sendReservationConfirmed() } }`,
+          errors: [{ messageId: 'callMethodAfterLock' }],
+        },
+      ],
+    },
+  )
+})
+
 describe('no-number-in-error-message', () => {
   ruleTester.run(
     'no-number-in-error-message',
