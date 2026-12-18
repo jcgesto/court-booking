@@ -4,7 +4,7 @@ import { SlotDuration } from './slot-duration.value-object.js'
 describe('SlotDuration', () => {
   describe('when creating a slot duration', () => {
     it.each([15, 30, 60])('should keep %i minutes', (minutes) => {
-      expect(SlotDuration.create(minutes).minutes).toBe(minutes)
+      expect(SlotDuration.create(minutes).value).toBe(minutes)
     })
 
     it.each([0, -30, 30.5, 5, 10, 20, 45, 90, 120])(
