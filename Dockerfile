@@ -19,8 +19,10 @@ COPY tsconfig.json tsconfig.build.json nest-cli.json ./
 COPY src ./src
 RUN pnpm build
 
-# Removes the dev dependencies from node_modules.
-RUN pnpm install --prod --frozen-lockfile --ignore-scripts
+# A fresh node_modules with only the production dependencies. Installing
+# --prod over the full one only removes the top-level links: the dev packages
+# would stay in node_modules/.pnpm. --offline takes them from pnpm's store.
+RUN rm -rf node_modules && pnpm install --prod --frozen-lockfile --ignore-scripts --offline
 
 
 FROM public.ecr.aws/docker/library/node:${NODE_VERSION}-alpine${ALPINE_VERSION}

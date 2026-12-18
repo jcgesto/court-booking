@@ -105,4 +105,5 @@ jobs:
               test ! -e src
               test ! -e test
               test ! -e node_modules/typescript
+              for dev in node_modules/.pnpm/typescript@*; do test ! -e "$dev"; done
             '

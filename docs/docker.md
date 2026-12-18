@@ -6,7 +6,7 @@ The backend is packaged as a Docker image that runs the same anywhere, so deploy
 
 Two stages, in the `Dockerfile`:
 
-- **Build stage**: installs with `pnpm install --frozen-lockfile --ignore-scripts`, runs `pnpm build`, then `pnpm install --prod --frozen-lockfile --ignore-scripts` to remove the dev dependencies from `node_modules`.
+- **Build stage**: installs with `pnpm install --frozen-lockfile --ignore-scripts`, runs `pnpm build`, then deletes `node_modules` and installs again with `--prod --offline`, from pnpm's store, so that it holds only the production dependencies. Installing `--prod` over the full `node_modules` is not enough: it removes the dev dependencies' top-level links but leaves their packages in `node_modules/.pnpm`.
 - **Final stage**: only `dist/`, the production `node_modules` and `package.json`. No compiler, no source, no dev dependencies, no pnpm. It runs as the unprivileged `node` user, and the application files belong to root, so they are read-only for the app.
 
 It starts with `CMD ["node", "dist/main.js"]` (exec form): Node is PID 1 and receives `SIGTERM`, so `enableShutdownHooks` in `main.ts` closes the database pool. Never start it through `pnpm start` or a shell.
@@ -56,4 +56,4 @@ docker run --rm --env-file .env -e POSTGRES_HOST=host.docker.internal -p 3000:30
 
 ## CI
 
-The `docker` job in `ci.yml` builds the image on every pull request, without pushing it, and checks that the user is `node`, that Node is the version in `.node-version`, and that `.env`, `src/`, `test/` and `typescript` are not in the image.
+The `docker` job in `ci.yml` builds the image on every pull request, without pushing it, and checks that the user is `node`, that Node is the version in `.node-version`, and that `.env`, `src/`, `test/` and `typescript` are not in the image, neither as a top-level link nor in `node_modules/.pnpm`.

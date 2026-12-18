@@ -6,7 +6,7 @@ El backend se empaqueta como una imagen Docker que funciona igual en cualquier s
 
 Dos etapas, en el `Dockerfile`:
 
-- **Etapa de build**: instala con `pnpm install --frozen-lockfile --ignore-scripts`, ejecuta `pnpm build` y después `pnpm install --prod --frozen-lockfile --ignore-scripts` para quitar de `node_modules` las dependencias de desarrollo.
+- **Etapa de build**: instala con `pnpm install --frozen-lockfile --ignore-scripts`, ejecuta `pnpm build` y después borra `node_modules` e instala otra vez con `--prod --offline`, desde el almacén de pnpm, para que solo contenga las dependencias de producción. Instalar `--prod` sobre el `node_modules` completo no basta: quita los enlaces de primer nivel de las dependencias de desarrollo, pero deja sus paquetes en `node_modules/.pnpm`.
 - **Etapa final**: solo `dist/`, el `node_modules` de producción y `package.json`. Sin compilador, sin código fuente, sin dependencias de desarrollo, sin pnpm. Se ejecuta como el usuario sin privilegios `node`, y los ficheros de la aplicación son de root, así que la aplicación solo puede leerlos.
 
 Arranca con `CMD ["node", "dist/main.js"]` (forma exec): Node es el PID 1 y recibe `SIGTERM`, de modo que `enableShutdownHooks` en `main.ts` cierra el pool de la base de datos. Nunca lo arranques con `pnpm start` ni con un shell.
@@ -56,4 +56,4 @@ docker run --rm --env-file .env -e POSTGRES_HOST=host.docker.internal -p 3000:30
 
 ## CI
 
-El job `docker` de `ci.yml` construye la imagen en cada pull request, sin publicarla, y comprueba que el usuario es `node`, que Node es la versión de `.node-version` y que `.env`, `src/`, `test/` y `typescript` no están en la imagen.
+El job `docker` de `ci.yml` construye la imagen en cada pull request, sin publicarla, y comprueba que el usuario es `node`, que Node es la versión de `.node-version` y que `.env`, `src/`, `test/` y `typescript` no están en la imagen, ni como enlace de primer nivel ni en `node_modules/.pnpm`.
