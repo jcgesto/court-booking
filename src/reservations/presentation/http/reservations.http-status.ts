@@ -2,6 +2,7 @@ import { HttpStatus } from '@nestjs/common'
 import type { HttpStatusByError } from '../../../shared/presentation/http/domain-error.filter.js'
 import { InvalidUuidError } from '../../../shared/domain/invalid-uuid.error.js'
 import { CourtNameAlreadyTakenError } from '../../application/errors/court-name-already-taken.error.js'
+import { ClubNotFoundError } from '../../application/errors/club-not-found.error.js'
 import { CourtNotFoundError } from '../../application/errors/court-not-found.error.js'
 import { PaymentNotFoundError } from '../../application/errors/payment-not-found.error.js'
 import { ReservationWithoutPaymentError } from '../../application/errors/reservation-without-payment.error.js'
@@ -48,6 +49,7 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [InvalidWebhookSignatureError, HttpStatus.BAD_REQUEST],
   [NegativeAmountError, HttpStatus.BAD_REQUEST],
 
+  [ClubNotFoundError, HttpStatus.NOT_FOUND],
   [CourtNotFoundError, HttpStatus.NOT_FOUND],
   [ReservationNotFoundError, HttpStatus.NOT_FOUND],
   [PaymentNotFoundError, HttpStatus.NOT_FOUND],
