@@ -5,6 +5,8 @@ export interface GetClubSettingsQueryResult {
   currency: string
   locale: string
   cancellationDeadlineInHours: Record<CancellationRequester, number>
+  /** The duration of the club's slots in minutes: 15, 30 or 60. Use cases pass it to the domain as a SlotDuration. */
+  slotDurationInMinutes: number
   emailSender: string
   frontendBaseUrl: string
   /** The payment provider's ids for the club, only read by the payment adapter. */

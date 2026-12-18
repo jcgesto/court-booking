@@ -15,6 +15,7 @@ import { InvalidEmailError } from '../../domain/customer/invalid-email.error.js'
 import { InvalidPhoneNumberError } from '../../domain/customer/invalid-phone-number.error.js'
 import { InvalidReservationDateError } from '../../domain/shared/invalid-reservation-date.error.js'
 import { InvalidReservationRangeError } from '../../domain/shared/invalid-reservation-range.error.js'
+import { InvalidSlotDurationError } from '../../domain/shared/invalid-slot-duration.error.js'
 import { ReservationNotFoundError } from '../../domain/court/reservation-not-found.error.js'
 import { PaymentNotRegisteredError } from '../../domain/payment/payment-not-registered.error.js'
 import { CheckoutAlreadyAssignedError } from '../../domain/payment/checkout-already-assigned.error.js'
@@ -68,5 +69,6 @@ export const reservationsHttpStatus: HttpStatusByError = [
   [ReservationWithoutPaymentError, HttpStatus.INTERNAL_SERVER_ERROR],
 
   [InvalidDeadlineInHoursError, HttpStatus.INTERNAL_SERVER_ERROR],
+  [InvalidSlotDurationError, HttpStatus.INTERNAL_SERVER_ERROR],
   [PendingReservationWithoutExpirationError, HttpStatus.INTERNAL_SERVER_ERROR],
 ]
